@@ -1079,10 +1079,7 @@ body.note-col-resizing,
 /* ==========================================================================
    STICKY BOARD — Note-H-Sticky-Board sheet (pixel values 1:1)
    --------------------------------------------------------------------------
-   Plain-CSS partial for the stickyBoard node (src/modules/notes/editor/
-   nodes/StickyBoard.tsx). Merged into notes.css (v2 hotfix — zero @import
-   anywhere in the sheet). Tailwind @apply is not used here. Every class
-   is prefixed note-sb-.
+   Sticky board node. Every class is prefixed note-sb-.
 
    Class map
      .note-sb                 block wrapper (container query scope)
@@ -1450,24 +1447,9 @@ body.note-col-resizing,
   }
 }
 
-/* ==========================================================================
-   MERGED PARTIAL 4/4 — WIDGET BLOCKS (capsule tile · divider variants)
-   (was css/widgets.css)
-   ========================================================================== */
-/* ==========================================================================
-   NOTES WIDGET BLOCKS — block-level styles for upgraded widget nodes
-   --------------------------------------------------------------------------
-   Merged into notes.css (v2 hotfix). Everything here is BLOCK-level
-   chrome for node views that the §13/§17/§19 canvas-scoped classes don't
-   cover (those target `.note-capsule-*` kind screens and static sheet mock).
+/* Widget blocks: capsule tile and divider variants. */
 
-   Sources (pixel ground truth):
-     · Blocks-2 "Time capsule" tile + Note-I card affordances  → .note-capblk-*
-     · Blocks-1 "Divider" hover variant switcher               → .note-divider-*
-   All values are copied 1:1 from the design sheets.
-   ========================================================================== */
-
-/* --- Time capsule BLOCK (Blocks-2 tile) — dark navy sealed card ----------
+/* Time capsule block.
    The §17 .note-capsule-* set styles the kind-canvas screen (Note-I); the
    draggable editor block needs its own prefix so it never collides. */
 .note-capblk {
@@ -6318,12 +6300,7 @@ body.note-col-resizing,
   justify-content: center;
 }
 
-/* ==========================================================================
-   §19 — TRASH DIALOG (`.trashd-*`)
-   Notion's pattern: the sidebar Trash row opens a dialog with search,
-   restore and delete-forever. There is NO trash pane/view anywhere — the
-   old NotesListPane is deleted. Portal-rendered above everything (z 80).
-   ========================================================================== */
+/* Trash dialog. Portal above the page. */
 
 .trashd-overlay {
   position: fixed;
@@ -6666,8 +6643,7 @@ body.note-col-resizing,
     0 0 0 2px hsl(var(--brand) / 0.4);
 }
 /* Shade chips — text colors and, with .is-bg, the background tints.
-   Values mirror §9 (--note-fg-*/
---note-bg-*) so themes stay in charge. */
+   Values mirror §9 (--note-fg-* and --note-bg-*) so themes stay in charge. */
 .note-swatch-gray {
   background: var(--note-fg-gray, #6b7280);
 }
