@@ -1804,6 +1804,11 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           role="button"
           aria-label="Add row"
           title="Click to add a row · Drag to add more"
+          style={
+            gridBox && addRowWidth !== null
+              ? { width: addRowWidth, marginLeft: Math.max(0, gridBox.left) }
+              : undefined
+          }
         >
           <span className="note-table-addrow-plus">
             <PlusGlyph />

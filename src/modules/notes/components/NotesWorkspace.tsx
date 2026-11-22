@@ -43,18 +43,6 @@ import { TrashDialog } from './TrashDialog'
 import { NotesFirstRun, NotesNoSelection, NotesViewEmpty } from './states/NotesEmptyStates'
 import type { NoteKind, NoteRecord } from '../types'
 
-/* ============================================================================
- * NOTES WORKSPACE — the module's only top-level screen: the note canvas next
- * to the app's ONE sidebar. The project has a single sidebar (the shell's
- * Sidebar) and on /notes its Notes section IS the notes tree
- * (components/NotesSidebarNav — same file path the shell already imports).
- * This screen renders NO sidebar, NO list pane, NO trash pane — the old
- * NotesListPane is deleted; navigation lives only in the shell sidebar and
- * trash lives only in components/TrashDialog (Notion's pattern). On mobile
- * the shell sidebar becomes the drawer (Header hamburger / back button) —
- * one sidebar everywhere, nothing that can conflict with Files.
- * ==========================================================================*/
-
 const COVER_KINDS_BADGE: NoteKind[] = ['playful', 'journal', 'capsule', 'stickyBoard']
 
 const KIND_FALLBACK_ICON: Partial<Record<NoteKind, typeof Lightbulb>> = {

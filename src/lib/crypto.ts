@@ -167,3 +167,42 @@ export async function decryptMetadataObject<T = Record<string, unknown>>(
   const json = new TextDecoder().decode(plaintext)
   return JSON.parse(json) as T
 }
+
+export const VAULT_SEAL_ALGORITHM = 'xchacha20-poly1305' as const
+
+/** Opaque DEK envelope. Files, notes, and later features share this shape. */
+export interface VaultSeal {
+  version: 1
+  algorithm: typeof VAULT_SEAL_ALGORITHM
+  ciphertext: string
+  nonce: string
+}
+
+export function isVaultSeal(value: unknown): value is VaultSeal {
+  if (!value || typeof value !== 'object') return false
+  const seal = value as Partial<VaultSeal>
+  return (
+    seal.version === 1 &&
+    seal.algorithm === VAULT_SEAL_ALGORITHM &&
+    typeof seal.ciphertext === 'string' &&
+    typeof seal.nonce === 'string'
+  )
+}
+
+export async function sealVaultObject(
+  value: Record<string, unknown>,
+  dek: Uint8Array
+): Promise<VaultSeal> {
+  const { encryptedMetadata, metadataNonce } = await encryptMetadataObject(value, dek)
+  return {
+    version: 1,
+    algorithm: VAULT_SEAL_ALGORITHM,
+    ciphertext: encryptedMetadata,
+    nonce: metadataNonce,
+  }
+}
+
+export async function openVaultObject<T>(seal: VaultSeal, dek: Uint8Array): Promise<T | null> {
+  if (!isVaultSeal(seal)) return null
+  return decryptMetadataObject<T>(seal.ciphertext, seal.nonce, dek)
+}

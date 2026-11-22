@@ -1,5 +1,6 @@
 import { apiClient } from '@services/api/client'
 import { emptyDocument, plainTextFromDoc, withStableOrder } from '../utils/document'
+import { parseStoredNote } from '../utils/parseStoredNote'
 import { coercePageStyle } from '../validation'
 import { noteCipher } from '../encryption/noteCipherPort'
 import type { NoteRecord } from '../types'
@@ -110,32 +111,7 @@ function readMirror(): NoteRecord[] {
     if (!raw) return []
     const parsed = JSON.parse(raw) as { notes?: unknown[] }
     const records = (parsed.notes ?? [])
-      .map((value) => {
-        if (!value || typeof value !== 'object') return null
-        const note = value as Partial<NoteRecord>
-        if (typeof note.id !== 'string' || typeof note.title !== 'string') return null
-        const content = (note.content ?? emptyDocument()) as NoteRecord['content']
-        if (content.type !== 'doc') return null
-        return {
-          ...note,
-          tags: Array.isArray(note.tags) ? note.tags : [],
-          starred: Boolean(note.starred),
-          pinned: Boolean(note.pinned),
-          trashed: Boolean(note.trashed),
-          folderId: note.folderId ?? null,
-          parentNoteId: typeof note.parentNoteId === 'string' ? note.parentNoteId : null,
-          icon: typeof note.icon === 'string' ? note.icon : null,
-          order: typeof note.order === 'number' ? note.order : Number.NaN,
-          content,
-          plainText:
-            typeof note.plainText === 'string' ? note.plainText : plainTextFromDoc(content),
-          createdAt: note.createdAt ?? new Date().toISOString(),
-          updatedAt: note.updatedAt ?? new Date().toISOString(),
-          revision: typeof note.revision === 'number' ? note.revision : 0,
-          sealed: note.sealed ?? null,
-          pageStyle: coercePageStyle(note.pageStyle),
-        } as NoteRecord
-      })
+      .map(parseStoredNote)
       .filter((note): note is NoteRecord => note !== null)
     return withStableOrder(records)
   } catch {
