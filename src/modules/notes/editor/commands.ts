@@ -3,7 +3,6 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { formatBytes } from '@lib/utils'
 import { NOTE_IMAGE_BYTE_LIMIT } from '../constants'
 import { noteUiBus } from '../bus'
-import { stickyBoardSeed } from './nodes/StickyBoard'
 import type { DividerVariant } from './nodes/DividerBlock'
 
 export function moveTopLevelBlock(editor: Editor, fromIndex: number, toIndex: number) {
@@ -213,49 +212,11 @@ export function insertSecret(editor: Editor) {
     .run()
 }
 
-export function insertSticky(editor: Editor) {
-  editor
-    .chain()
-    .focus()
-    .insertContent({
-      type: 'sticky',
-      attrs: { text: '', color: 'yellow' },
-    })
-    .run()
-}
-
-export function insertStickyBoard(editor: Editor) {
-  const seed = stickyBoardSeed()
-  editor
-    .chain()
-    .focus()
-    .insertContent({
-      type: 'stickyBoard',
-      attrs: { items: seed.items, clusters: seed.clusters },
-    })
-    .run()
-}
-
-export function insertAskAi(editor: Editor) {
-  editor.chain().focus().insertContent({ type: 'askAi' }).run()
-}
-
 export function insertEmbed(editor: Editor) {
   editor
     .chain()
     .focus()
     .insertContent({ type: 'embed', attrs: { url: '', allowed: 'never' } })
-    .run()
-}
-
-export function insertEquation(editor: Editor) {
-  /* Notion's flow: /Equation inserts an EMPTY block; its node view opens
-     the minimal editor immediately (EquationView auto-opens when the
-     formula is empty) — one gesture from / to a typed formula. */
-  editor
-    .chain()
-    .focus()
-    .insertContent({ type: 'equation', attrs: { formula: '' } })
     .run()
 }
 
@@ -278,8 +239,4 @@ export function insertChildPage(editor: Editor, label = 'Untitled page') {
     .focus()
     .insertContent({ type: 'childPage', attrs: { label, noteId: null } })
     .run()
-}
-
-export function insertTableOfContents(editor: Editor) {
-  editor.chain().focus().insertContent({ type: 'tableOfContents' }).run()
 }

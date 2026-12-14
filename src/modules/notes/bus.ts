@@ -1,5 +1,4 @@
 export type NoteUiEvent =
-  | { type: 'assistant.open'; text?: string; prompt?: string }
   | { type: 'notify'; tone: 'error' | 'info'; message: string }
   | { type: 'note.open'; noteId?: string; label?: string }
 

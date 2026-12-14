@@ -25,17 +25,6 @@ export function useNoteLifecycle() {
   useEffect(
     () =>
       noteUiBus.subscribe((event) => {
-        if (event.type === 'assistant.open') {
-          useNotesStore
-            .getState()
-            .openAssistant(
-              event.text
-                ? { scope: 'selection', text: event.text, prompt: event.prompt }
-                : event.prompt
-                  ? { prompt: event.prompt }
-                  : undefined
-            )
-        }
         if (event.type === 'notify') setNotice(event.message)
         if (event.type === 'note.open') {
           const store = useNotesStore.getState()

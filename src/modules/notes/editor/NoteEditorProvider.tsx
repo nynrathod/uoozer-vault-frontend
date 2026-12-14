@@ -41,7 +41,7 @@ export function NoteEditorProvider({
       content: safeContent,
       editorProps: {
         attributes: { class: 'note-prosemirror', spellcheck: 'true' },
-        /* Links open on a plain click (Notion), never only via the context
+        /* Links open on a plain click, never only via the context
            menu: an anchor click while the caret is collapsed navigates, a
            click that ends a text selection does not. The href is taken
            from the raw ATTRIBUTE and normalized — the DOM's .href property
@@ -57,6 +57,31 @@ export function NoteEditorProvider({
             const href = normalizeLinkHref(anchor.getAttribute('href') ?? '')
             if (href) window.open(href, '_blank', 'noopener,noreferrer')
             return true
+          },
+          /* EMPTY-SPACE CLICK: a click in the editable's trailing space (the
+             30vh padding or below the last line) always parks the caret at
+             the END of the written content — the caret appears where the
+             text is, never literally at the click point, and never selects
+             a trailing atom (image/divider/table). */
+          mousedown: (view, event) => {
+            if (event.button !== 0) return false
+            const dom = view.dom as HTMLElement
+            const rect = dom.getBoundingClientRect()
+            if (event.clientY < rect.top || event.clientY > rect.bottom) return false
+            const end = view.state.doc.content.size
+            if (end <= 0) return false
+            try {
+              const endCoords = view.coordsAtPos(end)
+              if (event.clientY <= endCoords.bottom) return false
+              event.preventDefault()
+              const tr = view.state.tr
+              tr.setSelection(TextSelection.near(view.state.doc.resolve(end), -1))
+              view.dispatch(tr)
+              view.focus()
+              return true
+            } catch {
+              return false // coords unavailable — let ProseMirror handle it
+            }
           },
         },
         handlePaste: (_view, event) => {
@@ -128,7 +153,7 @@ export function NoteEditorProvider({
 
 /** The editable surface: a full-height wrapper + the ProseMirror mount.
  *
- * EMPTY-SPACE SELECTION (Notion's page behaviour): the content column is
+ * EMPTY-SPACE SELECTION: the content column is
  * centered, so the canvas keeps wide empty margins left and right — and
  * clicking them used to do NOTHING (no caret, no selection dissolve).
  * Now a mousedown on the canvas's empty space (outside the editor body

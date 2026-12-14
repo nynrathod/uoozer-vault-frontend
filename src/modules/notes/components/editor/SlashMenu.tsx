@@ -52,15 +52,24 @@ export function SlashMenu() {
     setIndex((current) => Math.min(current, Math.max(0, flat.length - 1)))
   }, [flat.length])
 
+  /* Every (re)open starts the highlight back at the FIRST item — the menu
+     used to remember the last highlighted row across opens. */
+  useEffect(() => {
+    if (open) setIndex(0)
+  }, [open])
+
   useEffect(() => {
     itemRefs.current.get(index)?.scrollIntoView({ block: 'nearest' })
   }, [index, open])
 
   // Track the caret: open when "/" starts a word, follow the typed query.
+  // Inside a TABLE the menu never opens — cells are text-only (marks work,
+  // blocks do not), so a typed "/" stays plain text, exactly like the
+  // reference UI.
   useEffect(() => {
     if (!editor) return
     const sync = () => {
-      if (editor.isActive('codeBlock')) {
+      if (editor.isActive('codeBlock') || editor.isActive('table')) {
         setOpen(false)
         return
       }
@@ -129,6 +138,24 @@ export function SlashMenu() {
       editor.chain().focus().deleteRange({ from, to: editor.state.selection.from }).run()
     }
     command.run(editor)
+    // A module inserted from the menu never inherits the shade of the text
+    // the caret sat on: drop any stored text-color / background marks so
+    // what the user types into the new module starts uncolored (the
+    // keepOnSplit:false mark spec guards Enter-splits the same way).
+    const stored = editor.state.tr.storedMarks
+    if (
+      stored?.some(
+        (mark) => mark.type.name === 'noteTextColor' || mark.type.name === 'noteTextBg'
+      )
+    ) {
+      editor.view.dispatch(
+        editor.state.tr.setStoredMarks(
+          stored.filter(
+            (mark) => mark.type.name !== 'noteTextColor' && mark.type.name !== 'noteTextBg'
+          )
+        )
+      )
+    }
     setOpen(false)
     slashPos.current = null
   }

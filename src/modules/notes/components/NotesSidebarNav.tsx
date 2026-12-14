@@ -32,19 +32,18 @@ import type { NoteKind, NoteRecord, NoteView } from '../types'
 
 /** The sheet shows 2 children + "Show 3 more" under Project Ideas. */
 const TREE_PREVIEW = 2
-/** Top-level pages preview before "View more" (Notion's page-list cap). */
+/** Top-level pages preview before "View more". */
 const ROOT_PREVIEW = 6
 const EXPANDED_KEY = 'uoozer.notes.tree.expanded'
 const PINNED_PREVIEW = 3
 
-/** Fallback glyph per kind (the sheet gives every note its own icon). */
+/** Fallback glyph per kind . */
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   writer: RefreshCw,
   journal: Sun,
   notepad: StickyNote,
   playful: Lightbulb,
   capsule: Hourglass,
-  stickyBoard: StickyNote,
 }
 
 function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {
@@ -236,7 +235,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
   }
 
   /** Candidate parents for "Move under page": every live note that is not
-   *  the moved note itself nor one of its descendants. */
+   * the moved note itself nor one of its descendants. */
   const moveTargets = (note: NoteRecord): NoteRecord[] => {
     const excluded = new Set<string>([note.id])
     const mark = (parentId: string | null) => {
@@ -731,7 +730,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
             <p className="nsb-row nsb-more">No notes yet</p>
           ))}
 
-        {/* Tags — collapsed by default, per the sheet (dynamic). */}
+        {/*Tags — collapsed by default. */}
         {counts.tags.length > 0 && (
           <>
             <button
@@ -782,8 +781,8 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
         )}
       </div>
 
-      {/* Fixed foot: Trash, pinned to the bottom like the sheet's
-         `margin-top:auto` row. It opens the dialog — never a second pane. */}
+      {/* Fixed footer: Trash, pinned to the bottom via `margin-top:auto`.
+         It opens the dialog — never a second pane. */}
       <div className="nsb-bottom">
         <button type="button" className="nsb-row w-full text-left" onClick={openTrash}>
           <Trash2 className="h-4 w-4 flex-none" strokeWidth={1.6} aria-hidden="true" />

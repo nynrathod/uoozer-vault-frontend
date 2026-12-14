@@ -1,7 +1,7 @@
 import type { AnyExtension, Editor } from '@tiptap/core'
 import type { LucideIcon } from 'lucide-react'
 
-export type SlashCategory = 'basic' | 'links' | 'media' | 'advanced' | 'secure' | 'ai'
+export type SlashCategory = 'basic' | 'links' | 'media' | 'advanced' | 'secure'
 
 export interface SlashCommand {
   id: string
@@ -24,10 +24,8 @@ export interface SlashCommand {
 
 export interface EditorModule {
   id: string
-  /**
-   * The TipTap schema this module contributes. Command-only modules (like
-   * AI, which only opens the assistant) may omit it.
-   */
+  /** The TipTap schema this module contributes. Command-only modules may
+   * omit it. */
   extensions?: AnyExtension[]
   commands?: SlashCommand[]
 }
@@ -55,7 +53,6 @@ export const SLASH_CATEGORY_ORDER: SlashCategory[] = [
   'media',
   'advanced',
   'secure',
-  'ai',
 ]
 
 export const SLASH_CATEGORY_LABEL: Record<SlashCategory, string> = {
@@ -64,5 +61,4 @@ export const SLASH_CATEGORY_LABEL: Record<SlashCategory, string> = {
   media: 'Media',
   advanced: 'Advanced',
   secure: 'Secure',
-  ai: 'AI',
 }

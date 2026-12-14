@@ -25,10 +25,19 @@ export function shadeLabel(name: string | null | undefined): string {
  * Builds a theme-aware shade mark: the stored attribute is the shade NAME,
  * rendering is a class + data attribute, and notes.css maps the class to
  * the right value per theme. Passing null to the setter clears the mark.
+ *
+ * keepOnSplit: false — the shade NEVER travels into a new block: press
+ * Enter at the end of colored text (or create any new module from colored
+ * text) and the new module starts UNCOLORED. Tiptap keeps the mark in the
+ * “splittableMarks” list only while keepOnSplit is true, and its splitBlock
+ * command re-applies splittable marks as stored marks in the new block —
+ * that re-apply was exactly the “colors inherit into every new module”
+ * bug. Bold/italic etc. are unaffected (their keepOnSplit stays true).
  */
 function createShadeMark(markName: string, className: string, dataAttr: string) {
   return Mark.create({
     name: markName,
+    keepOnSplit: false,
     addAttributes() {
       return {
         shade: {

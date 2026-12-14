@@ -32,7 +32,7 @@ const LANGUAGES = [
   'text',
 ]
 
-function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
+function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
   const [copied, setCopied] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
   const [langQuery, setLangQuery] = useState('')
@@ -42,11 +42,17 @@ function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
   const searchRef = useRef<HTMLInputElement | null>(null)
   const language = String(node.attrs.language || 'text')
 
-  /* Close the language popover on outside interaction / Escape. */
+  /* Close the language popover on outside interaction / Escape. The LANG
+     BUTTON itself counts as inside: its mousedown used to run this handler
+     first (close) and its click second (toggle) — re-opening instantly, so
+     the dropdown could never be closed from its own button. */
   useEffect(() => {
     if (!langOpen) return
     const onDown = (event: MouseEvent) => {
-      if (popRef.current && !popRef.current.contains(event.target as Node)) setLangOpen(false)
+      const target = event.target as Node
+      if (popRef.current?.contains(target)) return
+      if (langBtnRef.current?.contains(target)) return
+      setLangOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setLangOpen(false)
@@ -90,6 +96,12 @@ function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
   const pick = (item: string) => {
     updateAttributes({ language: item })
     setLangOpen(false)
+    // Hand focus back so typing continues INSIDE the code block right away.
+    try {
+      editor.commands.focus()
+    } catch {
+      /* editor torn down mid-click (note switched) */
+    }
   }
 
   const anchor = langBtnRef.current?.getBoundingClientRect()
@@ -192,14 +204,16 @@ function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
 
 export const VaultCodeBlock = CodeBlock.extend({
   addOptions() {
-    // Explicit options (same style as SimpleTable): Enter NEVER spawns a
-    // paragraph outside the block — triple-Enter and Arrow-Down exits are
-    // off (leave via the arrows / a click below, like Notion).
+    // Escapable like tiptap's defaults: ↓ at the last line, ↑ at the first
+    // line and a triple-↵ all exit to a paragraph. The previous config had
+    // EVERY exit turned off (arrows + Enter) with a caret that rendered
+    // outside the block — the block was a trap you could not type into or
+    // leave.
     return {
       languageClassPrefix: 'language-',
-      exitOnTripleEnter: false,
-      exitOnArrowDown: false,
-      exitOnArrowUp: false,
+      exitOnTripleEnter: true,
+      exitOnArrowDown: true,
+      exitOnArrowUp: true,
       defaultLanguage: null,
       enableTabIndentation: false,
       tabSize: 2,

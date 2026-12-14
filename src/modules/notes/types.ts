@@ -21,7 +21,7 @@ export type PageFont = 'sans' | 'serif' | 'mono'
 export type PageTextSize = 'small' | 'default' | 'large'
 
 export type NoteKind =
-  'paper' | 'writer' | 'notepad' | 'safe' | 'playful' | 'journal' | 'stickyBoard' | 'capsule'
+  'paper' | 'writer' | 'notepad' | 'safe' | 'playful' | 'journal' | 'capsule'
 
 /** Burn-afterREADING horizon for the whole note. `off` = keep forever. */
 export type BurnAfter = 'off' | '24h' | '7d' | '30d'
@@ -114,24 +114,12 @@ export interface NoteRecord {
   pageStyle: PageStyle
 }
 
-/* ── Views, save states, assistant ────────────────────────────────────────── */
+/* ── Views and save states ───────────────────────────────────────────────── */
 
 export type NoteView = 'all' | 'starred' | 'pinned' | 'trash'
 export type SaveStatus = 'saved' | 'saving' | 'error'
-export type AssistantScope = 'note' | 'selection'
 
-export interface AssistantState {
-  open: boolean
-  prompt: string
-  scope: AssistantScope
-  sourceText: string
-  bullets: string[] | null
-  error: string | null
-  status: 'idle' | 'running' | 'ready' | 'error'
-  spin: number
-}
-
-/* ── Templates (Notes-Home-Empty sheet) ──────────────────────────────────── */
+/* ── Templates ──────────────────────────────────── */
 
 export interface NoteTemplate {
   id: string

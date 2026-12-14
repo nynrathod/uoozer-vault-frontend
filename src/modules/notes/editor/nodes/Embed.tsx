@@ -41,7 +41,7 @@ function EmbedView({ node, updateAttributes, deleteNode }: NodeViewProps) {
     }
   }, [menuOpen])
 
-  /** Enter commits whatever is in the field (empty deletes, like Notion). */
+  /** Enter commits whatever is in the field (empty deletes.). */
   const save = () => {
     const next = normalizeEmbedUrl(draft)
     if (next) updateAttributes({ url: next })

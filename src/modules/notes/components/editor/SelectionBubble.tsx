@@ -61,7 +61,7 @@ export function SelectionBubble() {
   const openPopRef = useRef<'text' | 'link' | 'color' | 'align' | null>(null)
   openPopRef.current = openPop
   /* Mobile: the floating bubble is disabled — every control lives in the
-     bottom accessory bar (user call: no overlapping floating chrome). */
+     bottom accessory bar. */
   const [floatingOk, setFloatingOk] = useState(true)
   useEffect(() => {
     setFloatingOk(
@@ -84,6 +84,11 @@ export function SelectionBubble() {
       else if (current.isActive('blockquote')) block = 'Quote'
       return {
         block,
+        /* Cells are text-only: while the selection is inside a table the
+           “turn into” block switcher hides (headings/lists/quote cannot
+           apply) and Code always applies the INLINE mark — never a code
+           block — exactly like the reference UI. */
+        inTable: current.isActive('table'),
         bold: current.isActive('bold'),
         italic: current.isActive('italic'),
         underline: current.isActive('underline'),
@@ -92,11 +97,22 @@ export function SelectionBubble() {
         link: current.isActive('link'),
         color: String(current.getAttributes('noteTextColor').shade ?? '') || null,
         bg: String(current.getAttributes('noteTextBg').shade ?? '') || null,
+        /* Current paragraph/heading alignment — drives the Align button's
+           icon + the highlighted option in the vertical trio. */
+        align: current.isActive({ textAlign: 'center' })
+          ? ('center' as const)
+          : current.isActive({ textAlign: 'right' })
+            ? ('right' as const)
+            : ('left' as const),
       }
     },
   })
 
-  // Track the selection and keep the toolbar parked above it.
+  // Track the selection and keep the toolbar parked above it. The
+  // toolbar's LIFE is driven ONLY by the live selection/focus state — it
+  // appears whenever a text selection exists in a focused editor (body,
+  // callout, table cell, everywhere) and disappears the moment that state
+  // goes away. Nothing here ever races a mouse gesture.
   useEffect(() => {
     if (!editor) return
     const update = () => {
@@ -105,7 +121,13 @@ export function SelectionBubble() {
         return
       }
       // A sub-palette is open (link input, colors…): freeze the position
-      // and never hide, even though the editor lost focus to the input.
+      // and never hide. The palette owns the focus while it is open, and
+      // ProseMirror dispatches a focus-sync transaction in the
+      // blur-before-focus window when the palette input mounts — checking
+      // hasFocus()/activeElement there would kill the palette before a URL
+      // could be typed. Every palette-closing path (outside mousedown,
+      // Escape, apply, swatch pick) resolves the anchor itself, so this
+      // freeze can never strand a stale toolbar.
       if (openPopRef.current) return
       if (document.body.classList.contains('note-dragging-active')) {
         setAnchor(null)
@@ -147,10 +169,16 @@ export function SelectionBubble() {
       }
     }
     const hide = () => {
-      // Same freeze: editor blur while a palette is open is EXPECTED
-      // (the palette input owns focus) — keep the toolbar up.
+      // While ANY sub-palette is open the editor's blur is EXPECTED —
+      // the palette (link input) owns the focus, and React mounts it in a
+      // blur-before-focus window where activeElement is still body for a
+      // frame, so a contains()-check there would kill the palette before a
+      // URL can be typed (the old “toolbar link is broken” bug). The
+      // palette's own dismissal paths (outside mousedown, Escape, apply)
+      // handle closing it — and each of them also resolves the anchor.
       if (openPopRef.current) return
       setAnchor(null)
+      setOpenPop(null)
     }
     update()
     editor.on('selectionUpdate', update)
@@ -167,24 +195,58 @@ export function SelectionBubble() {
     }
   }, [editor])
 
-  // Clicking anywhere outside closes the sub-palettes.
+  // Clicking outside the bubble closes the open sub-palette — and the
+  // toolbar itself then follows the SELECTION, never the mouse button:
+  // the same click either collapses the selection (a click inside the
+  // editor dispatches a caret transaction) or blurs the editor (a click
+  // on page chrome / the sidebar), and either way ONE click removes the
+  // whole toolbar. The mousedown never clears the anchor directly, so it
+  // can never race a selection gesture the way the old version did
+  // (that race is what made the toolbar feel “completely removed”).
   useEffect(() => {
-    if (!openPop) return
-    const close = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpenPop(null)
+    if (!editor) return
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (rootRef.current?.contains(target)) return
+      // Nothing open: visibility is selection-driven — let the click's
+      // own selection/blur transaction do the dismissing.
+      if (!openPopRef.current) return
+      setOpenPop(null)
+      // The palette owned the focus; once it is gone a click that did not
+      // return the caret to the editor must take the toolbar with it.
+      window.setTimeout(() => {
+        if (editor.isDestroyed) return
+        if (rootRef.current?.contains(document.activeElement)) return
+        if (editor.view.hasFocus()) return
+        setAnchor(null)
+      }, 0)
     }
-    window.addEventListener('mousedown', close)
-    return () => window.removeEventListener('mousedown', close)
-  }, [openPop])
+    window.addEventListener('mousedown', onDown)
+    return () => window.removeEventListener('mousedown', onDown)
+  }, [editor])
 
+  // Escape closes the palette — and with no palette open it dismisses the
+  // toolbar itself (same as clicking away).
   useEffect(() => {
-    if (!openPop) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenPop(null)
+      if (event.key !== 'Escape') return
+      if (openPopRef.current) {
+        setOpenPop(null)
+        // Hand the caret back so the toolbar recomputes from the live
+        // selection (stays when text is still selected, hides when not).
+        try {
+          editor?.view.focus()
+        } catch {
+          /* view torn down mid-close (note switched) */
+        }
+      } else {
+        setAnchor(null)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openPop])
+  }, [editor])
 
   // Measure the real toolbar box (it can wrap on small screens) so it stays
   // centered above the selection instead of drifting on the first frame.
@@ -227,11 +289,16 @@ export function SelectionBubble() {
      · selection inside ONE text block → inline code mark;
      · selection spanning 2+ blocks/lines → ONE code block, the selected
        lines preserved as its content (never a broken inline-code span
-       across a paragraph break). */
+       across a paragraph break).
+     Inside a table, cells are text-only: the inline mark always applies. */
   const applyCode = () => {
     const { state } = editor
     const { from, to, empty } = state.selection
     if (empty) return
+    if (flags.inTable) {
+      editor.chain().focus().toggleCode().run()
+      return
+    }
     const sameBlock = state.selection.$from.sameParent(state.selection.$to)
     if (sameBlock) {
       editor.chain().focus().toggleCode().run()
@@ -275,44 +342,47 @@ export function SelectionBubble() {
       role="toolbar"
       aria-label="Formatting"
     >
-      {/* Block switcher: Text / headings / lists / quote */}
-      <div className="relative">
-        <BubbleButton
-          label="Turn into"
-          active={openPop === 'text'}
-          className="note-bubble-text"
-          onClick={() => setOpenPop((current) => (current === 'text' ? null : 'text'))}
-        >
-          <span className="tabular-nums">{flags.block}</span>
-          <ChevronDown className="h-3.5 w-3.5" />
-        </BubbleButton>
-        {openPop === 'text' && (
-          <div
-            className="note-bubble-pop"
-            style={{ top: 36, left: 0, width: 208 }}
-            role="menu"
-            aria-label="Turn into"
+      {/*Block switcher: Text / headings / lists / quote — hidden inside
+         tables, where cells are text-only. */}
+      {!flags.inTable && (
+        <div className="relative">
+          <BubbleButton
+            label="Turn into"
+            active={openPop === 'text'}
+            className="note-bubble-text"
+            onClick={() => setOpenPop((current) => (current === 'text' ? null : 'text'))}
           >
-            {TEXT_STYLES.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className={cn('note-pop-item', flags.block === item.label && 'is-active')}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setBlock(item.label)}
-              >
-                <span className="text-muted-foreground w-6 shrink-0 text-center font-mono text-[12px] font-semibold">
-                  {item.glyph}
-                </span>
-                {item.label}
-                {flags.block === item.label && <Check className="ml-auto h-3.5 w-3.5" />}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+            <span className="tabular-nums">{flags.block}</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </BubbleButton>
+          {openPop === 'text' && (
+            <div
+              className="note-bubble-pop"
+              style={{ top: 36, left: 0, width: 208 }}
+              role="menu"
+              aria-label="Turn into"
+            >
+              {TEXT_STYLES.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  className={cn('note-pop-item', flags.block === item.label && 'is-active')}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setBlock(item.label)}
+                >
+                  <span className="text-muted-foreground w-6 shrink-0 text-center font-mono text-[12px] font-semibold">
+                    {item.glyph}
+                  </span>
+                  {item.label}
+                  {flags.block === item.label && <Check className="ml-auto h-3.5 w-3.5" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      <span className="note-bubble-split" />
+      {!flags.inTable && <span className="note-bubble-split" />}
 
       <BubbleButton
         label="Bold"
@@ -376,11 +446,17 @@ export function SelectionBubble() {
         <Highlighter className="h-3.5 w-3.5" />
       </BubbleButton>
       <BubbleButton
-        label="Align"
+        label={`Align ${flags.align}`}
         active={openPop === 'align'}
         onClick={() => setOpenPop((current) => (current === 'align' ? null : 'align'))}
       >
-        <AlignLeft className="h-3.5 w-3.5" />
+        {flags.align === 'center' ? (
+          <AlignCenter className="h-3.5 w-3.5" />
+        ) : flags.align === 'right' ? (
+          <AlignRight className="h-3.5 w-3.5" />
+        ) : (
+          <AlignLeft className="h-3.5 w-3.5" />
+        )}
       </BubbleButton>
       <BubbleButton
         label="Clear formatting"
@@ -443,7 +519,10 @@ export function SelectionBubble() {
               title="Default"
               className="is-default"
               active={!flags.color}
-              onClick={() => editor.chain().focus().setNoteTextColor(null).run()}
+              onClick={() => {
+                editor.chain().focus().setNoteTextColor(null).run()
+                setOpenPop(null)
+              }}
             />
             {NOTE_SHADES.map((shade) => (
               <Swatch
@@ -451,7 +530,10 @@ export function SelectionBubble() {
                 title={shade.label}
                 style={{ background: `var(--note-fg-${shade.name})` }}
                 active={flags.color === shade.name}
-                onClick={() => editor.chain().focus().setNoteTextColor(shade.name).run()}
+                onClick={() => {
+                  editor.chain().focus().setNoteTextColor(shade.name).run()
+                  setOpenPop(null)
+                }}
               />
             ))}
           </div>
@@ -461,7 +543,10 @@ export function SelectionBubble() {
               title="No highlight"
               className="is-default"
               active={!flags.bg}
-              onClick={() => editor.chain().focus().setNoteTextBg(null).run()}
+              onClick={() => {
+                editor.chain().focus().setNoteTextBg(null).run()
+                setOpenPop(null)
+              }}
             />
             {NOTE_SHADES.map((shade) => (
               <Swatch
@@ -469,7 +554,10 @@ export function SelectionBubble() {
                 title={shade.label}
                 style={{ background: `var(--note-bg-${shade.name})` }}
                 active={flags.bg === shade.name}
-                onClick={() => editor.chain().focus().setNoteTextBg(shade.name).run()}
+                onClick={() => {
+                  editor.chain().focus().setNoteTextBg(shade.name).run()
+                  setOpenPop(null)
+                }}
               />
             ))}
           </div>
@@ -480,31 +568,27 @@ export function SelectionBubble() {
       )}
 
       {openPop === 'align' && (
-        <div className="note-bubble-pop" style={{ top: 36, left: 0, width: 168 }}>
-          <button
-            type="button"
-            className="note-pop-item"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => editor.chain().focus().setTextAlign('left').run()}
-          >
-            <AlignLeft className="h-3.5 w-3.5" /> Align left
-          </button>
-          <button
-            type="button"
-            className="note-pop-item"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => editor.chain().focus().setTextAlign('center').run()}
-          >
-            <AlignCenter className="h-3.5 w-3.5" /> Align center
-          </button>
-          <button
-            type="button"
-            className="note-pop-item"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => editor.chain().focus().setTextAlign('right').run()}
-          >
-            <AlignRight className="h-3.5 w-3.5" /> Align right
-          </button>
+        <div className="note-bubble-pop note-bubble-align" style={{ top: 36, left: 0 }}>
+          {(
+            [
+              ['left', AlignLeft, 'Align left'],
+              ['center', AlignCenter, 'Align center'],
+              ['right', AlignRight, 'Align right'],
+            ] as const
+          ).map(([value, Icon, title]) => (
+            <button
+              key={value}
+              type="button"
+              title={title}
+              aria-label={title}
+              aria-pressed={flags.align === value}
+              className={cn('note-bubble-btn', flags.align === value && 'is-active')}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => editor.chain().focus().setTextAlign(value).run()}
+            >
+              <Icon className="h-3.5 w-3.5" />
+            </button>
+          ))}
         </div>
       )}
     </div>

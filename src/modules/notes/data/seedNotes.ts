@@ -63,8 +63,8 @@ function short(copy: string): JSONContent {
   return { type: 'doc', content: [paragraph([text(copy)])] }
 }
 
-/* ── The demo table — Notion's SIMPLE table as real PM content: a header
-   row plus three body rows, the same facts the design sheet showed. ─────── */
+/* ── The demo table —: a header
+   row plus three body rows. ─────── */
 function tableCell(value: string): JSONContent {
   return { type: 'tableCell', content: [paragraph([text(value)])] }
 }
@@ -97,8 +97,7 @@ function demoTable(): JSONContent {
   }
 }
 
-/* ── Board seed (Blocks-2 "Board view", same cards) ─────────────────────── */
-/* ── DEMO PAGE 1 · Project Ideas — every WRITING block (Blocks-1) ────────── */
+/* ── DEMO PAGE 1 · Project Ideas — every WRITING block ────────── */
 function projectIdeas(): JSONContent {
   return {
     type: 'doc',
@@ -132,7 +131,6 @@ function projectIdeas(): JSONContent {
         text('highlight', [{ type: 'highlight', attrs: { color: '#fde68a' } }]),
         text('.'),
       ]),
-      { type: 'tableOfContents' },
       heading(2, 'Roadmap'),
       {
         type: 'taskList',
@@ -205,8 +203,6 @@ function projectIdeas(): JSONContent {
           text('const key = derive(pass)\nconst sealed = seal(note, key)\nawait vault.put(sealed)'),
         ],
       },
-      { type: 'equation', attrs: { formula: 'a² + b² = c²' } },
-      { type: 'equation', attrs: { formula: 'E = mc²' } },
       heading(2, 'Pros and cons'),
       {
         type: 'columns',
@@ -226,14 +222,6 @@ function projectIdeas(): JSONContent {
               paragraph([text('No server search. Key recovery is on you.')]),
             ],
           },
-        ],
-      },
-      heading(2, 'Delivery board'),
-      {
-        type: 'callout',
-        attrs: { tone: 'info' },
-        content: [
-          paragraph([text('The kanban board view was removed — this wall keeps its cards.')]),
         ],
       },
       heading(2, 'The grid'),
@@ -285,23 +273,20 @@ function projectIdeas(): JSONContent {
       },
       { type: 'childPage', attrs: { label: 'Meeting notes', noteId: 'note-meeting-child' } },
       heading(2, 'Widgets'),
-      { type: 'sticky', attrs: { text: 'Call about the key backup', color: 'yellow' } },
-      { type: 'sticky', attrs: { text: 'Try the safe mode', color: 'pink' } },
       { type: 'secret', attrs: { text: 'correct horse battery', revealed: false } },
-      { type: 'askAi' },
       { type: 'paragraph' },
     ],
   }
 }
 
-/* ── DEMO PAGE 2 · Roadmap — every MEDIA / WIDGET block (Blocks-2) ───────── */
+/* ── DEMO PAGE 2 · Roadmap — every MEDIA / WIDGET block ───────── */
 function roadmap(): JSONContent {
   return {
     type: 'doc',
     content: [
       paragraph([
         text(
-          'One page with every widget, exactly like the design sheet — hover anything for its controls.'
+          'One page with every widget — hover anything for its controls.'
         ),
       ]),
       heading(2, 'Media'),
@@ -360,17 +345,7 @@ function roadmap(): JSONContent {
       },
       { type: 'childPage', attrs: { label: 'Meeting notes', noteId: 'note-meeting-child' } },
       heading(2, 'Widgets'),
-      {
-        type: 'callout',
-        attrs: { tone: 'info' },
-        content: [
-          paragraph([text('The kanban board view was removed — this wall keeps its cards.')]),
-        ],
-      },
-      { type: 'sticky', attrs: { text: 'Call about the key backup', color: 'yellow' } },
-      { type: 'sticky', attrs: { text: 'Try the safe mode', color: 'pink' } },
       { type: 'secret', attrs: { text: 'correct horse battery', revealed: false } },
-      { type: 'askAi' },
       { type: 'paragraph' },
     ],
   }
@@ -392,7 +367,6 @@ function allModulesDemo(): JSONContent {
         text('themed highlight', [{ type: 'noteTextBg', attrs: { shade: 'yellow' } }]),
         text(' come from the same tokens as the rest of the UI.'),
       ]),
-      { type: 'tableOfContents' },
       heading(1, 'Text and structure'),
       paragraph([
         text('Inline marks: '),
@@ -490,7 +464,7 @@ function allModulesDemo(): JSONContent {
       { type: 'divider', attrs: { variant: 'line' } },
       { type: 'divider', attrs: { variant: 'dot' } },
       { type: 'divider', attrs: { variant: 'dash' } },
-      heading(2, 'Code and math'),
+      heading(2, 'Code'),
       {
         type: 'codeBlock',
         attrs: { language: 'typescript' },
@@ -498,8 +472,6 @@ function allModulesDemo(): JSONContent {
           text('const key = derive(pass)\nconst sealed = seal(note, key)\nawait vault.put(sealed)'),
         ],
       },
-      { type: 'equation', attrs: { formula: 'a² + b² = c²' } },
-      { type: 'equation', attrs: { formula: 'E = mc²' } },
       heading(2, 'Columns'),
       {
         type: 'columns',
@@ -533,14 +505,6 @@ function allModulesDemo(): JSONContent {
         ),
       ]),
       demoTable(),
-      heading(2, 'Board view'),
-      {
-        type: 'callout',
-        attrs: { tone: 'info' },
-        content: [
-          paragraph([text('The kanban board view was removed — this wall keeps its cards.')]),
-        ],
-      },
       heading(2, 'Media'),
       {
         type: 'mediaImage',
@@ -606,10 +570,7 @@ function allModulesDemo(): JSONContent {
       },
       { type: 'childPage', attrs: { label: 'Inside the demo', noteId: 'note-module-demo-child' } },
       heading(2, 'Widgets'),
-      { type: 'sticky', attrs: { text: 'Call about the key backup', color: 'yellow' } },
-      { type: 'sticky', attrs: { text: 'Try the safe mode', color: 'pink' } },
       { type: 'secret', attrs: { text: 'correct horse battery', revealed: false } },
-      { type: 'askAi' },
       { type: 'paragraph' },
     ],
   }

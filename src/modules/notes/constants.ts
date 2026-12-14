@@ -23,7 +23,7 @@ export const EMPTY_DOCUMENT = { type: 'doc', content: [{ type: 'paragraph' }] } 
 export const ORDER_STEP = 10
 
 /** Slash menu geometry — keep LIST height in sync with .note-slash-list
- *  max-height in notes.css (§5); the width matches the design sheet. */
+ * max-height in notes.css (§5). */
 export const SLASH_MENU_WIDTH = 300
 export const SLASH_LIST_HEIGHT = 380
 
@@ -48,11 +48,3 @@ export const BURN_AFTER_MS = {
   '7d': 7 * 24 * 60 * 60 * 1000,
   '30d': 30 * 24 * 60 * 60 * 1000,
 } as const
-
-/** AI prompt presets shown under the composer (Blocks-2 · Ask AI). */
-export const AI_PROMPT_PRESETS = [
-  'Summarize',
-  'Continue writing',
-  'Fix tone',
-  'Translate',
-] as const

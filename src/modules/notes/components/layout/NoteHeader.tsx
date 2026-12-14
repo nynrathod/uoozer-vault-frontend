@@ -3,7 +3,6 @@ import {
   Maximize2,
   MoreHorizontal,
   PanelLeft,
-  Sparkles,
   Star,
 } from 'lucide-react'
 import { cn } from '@lib/utils'
@@ -27,19 +26,18 @@ export function NoteHeader({
   isMobile: boolean
   onExitMobileEditor: () => void
   onOpenStyle: () => void
-  /** Shown when the tree sidebar is collapsed (Notion's "⌘\\" affordance). */
+  /** Shown when the tree sidebar is collapsed. */
   onExpandSidebar?: () => void
 }) {
   const saveStatus = useNotesStore((state) => state.saveStatus)
   const setFocusMode = useNotesStore((state) => state.setFocusMode)
   const toggleStar = useNotesStore((state) => state.toggleStar)
-  const openAssistant = useNotesStore((state) => state.openAssistant)
-  const assistantOpen = useNotesStore((state) => state.assistant.open)
   const words = countWords(note.plainText)
 
-  // Focus mode keeps the Final-3 exit pill; the writer kind draws its own
-  // "Exit focus · esc" strip inside the canvas, so this bar is skipped there.
-  if (focusMode && note.pageStyle.kind !== 'writer') {
+  // Focus mode keeps its exit bar on EVERY kind: the “‹ Exit focus · esc”
+  // pill is the one guaranteed way out (Escape works too), so fullscreen
+  // can never become a trap.
+  if (focusMode) {
     return (
       <header className="border-border/60 flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
         <button
@@ -114,15 +112,6 @@ export function NoteHeader({
         )}
         title={saveStatus === 'saved' ? 'Saved' : saveStatus}
       />
-      <button
-        type="button"
-        className="note-lite-hbtn is-ai"
-        aria-label="Ask AI"
-        aria-pressed={assistantOpen}
-        onClick={() => openAssistant()}
-      >
-        <Sparkles className="h-[17px] w-[17px]" strokeWidth={1.6} />
-      </button>
       <button
         type="button"
         className={cn('note-lite-hbtn', note.starred && 'is-star')}

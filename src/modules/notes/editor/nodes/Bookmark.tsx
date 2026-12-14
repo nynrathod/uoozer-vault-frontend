@@ -72,7 +72,7 @@ async function fetchPageMeta(url: string): Promise<{
   return out
 }
 
-/** The sheet's 72×72 hills placeholder, drawn inline (no network). */
+/** 72×72 hills placeholder, drawn inline (no network). */
 function ThumbTile({ src, alt }: { src?: string | null; alt: string }) {
   if (src) {
     return (
@@ -123,18 +123,22 @@ function BookmarkView({ node, updateAttributes, deleteNode }: NodeViewProps) {
   const formRef = useRef<HTMLDivElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
-  /* Close the popup / ⋯ menu on outside interaction. */
+  /* Close the popup / ⋯ menu on outside interaction. Outside click just
+     collapses the form to the quiet “Add a web bookmark” pill — nothing is
+     mandatory; ESCAPE on an empty bookmark removes the block. */
   useEffect(() => {
     if (!formOpen && !menuOpen) return
     const onDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (formOpen && !formRef.current?.contains(target)) closeForm()
+      const target = event.target as Node | null
+      if (!target) return
+      if (formOpen && !formRef.current?.contains(target)) setFormOpen(false)
       if (menuOpen && !menuRef.current?.contains(target)) setMenuOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        closeForm()
         setMenuOpen(false)
+        setFormOpen(false)
+        if (!url && !draftUrl.trim()) deleteNode()
       }
     }
     window.addEventListener('mousedown', onDown)
@@ -143,19 +147,14 @@ function BookmarkView({ node, updateAttributes, deleteNode }: NodeViewProps) {
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- closeForm closes over current draft
-  }, [formOpen, menuOpen])
-
-  const closeForm = () => {
-    setFormOpen(false)
-    // Escaping an empty creation removes the block (Notion behaviour).
-    if (!url && !draftUrl.trim()) deleteNode()
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draftUrl read on key events only
+  }, [formOpen, menuOpen, url, draftUrl])
 
   /** Saves the URL, then quietly fills in whatever the page offers. */
   const submit = async () => {
     const next = normalizeUrl(draftUrl)
     if (!next) {
+      // An empty submit quietly removes the never-finished block.
       deleteNode()
       return
     }

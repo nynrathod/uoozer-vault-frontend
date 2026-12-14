@@ -1,15 +1,13 @@
 import { create } from 'zustand'
 import type { JSONContent } from '@tiptap/core'
+import { SealedSyncConflictError } from '@lib/sealed-sync'
 import { NOTES_ACTIVE_KEY, NOTE_SAVE_DELAY_MS, ORDER_STEP } from '../constants'
 import { templateStarterDocument } from '../data/seedNotes'
 import { localNoteRepository } from '../services/localNoteRepository'
 import type { NotesRepository } from '../services/noteRepository'
-import { summarizeLocally } from '../utils/summarize'
 import { plainTextFromDoc, visibleNotes } from '../utils/document'
 import {
   DEFAULT_PAGE_STYLE,
-  type AssistantScope,
-  type AssistantState,
   type NoteKind,
   type NoteRecord,
   type NoteTemplate,
@@ -23,7 +21,7 @@ import { kindBaseStyle } from '../data/pageStyles'
  * NOTES STORE — the module's single state tree.
  * Actions only: no React, no DOM queries beyond the persistence seams
  * (sessionStorage key). UI state that must survive route changes
- * (focus mode, assistant) lives here; everything else stays local.
+ * (focus mode) lives here; everything else stays local.
  * ==========================================================================*/
 
 interface NotesState {
@@ -38,8 +36,7 @@ interface NotesState {
   loadError: string | null
   lastSavedAt: string | null
   focusMode: boolean
-  assistant: AssistantState
-  /** Trash dialog (Notion pattern: Trash opens a dialog, not a second pane). */
+  /** Trash dialog. */
   trashOpen: boolean
 
   setActive: (id: string | null) => void
@@ -63,11 +60,10 @@ interface NotesState {
   restoreNote: (id: string) => void
   deleteForever: (id: string) => void
 
-  openAssistant: (input?: { scope?: AssistantScope; text?: string; prompt?: string }) => void
-  closeAssistant: () => void
-  setAssistantPrompt: (prompt: string) => void
-  runAssistant: () => Promise<void>
-  tryAssistantAgain: () => void
+  /** Reloads every note from the active repository and replaces the tree.
+   * Used when the persistence adapter changes (sign-in / sign-out) and to
+   * resolve revision conflicts — the backend is the source of truth. */
+  rehydrate: () => Promise<void>
 }
 
 let repository: NotesRepository = localNoteRepository
@@ -75,17 +71,6 @@ let repository: NotesRepository = localNoteRepository
 /** Replaces the persistence adapter (used by the backend integration). */
 export function setNotesRepository(next: NotesRepository) {
   repository = next
-}
-
-const closedAssistant: AssistantState = {
-  open: false,
-  prompt: 'Summarize this note in three bullets',
-  scope: 'note',
-  sourceText: '',
-  bullets: null,
-  error: null,
-  status: 'idle',
-  spin: 0,
 }
 
 function readActive(notes: NoteRecord[]): string | null {
@@ -163,6 +148,18 @@ export async function flushNotes(): Promise<void> {
       lastSavedAt: new Date().toISOString(),
     })
   } catch (error) {
+    if (error instanceof SealedSyncConflictError) {
+      // Another device is ahead: the server list wins. Drop the stale
+      // local queue and reload instead of retrying into the same wall.
+      useNotesStore.setState({ dirtyIds: [], pendingDeletes: [] })
+      await useNotesStore.getState().rehydrate()
+      useNotesStore.setState({
+        saveStatus: 'saved',
+        saveError: null,
+        lastSavedAt: new Date().toISOString(),
+      })
+      return
+    }
     const quota = error instanceof DOMException && error.name === 'QuotaExceededError'
     useNotesStore.setState({
       // Re-queue so the next edit (or Retry save) retries the whole batch.
@@ -251,7 +248,6 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   loadError: seeded.error,
   lastSavedAt: null,
   focusMode: false,
-  assistant: closedAssistant,
   trashOpen: false,
 
   setActive: (id) => {
@@ -293,12 +289,22 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     return get().createNote(template, parentNoteId)
   },
 
-  /** Copy of one note right below the original (Notion's Duplicate). */
+  /** Copy of one note right below the original. */
   duplicateNote: (id) => {
     const state = get()
     const source = state.notes.find((note) => note.id === id)
     if (!source) return
     const now = new Date().toISOString()
+    // DEEP-clone the document: a plain spread would alias the original's
+    // content object, so every module (text, tables, images, checklists)
+    // must be cloned for the copy to carry ALL the duplicated work.
+    const cloneContent = (value: JSONContent): JSONContent => {
+      try {
+        return structuredClone(value)
+      } catch {
+        return JSON.parse(JSON.stringify(value)) as JSONContent
+      }
+    }
     const copy: NoteRecord = {
       ...source,
       id: crypto.randomUUID(),
@@ -309,7 +315,13 @@ export const useNotesStore = create<NotesState>((set, get) => ({
       updatedAt: now,
       revision: 0,
       sealed: null,
+      content: cloneContent(source.content),
+      plainText: source.plainText,
     }
+    // The copy is born dirty: the debounced flush hands it to the active
+    // repository — the local mirror AND the backend batch upsert (unknown
+    // ids are INSERTed server-side) — so the duplicate lands in the
+    // database and survives a refresh.
     set(markDirty([copy, ...state.notes], copy.id, state.dirtyIds, (note) => note))
     schedulePersist()
   },
@@ -497,63 +509,30 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     void flushNotes()
   },
 
-  openAssistant: (input) => {
-    const state = get()
-    const note = state.notes.find((item) => item.id === state.activeNoteId)
-    const text = input?.text?.trim() || note?.plainText || ''
-    const scope = input?.scope ?? (input?.text?.trim() ? 'selection' : 'note')
-    const prompt =
-      input?.prompt ??
-      (scope === 'selection'
-        ? 'Summarize this selection in three bullets'
-        : 'Summarize this note in three bullets')
-    set({
-      assistant: {
-        open: true,
-        prompt,
-        scope,
-        sourceText: text,
-        bullets: null,
-        error: null,
-        status: 'idle',
-        spin: 0,
-      },
-    })
-    void get().runAssistant()
-  },
-
-  closeAssistant: () => set({ assistant: { ...get().assistant, open: false, status: 'idle' } }),
-
   setTrashOpen: (trashOpen) => set({ trashOpen }),
 
-  setAssistantPrompt: (prompt) => set({ assistant: { ...get().assistant, prompt } }),
-
-  runAssistant: async () => {
-    const spin = get().assistant.spin
-    const { sourceText, prompt, open } = get().assistant
-    if (!open) return
-    set({ assistant: { ...get().assistant, status: 'running', error: null } })
-    await new Promise((resolve) => setTimeout(resolve, 140))
-    if (!get().assistant.open || get().assistant.spin !== spin) return
-    try {
-      const bullets = summarizeLocally(sourceText, prompt, spin)
-      if (get().assistant.spin !== spin) return
-      set({ assistant: { ...get().assistant, bullets, status: 'ready', error: null } })
-    } catch (error) {
-      set({
-        assistant: {
-          ...get().assistant,
-          bullets: null,
-          status: 'error',
-          error: error instanceof Error ? error.message : 'Could not write a summary.',
-        },
-      })
+  rehydrate: async () => {
+    // Server loads are authoritative and take a round trip; step back to the
+    // boot screen for the swap so no half-old tree can flash in between.
+    if (repository.loadSync === undefined) useNotesStore.setState({ hydrated: false })
+    const loaded = await repository.load()
+    const state = useNotesStore.getState()
+    // Never clobber unflushed local edits; the debounced save lands first
+    // and a later rehydrate picks up the merged state.
+    if (state.dirtyIds.length > 0 || state.pendingDeletes.length > 0) {
+      useNotesStore.setState({ hydrated: true })
+      return
     }
-  },
-
-  tryAssistantAgain: () => {
-    set({ assistant: { ...get().assistant, spin: get().assistant.spin + 1 } })
-    void get().runAssistant()
+    if (flushing) {
+      useNotesStore.setState({ hydrated: true })
+      return
+    }
+    useNotesStore.setState({
+      notes: loaded.notes,
+      activeNoteId: readActive(loaded.notes),
+      loadError: loaded.error,
+      hydrated: true,
+    })
   },
 }))
 

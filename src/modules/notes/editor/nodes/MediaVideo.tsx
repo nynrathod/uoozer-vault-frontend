@@ -32,7 +32,9 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const align = String(node.attrs.align ?? 'left')
   const storedWidth = typeof node.attrs.width === 'number' ? (node.attrs.width as number) : null
 
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const hasVideo = Boolean(src)
+
+  const [pickerOpen, setPickerOpen] = useState(() => !hasVideo && Boolean(selected))
   const [pickerTab, setPickerTab] = useState<PickerTab>('upload')
   const [linkDraft, setLinkDraft] = useState('')
   const [linkError, setLinkError] = useState(false)
@@ -48,23 +50,20 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
     moved: boolean
   } | null>(null)
 
-  const hasVideo = Boolean(src)
-
-  /* Notion behaviour: a video block inserted without a source opens its
-     picker immediately. */
-  useEffect(() => {
-    if (!hasVideo && !pickerOpen) setPickerOpen(true)
-  }, [hasVideo, pickerOpen])
-
-  /* Close the picker on outside interaction. */
+  /* Close the picker on outside interaction; Escape REMOVES the empty
+     video block (nothing is mandatory). */
   useEffect(() => {
     if (!pickerOpen) return
     const onDown = (event: MouseEvent) => {
-      const target = event.target as globalThis.Node
+      const target = event.target as globalThis.Node | null
+      if (!target) return
       if (pickerRef.current && !pickerRef.current.contains(target)) setPickerOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPickerOpen(false)
+      if (event.key === 'Escape') {
+        setPickerOpen(false)
+        if (!hasVideo) deleteNode()
+      }
     }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey)
@@ -72,7 +71,7 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [pickerOpen])
+  }, [pickerOpen, hasVideo, deleteNode])
 
   /* Keep the caption draft in sync when attrs change externally. */
   useEffect(() => setCaptionDraft(caption), [caption])

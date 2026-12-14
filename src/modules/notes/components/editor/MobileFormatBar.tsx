@@ -29,6 +29,11 @@ export function MobileFormatBar() {
   const [linkValue, setLinkValue] = useState('')
   if (!editor) return null
 
+  /* Inside a TABLE the cells are text-only: the insert “+” and the block
+     buttons (headings, lists, quote) hide — marks, link, color, highlight
+     and alignment stay. */
+  const inTable = editor.isActive('table')
+
   const mark = (toggle: () => void) => () => {
     try {
       toggle()
@@ -65,15 +70,17 @@ export function MobileFormatBar() {
 
   return (
     <div className="note-accessory" role="toolbar" aria-label="Formatting">
-      <button
-        type="button"
-        className="note-accessory-add"
-        aria-label="Insert block here"
-        title="Insert block here"
-        onClick={addBlockOnLine}
-      >
-        <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} />
-      </button>
+      {!inTable && (
+        <button
+          type="button"
+          className="note-accessory-add"
+          aria-label="Insert block here"
+          title="Insert block here"
+          onClick={addBlockOnLine}
+        >
+          <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} />
+        </button>
+      )}
       <span className="note-accessory-split" aria-hidden="true" />
       <button
         type="button"
@@ -126,55 +133,59 @@ export function MobileFormatBar() {
         <Link2 className="h-[18px] w-[18px]" strokeWidth={2} />
       </button>
       <span className="note-accessory-split" aria-hidden="true" />
-      <button
-        type="button"
-        aria-label="Heading 1"
-        onClick={mark(() => editor.chain().focus().toggleHeading({ level: 1 }).run())}
-      >
-        <span className="text-[13px] font-bold">H1</span>
-      </button>
-      <button
-        type="button"
-        aria-label="Heading 2"
-        onClick={mark(() => editor.chain().focus().toggleHeading({ level: 2 }).run())}
-      >
-        <span className="text-[13px] font-bold">H2</span>
-      </button>
-      <button
-        type="button"
-        aria-label="Heading 3"
-        onClick={mark(() => editor.chain().focus().toggleHeading({ level: 3 }).run())}
-      >
-        <span className="text-[13px] font-bold">H3</span>
-      </button>
-      <button
-        type="button"
-        aria-label="Bulleted list"
-        onClick={mark(() => editor.chain().focus().toggleBulletList().run())}
-      >
-        <List className="h-[18px] w-[18px]" strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        aria-label="Numbered list"
-        onClick={mark(() => editor.chain().focus().toggleOrderedList().run())}
-      >
-        <ListOrdered className="h-[18px] w-[18px]" strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        aria-label="Checklist"
-        onClick={mark(() => editor.chain().focus().toggleTaskList().run())}
-      >
-        <ListTodo className="h-[18px] w-[18px]" strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        aria-label="Quote"
-        onClick={mark(() => editor.chain().focus().toggleBlockquote().run())}
-      >
-        <Quote className="h-[18px] w-[18px]" strokeWidth={2} />
-      </button>
+      {!inTable && (
+        <>
+          <button
+            type="button"
+            aria-label="Heading 1"
+            onClick={mark(() => editor.chain().focus().toggleHeading({ level: 1 }).run())}
+          >
+            <span className="text-[13px] font-bold">H1</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Heading 2"
+            onClick={mark(() => editor.chain().focus().toggleHeading({ level: 2 }).run())}
+          >
+            <span className="text-[13px] font-bold">H2</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Heading 3"
+            onClick={mark(() => editor.chain().focus().toggleHeading({ level: 3 }).run())}
+          >
+            <span className="text-[13px] font-bold">H3</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Bulleted list"
+            onClick={mark(() => editor.chain().focus().toggleBulletList().run())}
+          >
+            <List className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Numbered list"
+            onClick={mark(() => editor.chain().focus().toggleOrderedList().run())}
+          >
+            <ListOrdered className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Checklist"
+            onClick={mark(() => editor.chain().focus().toggleTaskList().run())}
+          >
+            <ListTodo className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Quote"
+            onClick={mark(() => editor.chain().focus().toggleBlockquote().run())}
+          >
+            <Quote className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+        </>
+      )}
       <span className="note-accessory-split" aria-hidden="true" />
       <button
         type="button"

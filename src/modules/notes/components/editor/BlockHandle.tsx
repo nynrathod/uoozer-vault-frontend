@@ -351,7 +351,7 @@ function turnBlockInto(editor: Editor, index: number, kind: TurnIntoKind): boole
   }
 }
 
-/** Colors the whole block's text (Notion's block color). */
+/** Colors the whole block's text. */
 function colorBlockText(
   editor: Editor,
   index: number,
@@ -391,11 +391,7 @@ export const MODULE_NODE_TYPES = new Set([
   'codeBlock',
   'columns',
   'table',
-  'tableOfContents',
-  'stickyBoard',
-  'sticky',
   'secret',
-  'equation',
   'mediaImage',
   'mediaVideo',
   'audioBlock',
@@ -405,7 +401,6 @@ export const MODULE_NODE_TYPES = new Set([
   'noteLink',
   'childPage',
   'divider',
-  'askAi',
 ])
 
 export function BlockHandle() {
@@ -415,7 +410,7 @@ export function BlockHandle() {
   const [drop, setDrop] = useState<DropLine | null>(null)
   const [ghost, setGhost] = useState<GhostCard | null>(null)
   const [sourceRect, setSourceRect] = useState<OverlayRect | null>(null)
-  /** The ⠿ grip's click menu (Notion's block menu) + its open submenu. */
+  /** The ⠿ grip's click menu + its open submenu. */
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null)
   const [subMenu, setSubMenu] = useState<'turnInto' | 'color' | null>(null)
   const [colorMode, setColorMode] = useState<'text' | 'bg'>('text')
@@ -759,18 +754,34 @@ export function BlockHandle() {
             // select-all covers THAT column's content only — never the
             // whole columns module, never the page. Inside a table cell,
             // the same rule selects the cell's text.
+            //
+            // Inside a CODE BLOCK select-all highlights the CODE ONLY — the
+            // block's text range, not the module chrome: deleting removes
+            // the code and leaves the (now empty) code module behind. The
+            // old rule fell through to the module rule below, which grabbed
+            // the whole codeBlock as a NodeSelection — deleting THAT removed
+            // the entire module in one keystroke.
             const $from = state.doc.resolve(from)
             for (let depth = $from.depth; depth > 0; depth -= 1) {
               const ancestor = $from.node(depth)
+              if (ancestor.type.name === 'codeBlock') {
+                const start = $from.start(depth)
+                const end = $from.end(depth)
+                event.preventDefault()
+                event.stopPropagation()
+                editor.view.dispatch(
+                  state.tr.setSelection(TextSelection.create(state.doc, Math.min(start, end), end))
+                )
+                editor.view.focus()
+                return
+              }
               if (ancestor.type.name === 'column') {
                 const start = $from.before(depth) + 1
                 const end = $from.after(depth) - 1
                 event.preventDefault()
                 event.stopPropagation()
                 editor.view.dispatch(
-                  state.tr.setSelection(
-                    TextSelection.create(state.doc, Math.min(start + 1, end), end)
-                  )
+                  state.tr.setSelection(TextSelection.create(state.doc, Math.min(start, end), end))
                 )
                 editor.view.focus()
                 return
@@ -781,9 +792,7 @@ export function BlockHandle() {
                 event.preventDefault()
                 event.stopPropagation()
                 editor.view.dispatch(
-                  state.tr.setSelection(
-                    TextSelection.create(state.doc, Math.min(start + 1, end), end)
-                  )
+                  state.tr.setSelection(TextSelection.create(state.doc, Math.min(start, end), end))
                 )
                 editor.view.focus()
                 return
@@ -1018,7 +1027,7 @@ export function BlockHandle() {
           <button
             type="button"
             role="menuitem"
-            className={`note-block-menu-item${canClear ? '' : 'is-disabled'}`}
+            className={`note-block-menu-item ${canClear ? '' : 'is-disabled'}`}
             onClick={() => {
               if (!canClear) return
               clearBlockAt(editor, menu.index)
@@ -1032,7 +1041,7 @@ export function BlockHandle() {
             role="menuitem"
             aria-haspopup="true"
             aria-expanded={subMenu === 'turnInto'}
-            className={`note-block-menu-item${canTurnInto ? '' : 'is-disabled'}`}
+            className={`note-block-menu-item ${canTurnInto ? '' : 'is-disabled'}`}
             onClick={(event) => {
               if (!canTurnInto) return
               const rect = event.currentTarget.getBoundingClientRect()

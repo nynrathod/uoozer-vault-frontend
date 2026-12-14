@@ -9,11 +9,9 @@ import {
   ListTodo,
   Lock,
   Pencil,
-  Sparkles,
 } from 'lucide-react'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { chooseImage } from '../../editor/commands'
-import { noteUiBus } from '../../bus'
 import { useNotesStore } from '../../store/notesStore'
 import { BURN_AFTER_MS } from '../../constants'
 import { countWords } from '../../utils/document'
@@ -123,13 +121,6 @@ export function WriterDock({ note }: { note: NoteRecord }) {
               )
             : null}
           <span className="note-writer-dock-split" />
-          {dockButton(
-            'Ask AI',
-            () => noteUiBus.emit({ type: 'assistant.open' }),
-            <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />,
-            'is-ai'
-          )}
-          <span className="note-writer-dock-split" />
           <span className="note-writer-locks">
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             {locksIn ? `Locks in ${locksIn}` : 'Private'}
@@ -184,13 +175,6 @@ export function NotepadTray() {
             <ImageIcon className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />
           )
         : null}
-      <span className="note-pad-tray-split" />
-      {trayButton(
-        'Ask AI',
-        () => noteUiBus.emit({ type: 'assistant.open' }),
-        <Sparkles className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />,
-        'is-ai'
-      )}
     </div>
   )
 }
@@ -367,18 +351,6 @@ export function PlayfulDock() {
             <ImageIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         )}
-        <span className="note-writer-dock-split" />
-        <button
-          type="button"
-          className="is-ai"
-          onPointerDown={(event) => {
-            event.preventDefault()
-            noteUiBus.emit({ type: 'assistant.open' })
-          }}
-        >
-          <Sparkles className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden="true" />
-          Ask AI
-        </button>
       </div>
     </div>
   )

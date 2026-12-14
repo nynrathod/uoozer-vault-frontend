@@ -1,19 +1,41 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Editor } from '@tiptap/core'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Table } from '@tiptap/extension-table'
 import { TableCell } from '@tiptap/extension-table-cell'
 import { TableHeader } from '@tiptap/extension-table-header'
 import { TableRow } from '@tiptap/extension-table-row'
-import type { Node as PMNode } from '@tiptap/pm/model'
+import {
+  columnIsEmpty,
+  deleteColumn,
+  deleteColumnsRange,
+  deleteRow,
+  deleteRowsRange,
+  duplicateColumn,
+  duplicateRow,
+  fitColumnsToWidth,
+  insertColumnNear,
+  insertRowNear,
+  isHeaderColumn,
+  isHeaderRow,
+  moveColumn,
+  moveRow,
+  rowIsEmpty,
+  setCellsBackground,
+  setColumnWidth,
+  tableAt,
+  toggleHeaderColumn,
+  toggleHeaderRow,
+} from '../editor/tableCommands'
 import {
   NodeViewWrapper,
   NodeViewContent,
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from '@tiptap/react'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
 
 type CellShade =
-  'default' | 'gray' | 'brown' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'red'
+  | 'default' | 'gray' | 'brown' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'red'
 
 const CELL_COLORS: { name: string; shade: CellShade }[] = [
   { name: 'Default', shade: 'default' },
@@ -30,27 +52,75 @@ const CELL_COLORS: { name: string; shade: CellShade }[] = [
 
 const DRAG_ROW_STEP = 28 // px of bottom-bar drag per row
 const DRAG_COL_STEP = 44 // px of right-strip drag per column
-const GRIP_MOVE_THRESHOLD = 4 // px before a grip press becomes a drag (spec: 4px)
-const HOVER_GRACE_MS = 160 // grace after leaving the wrapper before chrome hides
-/* The grip pair: ⠿ above ＋ (row) / ⠿ left of ＋ (column). The values keep
-   the 18px grip, a 4px gap and an 18px ＋ — 40px of chrome per axis. */
-const GRIP_SIZE = 18
-const GRIP_GAP = 4
-const GRIP_PAIR_SPAN = GRIP_SIZE * 2 + GRIP_GAP
+const GRIP_MOVE_THRESHOLD = 4 // px before a grip press becomes a drag
+const HOVER_GRACE_MS = 180 // grace after leaving the wrapper before chrome hides
+const REVEAL_GRACE_MS = 140 // grace after leaving a zone before its buttons hide
+
+/* ── gutter geometry ──────────────────────────────────────────────────────
+   The wrapper carries its OWN gutter padding with matching negative
+   margins (notes.css): every control — row/column zones, the corner
+   handle, the add-column strip — lives INSIDE the wrapper's hit box, so
+   the pointer can never leave the block on its way to a control. That is
+   the structural end of "the grip hides while I move to it". */
+const GUTTER_TOP = 22 // headroom for the column zone + corner handle
+const GUTTER_LEFT = 24 // room for the row zone (line + grip on the border)
+const GUTTER_RIGHT = 34 // room for the add-column strip
+const ZONE_BAND = 28 // zone hit width: gutter + a 6px overhang onto the grid
+
+/* The zone grip: a small HORIZONTAL pill (⋮⋮, three dots up three down)
+   that straddles the table border where the tiny line sat. */
+const GRIP_W = 22
+const GRIP_H = 16
 
 const MIN_COL_WIDTH = 40 // px floor for scaled/resized columns
 const MAX_COL_WIDTH = 1200 // px ceiling for a hand-widened column
 
-/* ── glyphs: Notion's minimal icon set (all 1.5px strokes, 12px box) ────── */
+/** Where a popover anchors: viewport coords. `bottom` is where the popover
+ * opens (anchor bottom + 6px); `top` lets it flip ABOVE when out of room. */
+interface MenuAnchor {
+  x: number
+  top: number
+  bottom: number
+}
+
+/** One row of a grip / table popover menu — or a separator. */
+type MenuItem =
+  | { key: string; sep: true }
+  | {
+      key: string
+      label: string
+      icon: ReactNode
+      /** Header toggles render their active state with a checkmark. */
+      toggle?: boolean
+      /** Opens the color palette instead of dismissing the popover. */
+      sub?: boolean
+      danger?: boolean
+      disabled?: boolean
+      run: () => boolean | void
+    }
+
+/** Which popover is open (null = none). The anchor is viewport-space;
+ * grips/touch buttons anchor via openMenuAt, and the color hand-off
+ * reuses the parent popover's anchor so the palette opens in place. */
+type MenuState =
+  | null
+  | { kind: 'table'; anchor: MenuAnchor }
+  | { kind: 'row'; index: number; anchor: MenuAnchor }
+  | { kind: 'col'; index: number; anchor: MenuAnchor }
+  | { kind: 'color'; scope: 'table' | { row: number } | { col: number }; anchor: MenuAnchor }
+
+/* ── glyphs: a minimal icon set (all 1.5px strokes, 12px box) ────── */
+/* The grip is HORIZONTAL — three dots up, three dots down — and reads as
+   one small pill wherever the reference UI shows its ⋮⋮ handle. */
 function GripGlyph() {
   return (
-    <svg width="8" height="12" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+    <svg width="13" height="9" viewBox="0 0 15 10" fill="currentColor" aria-hidden="true">
       <circle cx="2.5" cy="2.5" r="1.35" />
       <circle cx="7.5" cy="2.5" r="1.35" />
-      <circle cx="2.5" cy="7" r="1.35" />
-      <circle cx="7.5" cy="7" r="1.35" />
-      <circle cx="2.5" cy="11.5" r="1.35" />
-      <circle cx="7.5" cy="11.5" r="1.35" />
+      <circle cx="12.5" cy="2.5" r="1.35" />
+      <circle cx="2.5" cy="7.5" r="1.35" />
+      <circle cx="7.5" cy="7.5" r="1.35" />
+      <circle cx="12.5" cy="7.5" r="1.35" />
     </svg>
   )
 }
@@ -72,7 +142,7 @@ function PlusGlyph() {
   )
 }
 
-/* Menu config icons — every row of every table menu has one, like Notion. */
+/* Menu config icons — every row of every table menu has one. */
 const MENU_ICON_ATTRS = {
   width: 13,
   height: 13,
@@ -158,468 +228,82 @@ function IconCheck({ className }: { className?: string }) {
     </svg>
   )
 }
-
-/* ── table-scoped transaction helpers ───────────────────────────────────── */
-
-function tableAt(editor: Editor, pos: number): PMNode | null {
-  try {
-    const node = editor.state.doc.nodeAt(pos)
-    return node && node.type.name === 'table' ? node : null
-  } catch {
-    return null
-  }
+/* Move arrows — reorder without the drag (the only way on touch). */
+function IconMoveUp() {
+  return (
+    <svg {...MENU_ICON_ATTRS}>
+      <path d="M12 19V5" />
+      <path d="m6 11 6-6 6 6" />
+    </svg>
+  )
+}
+function IconMoveDown() {
+  return (
+    <svg {...MENU_ICON_ATTRS}>
+      <path d="M12 5v14" />
+      <path d="m6 13 6 6 6-6" />
+    </svg>
+  )
+}
+function IconMoveLeft() {
+  return (
+    <svg {...MENU_ICON_ATTRS}>
+      <path d="M19 12H5" />
+      <path d="m11 6-6 6 6 6" />
+    </svg>
+  )
+}
+function IconMoveRight() {
+  return (
+    <svg {...MENU_ICON_ATTRS}>
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </svg>
+  )
 }
 
-/** Builds one empty cell matching `model`'s SHAPE but always untinted:
- *  new cells never inherit a row/column color (Notion). `keepType` keeps
- *  the source cell type (header column preserved); `bodyType` forces a
- *  plain body cell (new rows below a header row). The cell KEEPS the
- *  model's colwidth, so adding a column or row never re-flows the table —
- *  every existing column stays exactly the size the user set. */
-function blankCellLike(model: PMNode, editor: Editor, keepType: boolean): PMNode | null {
-  const paragraph = editor.state.schema.nodes.paragraph
-  if (!paragraph) return null
-  const type = keepType ? model.type : editor.state.schema.nodes.tableCell
-  if (!type) return null
-  return type.create({ ...model.attrs, background: null }, [paragraph.create()])
+/* ── the popover ───────────────────────────────────────────────────────────
+   Portaled to document.body: fixed-position popovers inside a transformed
+   or overflow-clipped ancestor (focus-mode panes, animated panels) render
+   in the wrong place or get clipped — a portal escapes both. Clamped to
+   the viewport in a layout effect (before paint), flipping above the
+   anchor when there is no room below. */
+function TablePopover({
+  anchor,
+  children,
+}: {
+  anchor: MenuAnchor
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [pos, setPos] = useState({ left: anchor.x, top: anchor.bottom })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const margin = 8
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    let left = anchor.x
+    if (left + rect.width > vw - margin) left = Math.max(margin, vw - margin - rect.width)
+    let top = anchor.bottom
+    if (top + rect.height > vh - margin) top = Math.max(margin, anchor.top - margin - rect.height)
+    setPos((prev) => (prev.left === left && prev.top === top ? prev : { left, top }))
+  }, [anchor])
+  return createPortal(
+    <div ref={ref} className="note-table-pop" style={{ left: pos.left, top: pos.top }} role="menu">
+      {children}
+    </div>,
+    document.body
+  )
 }
 
-/** Sets a cell bg SHADE on every cell of one row / column / the whole table.
- *  The shade name is stored in `background`; notes.css maps it to the
- *  theme token (`--note-cellbg-*`). `null` clears the tint. */
-export function setCellsBackground(
-  editor: Editor,
-  pos: number,
-  scope: 'table' | { row: number } | { col: number },
-  color: string | null
-): boolean {
-  const table = tableAt(editor, pos)
-  if (!table) return false
-  const tr = editor.state.tr
-  let offset = pos + 1
-  table.forEach((row, rowOffset, rowIndex) => {
-    row.forEach((cell, cellOffset, colIndex) => {
-      const match =
-        scope === 'table' ||
-        ('row' in scope && scope.row === rowIndex) ||
-        ('col' in scope && scope.col === colIndex)
-      if (!match) return
-      tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, undefined, {
-        ...cell.attrs,
-        background: color,
-      })
-    })
-  })
-  editor.view.dispatch(tr)
-  return true
-}
-
-function isHeaderRow(table: PMNode): boolean {
-  return table.childCount > 0 && table.child(0).firstChild?.type.name === 'tableHeader'
-}
-
-/** Header COLUMN: the first cell of EVERY row is a header cell. */
-function isHeaderColumn(table: PMNode): boolean {
-  if (table.childCount === 0) return false
-  let all = true
-  table.forEach((row) => {
-    if (row.firstChild?.type.name !== 'tableHeader') all = false
-  })
-  return all
-}
-
-/** Header ↔ body for the whole first row. */
-export function toggleHeaderRow(editor: Editor, pos: number): boolean {
-  const table = tableAt(editor, pos)
-  const rowType = editor.state.schema.nodes.tableRow
-  const bodyType = editor.state.schema.nodes.tableCell
-  const headType = editor.state.schema.nodes.tableHeader
-  if (!table || !rowType || !bodyType || !headType || table.childCount === 0) return false
-  const firstRow = table.child(0)
-  const toHeader = !isHeaderRow(table)
-  const cells: PMNode[] = []
-  firstRow.forEach((cell) => {
-    const type = toHeader ? headType : bodyType
-    cells.push(type.create({ ...cell.attrs, colspan: 1, rowspan: 1 }, cell.content))
-  })
-  const nextRow = rowType.create(firstRow.attrs, cells)
-  editor.view.dispatch(editor.state.tr.replaceWith(pos + 1, pos + 1 + firstRow.nodeSize, nextRow))
-  return true
-}
-
-/** Header ↔ body for the whole first column. */
-export function toggleHeaderColumn(editor: Editor, pos: number): boolean {
-  const table = tableAt(editor, pos)
-  const bodyType = editor.state.schema.nodes.tableCell
-  const headType = editor.state.schema.nodes.tableHeader
-  if (!table || !bodyType || !headType || table.childCount === 0) return false
-  const toHeader = !isHeaderColumn(table)
-  const tr = editor.state.tr
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colIndex) => {
-      if (colIndex === 0) {
-        const type = toHeader ? headType : bodyType
-        tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, type, {
-          ...cell.attrs,
-          colspan: 1,
-          rowspan: 1,
-        })
-      }
-    })
-  })
-  editor.view.dispatch(tr)
-  return true
-}
-
-/** A new row: same column structure, always UNTINTED cells, and when it is
- *  inserted next to the header row it is a plain body row (Notion keeps
- *  exactly one header row at the top). Rows are appended at the BOTTOM by
- *  the ＋ bar; the row grip's ＋ inserts directly below its own row. */
-export function insertRowNear(
-  editor: Editor,
-  pos: number,
-  rowIndex: number,
-  below: boolean
-): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0) return false
-  const index = Math.min(Math.max(rowIndex, 0), table.childCount - 1)
-  const model = table.child(index)
-  const rowType = editor.state.schema.nodes.tableRow
-  if (!rowType) return false
-  const sourceIsHeader = isHeaderRow(table) && index === 0
-  const cells: PMNode[] = []
-  model.forEach((cell) => {
-    const made = blankCellLike(cell, editor, !sourceIsHeader)
-    if (made) cells.push(made)
-  })
-  const made = rowType.create(model.attrs, cells)
-  if (!made) return false
-  let insertAt = pos + 1
-  const before = below ? index + 1 : index
-  for (let i = 0; i < before; i += 1) insertAt += table.child(i).nodeSize
-  editor.view.dispatch(editor.state.tr.insert(insertAt, made))
-  return true
-}
-
-/** Duplicate — structure, tint AND content, like Notion. */
-export function duplicateRow(editor: Editor, pos: number, rowIndex: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || rowIndex < 0 || rowIndex >= table.childCount) return false
-  const source = table.child(rowIndex)
-  const rowType = editor.state.schema.nodes.tableRow
-  if (!rowType) return false
-  const cells: PMNode[] = []
-  source.forEach((cell) => {
-    cells.push(cell.type.create({ ...cell.attrs }, cell.content))
-  })
-  const copy = rowType.create(source.attrs, cells)
-  let insertAt = pos + 1
-  for (let i = 0; i <= rowIndex; i += 1) insertAt += table.child(i).nodeSize
-  editor.view.dispatch(editor.state.tr.insert(insertAt, copy))
-  return true
-}
-
-export function deleteRow(editor: Editor, pos: number, rowIndex: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount <= 1) return false
-  if (rowIndex < 0 || rowIndex >= table.childCount) return false
-  const target = table.child(rowIndex)
-  editor.view.dispatch(editor.state.tr.delete(pos + 1, pos + 1 + target.nodeSize))
-  return true
-}
-
-export function moveRow(editor: Editor, pos: number, from: number, to: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || from === to) return false
-  const count = table.childCount
-  if (from < 0 || from >= count || to < 0 || to > count) return false
-  const rows: PMNode[] = []
-  table.forEach((row) => rows.push(row))
-  const [moved] = rows.splice(from, 1)
-  if (!moved) return false
-  rows.splice(to > from ? to - 1 : to, 0, moved)
-  const fragment = table.type.create(table.attrs, rows).content
-  editor.view.dispatch(editor.state.tr.replaceWith(pos + 1, pos + 1 + table.content.size, fragment))
-  return true
-}
-
-/** A new column: one untinted cell per row (header column stays header).
- *  Each new cell COPIES the anchor cell's colwidth, so the table stays a
- *  fixed layout and every existing column keeps its exact size — the new
- *  column just joins on the right. Rows are processed LAST→FIRST: each
- *  insert shifts the positions of everything after it, so ascending order
- *  would misalign the new cells (some rows even picked up another row's
- *  tint through the shift). */
-export function insertColumnNear(
-  editor: Editor,
-  pos: number,
-  colIndex: number,
-  right: boolean
-): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0) return false
-  const cols = table.child(0).childCount
-  if (cols === 0) return false
-  const anchor = Math.min(Math.max(right ? colIndex : colIndex - 1, 0), cols - 1)
-  const tr = editor.state.tr
-  const inserts: Array<{ at: number; cell: PMNode }> = []
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colI) => {
-      if (colI === anchor) {
-        const made = blankCellLike(cell, editor, true)
-        if (made)
-          inserts.push({ at: offset + rowOffset + cellOffset + 1 + cell.nodeSize, cell: made })
-      }
-    })
-  })
-  inserts.sort((a, b) => b.at - a.at).forEach((item) => tr.insert(item.at, item.cell))
-  editor.view.dispatch(tr)
-  return true
-}
-
-export function duplicateColumn(editor: Editor, pos: number, colIndex: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table) return false
-  const tr = editor.state.tr
-  const inserts: Array<{ at: number; cell: PMNode }> = []
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colI) => {
-      if (colI === colIndex) {
-        const copy = cell.type.create({ ...cell.attrs }, cell.content)
-        inserts.push({ at: offset + rowOffset + cellOffset + 1 + cell.nodeSize, cell: copy })
-      }
-    })
-  })
-  // Last row first, so each insert cannot shift the positions still to come.
-  inserts.sort((a, b) => b.at - a.at).forEach((item) => tr.insert(item.at, item.cell))
-  editor.view.dispatch(tr)
-  return true
-}
-
-export function deleteColumn(editor: Editor, pos: number, colIndex: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0) return false
-  if (table.child(0).childCount <= 1) return false
-  const spans: Array<{ from: number; to: number }> = []
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colI) => {
-      if (colI === colIndex) {
-        const from = offset + rowOffset + cellOffset + 1
-        spans.push({ from, to: from + cell.nodeSize })
-      }
-    })
-  })
-  // Delete from the end so earlier positions stay valid.
-  const tr = editor.state.tr
-  spans.sort((a, b) => b.from - a.from).forEach((span) => tr.delete(span.from, span.to))
-  editor.view.dispatch(tr)
-  return true
-}
-
-export function moveColumn(editor: Editor, pos: number, from: number, to: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || from === to) return false
-  const cols = table.child(0).childCount
-  if (from < 0 || from >= cols || to < 0 || to > cols) return false
-  const tr = editor.state.tr
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    const cells: PMNode[] = []
-    row.forEach((cell) => cells.push(cell))
-    const [moved] = cells.splice(from, 1)
-    if (!moved) return
-    cells.splice(to > from ? to - 1 : to, 0, moved)
-    const rowNode = row.type.create(row.attrs, cells)
-    tr.replaceWith(
-      offset + rowOffset + 1,
-      offset + rowOffset + 1 + row.content.size,
-      rowNode.content
-    )
-  })
-  editor.view.dispatch(tr)
-  return true
-}
-
-/* ── RANGE deletes (select rows/columns → Delete removes them all) ──────── */
-
-/** Deletes every row in the inclusive range [from..to]. A range covering
- *  ALL rows is clamped so one row always survives (Notion: a table keeps
- *  at least one row). One transaction — undo restores everything at once. */
-export function deleteRowsRange(editor: Editor, pos: number, from: number, to: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount <= 1) return false
-  const last = table.childCount - 1
-  let lo = Math.max(0, Math.min(from, to))
-  let hi = Math.min(last, Math.max(from, to))
-  if (lo === 0 && hi === last) hi = last - 1 // never delete the final row
-  if (hi < lo) return false
-  const spans: Array<{ from: number; to: number }> = []
-  let offset = pos + 1
-  table.forEach((row, rowOffset, rowIndex) => {
-    if (rowIndex >= lo && rowIndex <= hi) {
-      spans.push({ from: offset + rowOffset, to: offset + rowOffset + row.nodeSize })
-    }
-  })
-  const tr = editor.state.tr
-  spans.sort((a, b) => b.from - a.from).forEach((span) => tr.delete(span.from, span.to))
-  editor.view.dispatch(tr)
-  return true
-}
-
-/** Deletes every column in the inclusive range [from..to]. A range covering
- *  ALL columns is clamped so one column always survives. */
-export function deleteColumnsRange(editor: Editor, pos: number, from: number, to: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0) return false
-  const last = table.child(0).childCount - 1
-  if (last < 1) return false
-  let lo = Math.max(0, Math.min(from, to))
-  let hi = Math.min(last, Math.max(from, to))
-  if (lo === 0 && hi === last) hi = last - 1 // never delete the final column
-  if (hi < lo) return false
-  const spans: Array<{ from: number; to: number }> = []
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colI) => {
-      if (colI >= lo && colI <= hi) {
-        const cellFrom = offset + rowOffset + cellOffset + 1
-        spans.push({ from: cellFrom, to: cellFrom + cell.nodeSize })
-      }
-    })
-  })
-  const tr = editor.state.tr
-  spans.sort((a, b) => b.from - a.from).forEach((span) => tr.delete(span.from, span.to))
-  editor.view.dispatch(tr)
-  return true
-}
-
-/** Commits one column's width to EVERY cell of that column (colspan is
- *  always 1 in this schema — no merge UI). Used by the own resize drag.
- *  `markHandFit` flags the table as HAND-WIDENED: from then on no auto
- *  re-fit shrinks the grid back — a wider table scrolls inside the block
- *  instead (one transaction, one undo with the width itself). */
-export function setColumnWidth(
-  editor: Editor,
-  pos: number,
-  colIndex: number,
-  width: number,
-  markHandFit = false
-): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0) return false
-  if (colIndex < 0 || colIndex >= table.child(0).childCount) return false
-  const tr = editor.state.tr
-  if (markHandFit && table.attrs.handFit !== true) {
-    tr.setNodeMarkup(pos, undefined, { ...table.attrs, handFit: true })
-  }
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colI) => {
-      if (colI === colIndex) {
-        tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, undefined, {
-          ...cell.attrs,
-          colwidth: [width],
-        })
-      }
-    })
-  })
-  if (!tr.docChanged) return false
-  editor.view.dispatch(tr)
-  return true
-}
-
-/** Fits the table INTO `containerWidth`: when the sum of the column widths
- *  exceeds the page/panel, every column scales down proportionally (with a
- *  small floor) until the grid fits. This is what makes adding a column on
- *  ANY side keep the whole table inside the page — the grid never spills
- *  out of the screen. Unpinned tables already render at 100% and are left
- *  alone. Returns true when a change was dispatched. */
-export function fitColumnsToWidth(editor: Editor, pos: number, containerWidth: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0 || !containerWidth || containerWidth < 1) return false
-  const first = table.child(0)
-  const cols = first.childCount
-  if (cols === 0) return false
-  const widths: number[] = []
-  for (let index = 0; index < cols; index += 1) {
-    const cell = first.child(index)
-    const colwidth = Array.isArray(cell.attrs.colwidth) ? (cell.attrs.colwidth as number[]) : null
-    const width = colwidth?.[0] ?? 0
-    if (!width) return false // unpinned column — the 100% layout already fits
-    widths.push(width)
-  }
-  const total = widths.reduce((sum, width) => sum + width, 0)
-  if (total <= containerWidth) return false
-  const factor = containerWidth / total
-  const scaled = widths.map((width) => Math.max(MIN_COL_WIDTH, Math.round(width * factor)))
-  // The MIN floor can overshoot the container — shave the remainder off
-  // the widest columns until it fits (each keeps at least MIN_COL_WIDTH).
-  let over = scaled.reduce((sum, width) => sum + width, 0) - containerWidth
-  while (over > 0) {
-    let widest = -1
-    let widestWidth = MIN_COL_WIDTH
-    for (let index = 0; index < scaled.length; index += 1) {
-      if (scaled[index] > widestWidth) {
-        widestWidth = scaled[index]
-        widest = index
-      }
-    }
-    if (widest < 0) break
-    const shave = Math.min(over, widestWidth - MIN_COL_WIDTH)
-    if (shave <= 0) break
-    scaled[widest] -= shave
-    over -= shave
-  }
-  const tr = editor.state.tr
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colIndex) => {
-      const width = scaled[colIndex]
-      if (!width) return
-      tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, undefined, {
-        ...cell.attrs,
-        colwidth: [width],
-      })
-    })
-  })
-  if (!tr.docChanged) return false
-  editor.view.dispatch(tr)
-  return true
-}
-
-/* ============================================================================
- * The node view
- * ==========================================================================*/
-
-type MenuState =
-  | { kind: 'table'; x?: number; y?: number }
-  | { kind: 'row'; index: number; x?: number; y?: number }
-  | { kind: 'col'; index: number; x?: number; y?: number }
-  | { kind: 'color'; scope: 'table' | { row: number } | { col: number }; x?: number; y?: number }
-  | null
-
-interface MenuItem {
-  key: string
-  label: string
-  icon: React.ReactNode
-  run: () => void
-  danger?: boolean
-  toggle?: boolean
-  sub?: boolean
-  disabled?: boolean
-}
-
-/** The row/column range selected as a GROUP (⠿ click; ⇧click extends).
- *  `from..to` is inclusive — a single row/column is from === to. */
+/** The row/column range selected as a GROUP (⋮⋮ grip click; ⇧click extends).
+ * `from..to` is inclusive — a single row/column is from === to. */
 type GroupSelection = { axis: 'row' | 'col'; from: number; to: number } | null
 
 /** Grip click → single; ⇧click on another grip of the SAME axis extends
- *  the range (min/max union). A ⇧click on a fresh selection starts single. */
+ * the range (min/max union). A ⇧click on a fresh selection starts single. */
 function extendGroupSelection(
   current: GroupSelection,
   axis: 'row' | 'col',
@@ -632,10 +316,12 @@ function extendGroupSelection(
   return { axis, from: index, to: index }
 }
 
-/** Touch devices get no hover chrome at all (user call: the ＋/⠿ must be
- *  GONE on mobile — block settings live in the long-press menu there).
- *  Guarded for environments without matchMedia (SSR, old jsdom harnesses):
- *  absence of the API means no reliable hover signal — desktop default. */
+/** Touch devices get no HOVER chrome: zones, the resize handle and the
+ * corner dots are pointer affordances. Touch gets its own set instead —
+ * tap-a-cell toolbar, always-visible ＋ strips — so tables are fully
+ * operable on mobile. Guarded for environments without matchMedia (SSR,
+ * old jsdom harnesses): absence of the API means no reliable hover signal
+ * — desktop default. */
 function isTouchUI(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
   return (
@@ -643,17 +329,35 @@ function isTouchUI(): boolean {
   )
 }
 
+
 function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const [hoverRow, setHoverRow] = useState<number | null>(null)
   const [hoverCol, setHoverCol] = useState<number | null>(null)
   const [menu, setMenu] = useState<MenuState>(null)
   const [selected, setSelected] = useState<GroupSelection>(null)
-  const [dragLine, setDragLine] = useState<{ axis: 'row' | 'col'; pos: number } | null>(null)
+  const [dragLine, setDragLine] = useState<{
+    axis: 'row' | 'col'
+    from: number
+    pos: number
+  } | null>(null)
   const dragRef = useRef<{ axis: 'row' | 'col'; from: number; to: number | null } | null>(null)
   const [hovered, setHovered] = useState(false)
   const leaveTimer = useRef<number | null>(null)
-  const [pinned, setPinned] = useState(false)
+  /* The reveal model (the reference UI): hovering the grid shows ONLY a tiny
+   * line centered ON the hovered row's LEFT border / the hovered column's
+   * TOP border; hovering THAT line's zone swaps it for the ⋮⋮ grip in
+   * place. A short grace keeps the grip alive when the pointer crosses
+   * from zone to grid. */
+  const [rowReveal, setRowReveal] = useState<number | null>(null)
+  const [colReveal, setColReveal] = useState<number | null>(null)
+  const revealTimer = useRef<number | null>(null)
+  /* Touch: the tapped cell (ring + Row/Col/Table toolbar anchor). */
+  const [touchCell, setTouchCell] = useState<{
+    row: number
+    col: number
+    box: { top: number; left: number; width: number; height: number }
+  } | null>(null)
   const [addRowsLive, setAddRowsLive] = useState(0)
   const [addColsLive, setAddColsLive] = useState(0)
   /* Own column-resize drag (replaces prosemirror-tables' plugin drag so it
@@ -936,6 +640,11 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   useEffect(() => {
     setHoverRow((current) => (current !== null && current >= rowCount ? null : current))
     setHoverCol((current) => (current !== null && current >= colCount ? null : current))
+    setRowReveal((current) => (current !== null && current >= rowCount ? null : current))
+    setColReveal((current) => (current !== null && current >= colCount ? null : current))
+    setTouchCell((current) =>
+      current && (current.row >= rowCount || current.col >= colCount) ? null : current
+    )
     setSelected((current) => {
       if (current === null) return current
       const count = current.axis === 'row' ? rowCount : colCount
@@ -944,10 +653,11 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     })
   }, [rowCount, colCount])
 
-  /* Hover with a grace timer — the grips sit in the gutters OUTSIDE the
-     grid, so the pointer crosses the wrapper edge on its way to them; the
-     timer covers the jump, and each grip zone pins the chrome while the
-     pointer is on the controls. */
+  /* ── hover model ──────────────────────────────────────────────────────
+     The wrapper's gutter padding keeps every control inside its hit box,
+     so a plain enter/leave pair is enough: leave starts ONE grace timer
+     that clears all hover state; enter cancels it. Zones run their own
+     shorter grace so a stray pass fades the buttons quickly. */
   const onWrapperEnter = () => {
     if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
     setHovered(true)
@@ -955,18 +665,38 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   }
   const onWrapperLeave = () => {
     if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
-    leaveTimer.current = window.setTimeout(() => setHovered(false), HOVER_GRACE_MS)
+    leaveTimer.current = window.setTimeout(() => {
+      setHovered(false)
+      setHoverRow(null)
+      setHoverCol(null)
+      setRowReveal(null)
+      setColReveal(null)
+    }, HOVER_GRACE_MS)
   }
   useEffect(
     () => () => {
       if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
+      if (revealTimer.current !== null) window.clearTimeout(revealTimer.current)
     },
     []
   )
-  const chromeVisible = hovered || pinned || menu !== null || selected !== null
+  const keepReveal = () => {
+    if (revealTimer.current !== null) {
+      window.clearTimeout(revealTimer.current)
+      revealTimer.current = null
+    }
+  }
+  const scheduleRevealClear = () => {
+    keepReveal()
+    revealTimer.current = window.setTimeout(() => {
+      revealTimer.current = null
+      setRowReveal(null)
+      setColReveal(null)
+    }, REVEAL_GRACE_MS)
+  }
 
   /* Hover bookkeeping (delegated — rows are PM-owned DOM). Any cell hover
-     names its row AND its column, so the grips follow the pointer.
+     names its row AND its column, so the tiny lines follow the pointer.
      Pressing inside the grid clears a group selection (click = editing). */
   const onOver = (event: React.MouseEvent) => {
     const target = event.target as Element
@@ -1019,7 +749,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           : rows[rows.length - 1]?.getBoundingClientRect().bottom
       if (at === undefined) return
       dragRef.current = { axis: 'row', from: index, to }
-      setDragLine({ axis: 'row', pos: at - wrapRect.top })
+      setDragLine({ axis: 'row', from: index, pos: at - wrapRect.top })
     }
     const onUp = () => {
       document.removeEventListener('pointermove', onMove)
@@ -1078,7 +808,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           : cells[cells.length - 1]?.getBoundingClientRect().right
       if (at === undefined) return
       dragRef.current = { axis: 'col', from: index, to }
-      setDragLine({ axis: 'col', pos: at - wrapRect.left })
+      setDragLine({ axis: 'col', from: index, pos: at - wrapRect.left })
     }
     const onUp = () => {
       document.removeEventListener('pointermove', onMove)
@@ -1104,27 +834,40 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     document.body.classList.add('note-table-dragging')
   }
 
-  /* ── right bar: click adds one column · drag right adds many ──────────── */
+  /* ── right strip: click adds one column · drag right adds many · drag
+     LEFT removes trailing EMPTY columns (a column with any written cell
+     stops the shrink — content is never deleted by a drag). `committed`
+     is the net delta already applied; the pointer sets the target, so the
+     drag is fully reversible while it is held. */
   const onAddColPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
-    const state = { startX: event.clientX, added: 0 }
+    const state = { startX: event.clientX, committed: 0 }
     const onMove = (move: PointerEvent) => {
       if (typeof tablePos !== 'number') return
-      const delta = move.clientX - state.startX
-      const shouldAdd = Math.floor(delta / DRAG_COL_STEP)
-      while (state.added < shouldAdd) {
+      const target = Math.floor((move.clientX - state.startX) / DRAG_COL_STEP)
+      while (state.committed < target) {
         const fresh = tableAt(editor, tablePos)
         if (!fresh || fresh.childCount === 0) return
         if (!addColumnRightOf(fresh.child(0).childCount - 1)) return
-        state.added += 1
-        setAddColsLive(state.added)
+        state.committed += 1
+        setAddColsLive(state.committed)
+      }
+      while (state.committed > target) {
+        const fresh = tableAt(editor, tablePos)
+        if (!fresh || fresh.childCount === 0) break
+        const last = fresh.child(0).childCount - 1
+        if (last < 1) break // one column always stays
+        if (!columnIsEmpty(fresh, last)) break // written column: stop here
+        if (!deleteColumn(editor, tablePos, last)) break
+        state.committed -= 1
+        setAddColsLive(state.committed)
       }
     }
     const onUp = () => {
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
-      if (state.added === 0) {
+      if (state.committed === 0) {
         // A plain click: exactly one new column, on the right.
         if (typeof tablePos === 'number') {
           const fresh = tableAt(editor, tablePos)
@@ -1139,27 +882,38 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     document.addEventListener('pointerup', onUp)
   }
 
-  /* ── bottom bar: click adds one row at the bottom · drag adds many ────── */
+  /* ── bottom bar: click adds one row at the bottom · drag down adds many
+     · drag UP removes trailing EMPTY rows (a row with any written cell
+     stops the shrink — content is never deleted by a drag). Same net-delta
+     model as the column strip: fully reversible while the pointer is held. */
   const onAddPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
-    const state = { startY: event.clientY, added: 0 }
+    const state = { startY: event.clientY, committed: 0 }
     const onMove = (move: PointerEvent) => {
       if (typeof tablePos !== 'number') return
-      const delta = move.clientY - state.startY
-      const shouldAdd = Math.floor(delta / DRAG_ROW_STEP)
-      while (state.added < shouldAdd) {
+      const target = Math.floor((move.clientY - state.startY) / DRAG_ROW_STEP)
+      while (state.committed < target) {
         const fresh = tableAt(editor, tablePos)
         if (!fresh) return
         if (!insertRowNear(editor, tablePos, fresh.childCount - 1, true)) return
-        state.added += 1
-        setAddRowsLive(state.added)
+        state.committed += 1
+        setAddRowsLive(state.committed)
+      }
+      while (state.committed > target) {
+        const fresh = tableAt(editor, tablePos)
+        if (!fresh || fresh.childCount <= 1) break // one row always stays
+        const last = fresh.childCount - 1
+        if (!rowIsEmpty(fresh, last)) break // written row: stop here
+        if (!deleteRow(editor, tablePos, last)) break
+        state.committed -= 1
+        setAddRowsLive(state.committed)
       }
     }
     const onUp = () => {
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
-      if (state.added === 0) {
+      if (state.committed === 0) {
         // A plain click: exactly one new row, at the bottom.
         if (typeof tablePos === 'number') {
           const fresh = tableAt(editor, tablePos)
@@ -1171,6 +925,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     document.addEventListener('pointermove', onMove)
     document.addEventListener('pointerup', onUp)
   }
+
 
   /* Pixel positions measured from the real DOM (hover + group selection).
      This effect MUST be idempotent: it re-runs on hover/selection changes
@@ -1187,9 +942,9 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   /* The GRID's box (left + width included): the right ＋ strip, the bottom
      ＋ bar and the selection bands all anchor to the TABLE's edges — after
      a column add the strip must ride to the NEW right edge, never stay on
-     the old column. `wrapW` is the wrapper's visible width: while a wide
-     (hand-widened) grid is scrolled, the strips/bands/handle PARK at the
-     panel edge instead of rendering outside the block. */
+     the old column. `wrapW` is the wrapper's full (gutter-padded) width:
+     while a wide (hand-widened) grid is scrolled, the strips/bands/handle
+     PARK at the panel edge instead of rendering outside the block. */
   const [gridBox, setGridBox] = useState<{
     top: number
     height: number
@@ -1197,6 +952,23 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     width: number
     wrapW: number
   } | null>(null)
+
+  /* Which row/column owns the zone right now: the revealed one first
+     (hover on the zone, an open menu, a live drag), else the hovered one
+     (the tiny-line state). 0 is a valid index — ?? keeps it. */
+  const rowZoneIndex =
+    rowReveal ??
+    (menu !== null && menu.kind === 'row' ? menu.index : null) ??
+    (selected !== null && selected.axis === 'row' ? selected.from : null) ??
+    (dragLine !== null && dragLine.axis === 'row' ? dragLine.from : null)
+  const colZoneIndex =
+    colReveal ??
+    (menu !== null && menu.kind === 'col' ? menu.index : null) ??
+    (selected !== null && selected.axis === 'col' ? selected.from : null) ??
+    (dragLine !== null && dragLine.axis === 'col' ? dragLine.from : null)
+  const activeRow = rowZoneIndex ?? hoverRow
+  const activeCol = colZoneIndex ?? hoverCol
+
   const measureChrome = useCallback(() => {
     const wrap = wrapperRef.current
     if (!wrap) return
@@ -1210,11 +982,12 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       return { left: rect.left - wrapRect.left, width: rect.width }
     }
     const rows = bodyRows()
-    const nextRow = hoverRow !== null ? (rows[hoverRow] ? measureRow(rows[hoverRow]) : null) : null
+    const nextRow =
+      activeRow !== null ? (rows[activeRow] ? measureRow(rows[activeRow]) : null) : null
     const nextCol =
-      hoverCol !== null
-        ? (rows[0]?.children[hoverCol] as HTMLElement | undefined)
-          ? measureCol(rows[0].children[hoverCol] as HTMLElement)
+      activeCol !== null
+        ? (rows[0]?.children[activeCol] as HTMLElement | undefined)
+          ? measureCol(rows[0].children[activeCol] as HTMLElement)
           : null
         : null
     const nextSelRow =
@@ -1294,15 +1067,20 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         : nextGrid
     )
     /* deps deliberately exclude the setters — they are stable. */
-  }, [hoverRow, hoverCol, selected, node, bodyRows, contentTable, colCount])
+  }, [activeRow, activeCol, selected, node, bodyRows, contentTable, colCount])
   useLayoutEffect(() => {
     measureChrome()
   }, [measureChrome])
   /* Scrolling a hand-widened grid and resizing the panel both move the
-     table under the chrome — re-measure so bands/grips/strips stay glued
-     to the VISIBLE table edges. */
+     table under the chrome — re-measure so bands/zones/strips stay glued
+     to the VISIBLE table edges. The tapped-cell ring is a one-shot
+     measurement, so a scroll or resize clears it instead of letting it
+     drift off its cell. */
   useEffect(() => {
-    const onResize = () => measureChrome()
+    const onResize = () => {
+      measureChrome()
+      setTouchCell(null)
+    }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [measureChrome])
@@ -1312,7 +1090,14 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
 
   const openMenuAt = (state: NonNullable<MenuState>, anchor: HTMLElement) => {
     const rect = anchor.getBoundingClientRect()
-    setMenu({ ...state, x: rect.left, y: rect.bottom + 6 })
+    setMenu({
+      ...state,
+      anchor: {
+        x: Math.min(rect.left, Math.max(8, window.innerWidth - 200)),
+        top: rect.top,
+        bottom: rect.bottom + 6,
+      },
+    })
   }
 
   const menuItems: MenuItem[] | null = useMemo(() => {
@@ -1333,13 +1118,15 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           toggle: headerCol,
           run: () => typeof tablePos === 'number' && toggleHeaderColumn(editor, tablePos),
         },
+        { key: 'sep-1', sep: true },
         {
           key: 'color',
           label: 'Color',
           icon: <IconPalette />,
           sub: true,
-          run: () => setMenu({ kind: 'color', scope: 'table', x: menu.x, y: menu.y }),
+          run: () => setMenu({ kind: 'color', scope: 'table', anchor: menu.anchor }),
         },
+        { key: 'sep-2', sep: true },
         {
           key: 'del',
           label: 'Delete table',
@@ -1365,6 +1152,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           run: () =>
             typeof tablePos === 'number' && insertRowNear(editor, tablePos, menu.index, true),
         },
+        { key: 'sep-1', sep: true },
         {
           key: 'dup',
           label: 'Duplicate row',
@@ -1372,12 +1160,30 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           run: () => typeof tablePos === 'number' && duplicateRow(editor, tablePos, menu.index),
         },
         {
+          key: 'mup',
+          label: 'Move up',
+          icon: <IconMoveUp />,
+          disabled: menu.index === 0,
+          run: () =>
+            typeof tablePos === 'number' && moveRow(editor, tablePos, menu.index, menu.index - 1),
+        },
+        {
+          key: 'mdown',
+          label: 'Move down',
+          icon: <IconMoveDown />,
+          disabled: menu.index >= rowCount - 1,
+          run: () =>
+            typeof tablePos === 'number' && moveRow(editor, tablePos, menu.index, menu.index + 2),
+        },
+        { key: 'sep-2', sep: true },
+        {
           key: 'color',
           label: 'Color',
           icon: <IconPalette />,
           sub: true,
-          run: () => setMenu({ kind: 'color', scope: { row: menu.index }, x: menu.x, y: menu.y }),
+          run: () => setMenu({ kind: 'color', scope: { row: menu.index }, anchor: menu.anchor }),
         },
+        { key: 'sep-3', sep: true },
         {
           key: 'del',
           label: 'Delete row',
@@ -1401,6 +1207,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         icon: <IconColRight />,
         run: () => addColumnRightOf(menu.index),
       },
+      { key: 'sep-1', sep: true },
       {
         key: 'dup',
         label: 'Duplicate column',
@@ -1408,12 +1215,31 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         run: () => duplicateColAt(menu.index),
       },
       {
+        key: 'mleft',
+        label: 'Move left',
+        icon: <IconMoveLeft />,
+        disabled: menu.index === 0,
+        run: () =>
+          typeof tablePos === 'number' &&
+          moveColumn(editor, tablePos, menu.index, menu.index - 1),
+      },
+      {
+        key: 'mright',
+        label: 'Move right',
+        icon: <IconMoveRight />,
+        disabled: menu.index >= colCount - 1,
+        run: () =>
+          typeof tablePos === 'number' && moveColumn(editor, tablePos, menu.index, menu.index + 2),
+      },
+      { key: 'sep-2', sep: true },
+      {
         key: 'color',
         label: 'Color',
         icon: <IconPalette />,
         sub: true,
-        run: () => setMenu({ kind: 'color', scope: { col: menu.index }, x: menu.x, y: menu.y }),
+        run: () => setMenu({ kind: 'color', scope: { col: menu.index }, anchor: menu.anchor }),
       },
+      { key: 'sep-3', sep: true },
       {
         key: 'del',
         label: 'Delete column',
@@ -1443,11 +1269,6 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     setMenu(null)
   }
 
-  /* The hovered row's grip pair — vertically centered on the row, sitting
-     in the LEFT gutter (⠿ above, ＋ below). The hovered column's pair sits
-     ABOVE the grid, centered on the column (⠿ left, ＋ right). */
-  const rowGrip = chromeVisible && hoverRow !== null && rowBox ? hoverRow : null
-  const colGrip = chromeVisible && hoverCol !== null && colBox ? hoverCol : null
 
   /* ── OWN column-resize drag ────────────────────────────────────────────
      prosemirror-tables' plugin drag is replaced by this view-owned drag:
@@ -1515,13 +1336,13 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     document.addEventListener('pointerup', onUp)
   }
 
-  /* The resize handle rides the HOVERED column's right border; while a
+  /* The resize handle rides the ACTIVE column's right border; while a
      drag is live it stays on the dragged column at the CURRENT width. */
   const handleCol = resize ? resize.col : hoverCol
   const handleLeft = resize
-    ? resize.originLeft + resize.width - 4
+    ? resize.originLeft + resize.width - 5
     : colBox
-      ? colBox.left + colBox.width - 4
+      ? colBox.left + colBox.width - 5
       : null
 
   /* ── visible-area clamps for a hand-widened (scrollable) grid ─────────
@@ -1545,18 +1366,6 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       : null
   const selColBand =
     selected?.axis === 'col' && selColBox ? visibleSpan(selColBox.left, selColBox.width) : null
-  const colGripCenter = colBox ? colBox.left + colBox.width / 2 : null
-  const colGripLeft =
-    colGripCenter !== null
-      ? gridBox
-        ? Math.min(
-            Math.max(colGripCenter - GRIP_SIZE / 2, 2),
-            Math.max(2, gridBox.wrapW - GRIP_PAIR_SPAN - 2)
-          )
-        : colGripCenter - GRIP_SIZE / 2
-      : null
-  const colGripInView =
-    colGripCenter !== null && (wrapW === null || (colGripCenter > -4 && colGripCenter < wrapW + 4))
   const colLineVisible = colLine !== null && (wrapW === null || (colLine >= 0 && colLine <= wrapW))
   const colLineClamped =
     colLine !== null && gridBox
@@ -1564,43 +1373,139 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       : colLine
   const handleLeftClamped =
     handleLeft !== null && gridBox
-      ? Math.min(handleLeft, Math.max(0, gridBox.wrapW - 10))
+      ? Math.min(handleLeft, Math.max(0, gridBox.wrapW - 12))
       : handleLeft
   /* While a wide grid is scrolled, the hovered column may be out of view —
      the handle hides with it (a live drag always keeps the handle). */
   const handleColVisible =
     resize !== null || (colBox !== null && visibleSpan(colBox.left, colBox.width).width > 4)
-  const addColLeft =
-    gridBox && gridBox.left + gridBox.width > gridBox.wrapW + 1 // wide grid is scrolled
-      ? Math.min(gridBox.left + gridBox.width + 4, gridBox.wrapW - 28)
-      : gridBox
-        ? gridBox.left + gridBox.width + 4
-        : null
-  const addRowWidth = gridBox
-    ? Math.max(0, Math.min(gridBox.width, gridBox.wrapW - gridBox.left))
+  /* The add-column strip rides the table's real right edge; a scrolled
+     wide grid parks it inside the wrapper's right gutter. */
+  const addColLeft = gridBox
+    ? Math.min(gridBox.left + gridBox.width + 6, Math.max(2, gridBox.wrapW - 30))
     : null
+  /* The New-row bar spans the table's VISIBLE width, flush with the
+     table's left edge (gridBox.left is wrapper-relative; the bar is in
+     flow inside the padded wrapper, so the gutter padding is its zero). */
+  const addRowLeft = gridBox ? Math.max(0, gridBox.left - GUTTER_LEFT) : null
+  const addRowWidth = gridBox
+    ? Math.max(
+        0,
+        Math.min(gridBox.width, gridBox.wrapW - GUTTER_RIGHT - Math.max(0, gridBox.left))
+      )
+    : null
+
+  /* ── zone geometry (the tiny-line → ⋮⋮ reveal) ─────────────────────
+     The zone is the HIT strip (gutter + a small overhang onto the grid,
+     so cells stay clickable); its idle state is ONE tiny line and hovering
+     it swaps the line for the grip IN PLACE. The line and the grip sit
+     CENTERED ON the table's border itself — the row line on the table's
+     LEFT border, the column line ON the top border (never floating above
+     or beside the grid): the marker IS the border it belongs to. */
+  const rowZoneBox =
+    rowBox && gridBox
+      ? (() => {
+          const height = Math.max(rowBox.height, 44)
+          const top = rowBox.top + (rowBox.height - height) / 2
+          const left = Math.max(2, gridBox.left - GUTTER_LEFT + 2)
+          return { top, left, height, borderX: gridBox.left }
+        })()
+      : null
+  const colZoneBox =
+    colBox && gridBox
+      ? (() => {
+          const width = Math.max(colBox.width, 44)
+          const center = colBox.left + colBox.width / 2
+          let left = center - width / 2
+          const minLeft = 24 // never crowd the corner handle's gutter
+          const maxLeft = Math.max(minLeft, gridBox.wrapW - GUTTER_RIGHT - width + 10)
+          left = Math.min(Math.max(left, minLeft), maxLeft)
+          const top = Math.max(0, gridBox.top - GUTTER_TOP + 2)
+          return { top, left, width, borderY: gridBox.top }
+        })()
+      : null
+  const rowZone =
+    !touchUI &&
+    resize === null &&
+    rowZoneBox !== null &&
+    activeRow !== null &&
+    (hoverRow !== null || rowZoneIndex !== null)
+      ? { index: activeRow, box: rowZoneBox, open: rowZoneIndex !== null }
+      : null
+  const colZone =
+    !touchUI &&
+    resize === null &&
+    colZoneBox !== null &&
+    activeCol !== null &&
+    (hoverCol !== null || colZoneIndex !== null)
+      ? { index: activeCol, box: colZoneBox, open: colZoneIndex !== null }
+      : null
+  /* Block-level affordances (corner dots, faint ＋ glyphs) show while the
+     pointer is anywhere on the block, or a menu keeps it warm. */
+  const blockHot = hovered || menu !== null
+
+  /* Touch: a cell tap marks the ACTIVE cell (ring) and floats the
+     Row/Column/Table toolbar — mobile's answer to the hover grips. */
+  const onGridClick = (event: React.MouseEvent) => {
+    if (!touchUI) return
+    const target = event.target as Element
+    const cell = target.closest('th, td')
+    const tr = target.closest('tr')
+    const wrap = wrapperRef.current
+    if (!cell || !tr || !wrap) return
+    const rows = bodyRows()
+    const rowIndex = rows.indexOf(tr as HTMLElement)
+    const colIndex = cell.parentElement
+      ? Array.from(cell.parentElement.children).indexOf(cell as HTMLElement)
+      : -1
+    if (rowIndex < 0 || colIndex < 0 || colIndex >= colCount) return
+    const wrapRect = wrap.getBoundingClientRect()
+    const rect = cell.getBoundingClientRect()
+    setTouchCell({
+      row: rowIndex,
+      col: colIndex,
+      box: {
+        top: rect.top - wrapRect.top,
+        left: rect.left - wrapRect.left,
+        width: rect.width,
+        height: rect.height,
+      },
+    })
+  }
+  /* Tapping outside the block (or opening the menu) drops the active-cell
+     ring; the menu itself is portaled to body, so it is excluded. */
+  useEffect(() => {
+    if (!touchCell) return
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      if (!target) return
+      if (wrapperRef.current?.contains(target)) return
+      if (target.closest('.note-table-pop')) return
+      setTouchCell(null)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [touchCell])
 
   return (
     <NodeViewWrapper
       ref={wrapperRef}
-      className="note-table-block"
+      className={`note-table-block${touchUI ? ' is-touch' : ''}`}
       onMouseEnter={onWrapperEnter}
       onMouseLeave={onWrapperLeave}
       onMouseOver={onOver}
       onMouseDown={onGridMouseDown}
     >
-      {/* table grip — the TOP-LEFT corner of the grid (Notion's spot);
-          straddles the top border so the pointer reaches it from a header
-          cell without leaving the wrapper. */}
-      {chromeVisible && !touchUI && (
+      {/* ── corner handle → the table menu. Faint six-dots while the block
+          is hot (no button look, no shadow — quiet), a real button on its
+          own hover. Touch skips it: the cell toolbar carries the menu. */}
+      {!touchUI && blockHot && (
         <button
           type="button"
           className="note-table-tgrip"
           contentEditable={false}
           aria-label="Table menu"
           title="Table options"
-          onMouseEnter={() => setPinned(true)}
-          onMouseLeave={() => setPinned(false)}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => openMenuAt({ kind: 'table' }, event.currentTarget)}
         >
@@ -1612,8 +1517,17 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           INSIDE the block, so it can never render outside the page or the
           panel. The hover chrome lives OUTSIDE this scroller (node-view
           children of the wrapper) and keeps its exact behaviour on
-          fitting tables. */}
-      <div className="note-table-scroller" onScroll={measureChrome}>
+          fitting tables. The scrollbar itself is hidden (notes.css):
+          wide grids scroll by wheel/trackpad/touch, and no dead scrollbar
+          strip can wedge itself between the grid and the New-row bar. */}
+      <div
+        className="note-table-scroller"
+        onScroll={() => {
+          measureChrome()
+          setTouchCell(null)
+        }}
+        onClick={onGridClick}
+      >
         <NodeViewContent<'table'>
           as="table"
           className="note-table-grid"
@@ -1621,104 +1535,112 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         />
       </div>
 
-      {/* ROW chrome — the ⠿ pair in the left gutter, the pair centered on
-          the hovered row. The ＋ slot is always occupied; its icon only
-          fades in when the pointer reaches the pair. */}
-      {rowGrip !== null && rowBox && !touchUI && (
+      {/* ── ROW zone — the hit strip hugging the table's LEFT edge.
+          Idle: ONE tiny vertical line centered exactly ON the table's left
+          border, vertically centered on the hovered row (that is ALL a
+          plain grid hover ever shows). Hover the strip and the line swaps
+          IN PLACE for the ⋮⋮ grip — the grip straddles the border where the
+          line was: no jump, no travel. The zone is inside the wrapper's own
+          padding, so the pointer never leaves the block and the grip can
+          not flicker away. Drag: reorder · click: select the row (menu) ·
+          ⇧click: extend. */}
+      {rowZone && (
         <div
-          className="note-table-gripzone is-row"
+          className={`note-table-zone is-row${rowZone.open ? ' is-open' : ''}`}
           contentEditable={false}
-          style={{ top: rowBox.top + rowBox.height / 2 - GRIP_PAIR_SPAN / 2 }}
-          onMouseEnter={() => setPinned(true)}
-          onMouseLeave={() => setPinned(false)}
+          style={{
+            top: rowZone.box.top,
+            left: rowZone.box.left,
+            height: rowZone.box.height,
+            width: ZONE_BAND,
+          }}
+          onMouseEnter={() => {
+            keepReveal()
+            setRowReveal(rowZone.index)
+          }}
+          onMouseLeave={scheduleRevealClear}
         >
+          <span
+            className="note-table-zoneline is-row"
+            aria-hidden="true"
+            style={{ left: rowZone.box.borderX - rowZone.box.left - 1.5 }}
+          />
           <button
             type="button"
             className="note-table-grip is-row"
             contentEditable={false}
             aria-label="Row options"
-            title="Drag to move · Click to select row"
-            onPointerDown={(event) => rowGripDown(rowGrip, event)}
+            title="Drag to move · Click for row options"
+            style={{ left: rowZone.box.borderX - rowZone.box.left - GRIP_W / 2 }}
+            onPointerDown={(event) => rowGripDown(rowZone.index, event)}
             onClick={(event) => {
               if (suppressNextGripClick.current) {
                 suppressNextGripClick.current = false
                 return
               }
               setSelected((current) =>
-                extendGroupSelection(current, 'row', rowGrip, event.shiftKey)
+                extendGroupSelection(current, 'row', rowZone.index, event.shiftKey)
               )
-              openMenuAt({ kind: 'row', index: rowGrip }, event.currentTarget)
+              openMenuAt({ kind: 'row', index: rowZone.index }, event.currentTarget)
             }}
           >
             <GripGlyph />
           </button>
-          <button
-            type="button"
-            className="note-table-quickadd is-row"
-            contentEditable={false}
-            aria-label="Insert row below"
-            title="Insert row below"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() =>
-              typeof tablePos === 'number' && insertRowNear(editor, tablePos, rowGrip, true)
-            }
-          >
-            <PlusGlyph />
-          </button>
         </div>
       )}
 
-      {/* COLUMN chrome — the ⠿ pair above the grid, the ⠿ centered on the
-          hovered column, ＋ parked to its right (Notion's spots). */}
-      {colGrip !== null && colBox && colGripInView && !touchUI && (
+      {/* ── COLUMN zone — the hit strip hugging the table's TOP edge,
+          centered on the hovered column. Idle: ONE tiny horizontal line
+          sitting exactly ON the table's top border. Hover the strip and it
+          swaps IN PLACE for the ⋮⋮ grip, straddling the border. */}
+      {colZone && (
         <div
-          className="note-table-gripzone is-col"
+          className={`note-table-zone is-col${colZone.open ? ' is-open' : ''}`}
           contentEditable={false}
-          style={{ left: colGripLeft ?? 0, top: -GRIP_PAIR_SPAN + 2 }}
-          onMouseEnter={() => setPinned(true)}
-          onMouseLeave={() => setPinned(false)}
+          style={{ top: colZone.box.top, left: colZone.box.left, width: colZone.box.width, height: ZONE_BAND }}
+          onMouseEnter={() => {
+            keepReveal()
+            setColReveal(colZone.index)
+          }}
+          onMouseLeave={scheduleRevealClear}
         >
+          <span
+            className="note-table-zoneline is-col"
+            aria-hidden="true"
+            style={{ top: colZone.box.borderY - colZone.box.top - 1.5 }}
+          />
           <button
             type="button"
             className="note-table-grip is-col"
             contentEditable={false}
             aria-label="Column options"
-            title="Drag to move · Click to select column"
-            onPointerDown={(event) => colGripDown(colGrip, event)}
+            title="Drag to move · Click for column options"
+            style={{ top: colZone.box.borderY - colZone.box.top - GRIP_H / 2 }}
+            onPointerDown={(event) => colGripDown(colZone.index, event)}
             onClick={(event) => {
               if (suppressNextGripClick.current) {
                 suppressNextGripClick.current = false
                 return
               }
               setSelected((current) =>
-                extendGroupSelection(current, 'col', colGrip, event.shiftKey)
+                extendGroupSelection(current, 'col', colZone.index, event.shiftKey)
               )
-              openMenuAt({ kind: 'col', index: colGrip }, event.currentTarget)
+              openMenuAt({ kind: 'col', index: colZone.index }, event.currentTarget)
             }}
           >
             <GripGlyph />
           </button>
-          <button
-            type="button"
-            className="note-table-quickadd is-col"
-            contentEditable={false}
-            aria-label="Insert column right"
-            title="Insert column right"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => typeof tablePos === 'number' && addColumnRightOf(colGrip)}
-          >
-            <PlusGlyph />
-          </button>
         </div>
       )}
 
-      {/* Column-resize handle — the hovered column's RIGHT border shows
-          ONLY the small grip pill (no line on a plain column hover); the
-          blue guide line lights while hovering THAT pill or while a drag
-          is live. Dragging moves ONLY that column and may grow it far
-          past the panel — the scroll keeps it inside the page; the handle
-          parks at the panel edge while the border runs past it. */}
-      {chromeVisible &&
+      {/* ── column-resize handle — a 10px band riding the ACTIVE column's
+          right border. Quiet by design: NOTHING shows on a plain column
+          hover; the pill and the blue guide line light only when the
+          pointer is ON the border itself (or mid-drag). Dragging moves
+          ONLY that column and may grow it far past the panel — the scroll
+          keeps it inside the page; the handle parks at the panel edge
+          while the border runs past it. */}
+      {(hovered || resize !== null) &&
         handleCol !== null &&
         handleLeft !== null &&
         handleColVisible &&
@@ -1731,8 +1653,6 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
             onPointerDown={(event) =>
               colHandleDown(handleCol, resize ? resize.originLeft : (colBox?.left ?? 0), event)
             }
-            onMouseEnter={() => setPinned(true)}
-            onMouseLeave={() => setPinned(false)}
           />
         )}
 
@@ -1766,59 +1686,64 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         />
       )}
 
-      {/* RIGHT full-height column bar — ALWAYS rendered and ANCHORED TO
-          THE TABLE's right edge (measured, not a static offset): adding a
-          column moves the bar to the NEW edge, so the ＋ is always on the
-          real last column. While a hand-widened grid is scrolled, the bar
-          parks at the panel edge so it never renders outside the block.
-          The ＋ pill only shows on hover. Click: one column · drag right:
-          many. */}
-      {gridBox && addColLeft !== null && !touchUI && (
+      {/* ── right ＋ strip — one more column. ANCHORED TO the table's real
+          right edge (measured), parked inside the wrapper's right gutter
+          while a wide grid is scrolled. Ghost glyph: invisible until the
+          block is hovered, full on strip hover. Click: one column · drag
+          right: many. On touch it is always visible — a tap target. */}
+      {gridBox && addColLeft !== null && (
         <div
           className="note-table-addcol"
           contentEditable={false}
           style={{ top: gridBox.top, height: gridBox.height, left: addColLeft }}
           role="button"
           aria-label="Add column"
-          title="Click to add a column · Drag to add more"
+          title="Click: add a column · Drag right: add more · Drag left: remove empty columns"
           onPointerDown={onAddColPointerDown}
         >
           <span className="note-table-addcol-plus">
             <PlusGlyph />
           </span>
-          {addColsLive > 0 && <span className="note-table-addcol-count">+{addColsLive}</span>}
+          {addColsLive !== 0 && (
+            <span className="note-table-addcol-count">
+              {addColsLive > 0 ? `+${addColsLive}` : `−${-addColsLive}`}
+            </span>
+          )}
         </div>
       )}
 
-      {/* BOTTOM row bar — Notion's quiet "New row" affordance: ALWAYS here
-          so its line is reserved (hover never shifts the page below the
-          table); the ＋ and hint only show on hover. It spans the TABLE's
-          width (measured), so its ＋ sits under the grid's centre even when
-          the grid is narrower than the panel. Click: one row at the bottom
-          · drag: many. */}
-      {!touchUI && (
-        <div
-          className="note-table-addrow"
-          contentEditable={false}
-          onPointerDown={onAddPointerDown}
-          role="button"
-          aria-label="Add row"
-          title="Click to add a row · Drag to add more"
-          style={
-            gridBox && addRowWidth !== null
-              ? { width: addRowWidth, marginLeft: Math.max(0, gridBox.left) }
-              : undefined
-          }
-        >
-          <span className="note-table-addrow-plus">
-            <PlusGlyph />
+      {/* ── the New-row bar — the quiet centered “＋ New row” affordance:
+          the 28px line under the grid is ALWAYS reserved (hover never
+          shifts the page below the table); the ＋ pill and the hint fade in
+          on hover, the wash arrives on the bar's own hover. Click: one row
+          at the bottom · drag down: many · drag up: remove empty trailing
+          rows. Always rendered — on touch it is the always-visible add
+          affordance. */}
+      <div
+        className="note-table-addrow"
+        contentEditable={false}
+        onPointerDown={onAddPointerDown}
+        role="button"
+        aria-label="Add row"
+        title="Click: add a row · Drag down: add more · Drag up: remove empty rows"
+        style={
+          gridBox && addRowWidth !== null && addRowLeft !== null
+            ? { width: addRowWidth, marginLeft: addRowLeft }
+            : undefined
+        }
+      >
+        <span className="note-table-addrow-plus">
+          <PlusGlyph />
+        </span>
+        <span className="note-table-addrow-hint">New row</span>
+        {addRowsLive !== 0 && (
+          <span className="note-table-addrow-count">
+            {addRowsLive > 0 ? `+${addRowsLive}` : `−${-addRowsLive}`}
           </span>
-          <span className="note-table-addrow-hint">New row</span>
-          {addRowsLive > 0 && <span className="note-table-addrow-count">+{addRowsLive}</span>}
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* drag insertion line */}
+      {/* Drag insertion line (row/col reorder) — smooth, rounded, halo. */}
       {rowLine !== null && (
         <div
           className="note-table-dragline is-row"
@@ -1834,34 +1759,78 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         />
       )}
 
-      {/* popovers (fixed, viewport coords) */}
-      {menu && menu.kind !== 'color' && menuItems && (
-        <div className="note-table-pop" style={{ left: menu.x ?? 0, top: menu.y ?? 0 }} role="menu">
-          {menuItems.map((item) => (
+      {/* ── touch chrome: the tapped cell's ring + the Row/Column/Table
+          toolbar. This is the full mobile story — every menu the desktop
+          grips open, sized for a thumb. */}
+      {touchUI && touchCell && (
+        <>
+          <div
+            className="note-table-cellring"
+            style={{
+              top: touchCell.box.top,
+              left: touchCell.box.left,
+              width: touchCell.box.width,
+              height: touchCell.box.height,
+            }}
+            contentEditable={false}
+            aria-hidden="true"
+          />
+          <div className="note-table-touchbar" contentEditable={false} role="toolbar" aria-label="Table tools">
             <button
-              key={item.key}
               type="button"
-              role="menuitem"
-              className={`note-table-pop-row${item.danger ? 'is-danger' : ''}${item.toggle ? 'is-active' : ''}`}
-              disabled={item.disabled}
-              onClick={() => {
-                item.run()
-                if (!item.sub) setMenu(null)
-              }}
+              onClick={(event) => openMenuAt({ kind: 'row', index: touchCell.row }, event.currentTarget)}
             >
-              <span className="note-table-pop-icon">{item.icon}</span>
-              <span className="note-table-pop-label">{item.label}</span>
-              {item.toggle && <IconCheck className="note-table-pop-check" />}
+              Row
             </button>
-          ))}
-        </div>
+            <button
+              type="button"
+              onClick={(event) => openMenuAt({ kind: 'col', index: touchCell.col }, event.currentTarget)}
+            >
+              Column
+            </button>
+            <button
+              type="button"
+              aria-label="Table options"
+              onClick={(event) => openMenuAt({ kind: 'table' }, event.currentTarget)}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="19" cy="12" r="1.7" />
+              </svg>
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ── popovers — portaled to <body>, clamped to the viewport. */}
+      {menu && menu.kind !== 'color' && menuItems && (
+        <TablePopover anchor={menu.anchor}>
+          {menuItems.map((item) =>
+            'sep' in item ? (
+              <div key={item.key} className="note-table-pop-sep" role="separator" />
+            ) : (
+              <button
+                key={item.key}
+                type="button"
+                role="menuitem"
+                className={`note-table-pop-row${item.danger ? ' is-danger' : ''}${item.toggle ? ' is-active' : ''}`}
+                disabled={item.disabled}
+                onClick={() => {
+                  item.run()
+                  if (!item.sub) setMenu(null)
+                }}
+              >
+                <span className="note-table-pop-icon">{item.icon}</span>
+                <span className="note-table-pop-label">{item.label}</span>
+                {item.toggle && <IconCheck className="note-table-pop-check" />}
+              </button>
+            )
+          )}
+        </TablePopover>
       )}
       {menu && menu.kind === 'color' && (
-        <div
-          className="note-table-pop is-palette"
-          style={{ left: menu.x ?? 0, top: menu.y ?? 0 }}
-          role="menu"
-        >
+        <TablePopover anchor={menu.anchor}>
           {CELL_COLORS.map((color) => (
             <button
               key={color.name}
@@ -1891,13 +1860,20 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
               <span className="note-table-pop-label">{color.name}</span>
             </button>
           ))}
-        </div>
+        </TablePopover>
       )}
     </NodeViewWrapper>
   )
 }
 
-/* ── schema ─────────────────────────────────────────────────────────────── */
+/* ── schema ───────────────────────────────────────────────────────────────
+   Cells are TEXT-ONLY: paragraphs carrying any inline marks (bold,
+   italic, underline, strike, link, code, text color, highlight) and text
+   alignment. NO block module can live inside a table — the schema refuses
+   it, so “turn into” options no-op and pasted blocks degrade to text.
+   The normalizer plugin below is the safety net for paths that skip
+   validation (input rules, old documents). */
+const CELL_CONTENT = 'paragraph+'
 
 const cellBackgroundAttribute = {
   background: {
@@ -1961,6 +1937,46 @@ export const SimpleTable = Table.extend({
   addNodeView() {
     return ReactNodeViewRenderer(SimpleTableView, { contentDOMElementTag: 'tbody' })
   },
+
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() ?? []),
+      /* Text-only cells, enforced: any non-paragraph block inside a cell is
+         converted to a paragraph with its text on the next transaction.
+         Fixes are collected, then applied LAST→FIRST so earlier positions
+         stay valid in one pass. */
+      new Plugin({
+        key: new PluginKey('tableCellTextOnly'),
+        appendTransaction: (transactions, _oldState, newState) => {
+          if (!transactions.some((tr) => tr.docChanged)) return null
+          const paragraphType = newState.schema.nodes.paragraph
+          const fixes: Array<{ from: number; to: number; paragraph: ReturnType<typeof paragraphType.create> }> = []
+          newState.doc.descendants((node, pos) => {
+            if (node.type.name !== 'tableCell' && node.type.name !== 'tableHeader') return
+            node.forEach((child, offset) => {
+              if (child.type.name === 'paragraph') return
+              const text = child.textContent
+              fixes.push({
+                from: pos + 1 + offset,
+                to: pos + 1 + offset + child.nodeSize,
+                paragraph: paragraphType.create(
+                  null,
+                  text ? [newState.schema.text(text)] : undefined
+                ),
+              })
+            })
+          })
+          if (fixes.length === 0) return null
+          const tr = newState.tr
+          for (let index = fixes.length - 1; index >= 0; index -= 1) {
+            const fix = fixes[index]
+            tr.replaceWith(fix.from, fix.to, fix.paragraph)
+          }
+          return tr
+        },
+      }),
+    ]
+  },
 })
 
 export const SimpleTableRow = TableRow.extend({
@@ -1969,6 +1985,7 @@ export const SimpleTableRow = TableRow.extend({
 
 export const SimpleTableCell = TableCell.extend({
   name: 'tableCell',
+  content: CELL_CONTENT,
   addAttributes() {
     return { ...this.parent?.(), ...cellBackgroundAttribute }
   },
@@ -1976,6 +1993,7 @@ export const SimpleTableCell = TableCell.extend({
 
 export const SimpleTableHeader = TableHeader.extend({
   name: 'tableHeader',
+  content: CELL_CONTENT,
   addAttributes() {
     return { ...this.parent?.(), ...cellBackgroundAttribute }
   },
@@ -2001,3 +2019,4 @@ export function buildSimpleTableJSON(
     content: Array.from({ length: Math.max(1, rows) }, (_, index) => makeRow(index === 0)),
   }
 }
+

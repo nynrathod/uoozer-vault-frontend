@@ -1,34 +1,35 @@
-import { apiClient } from '@services/api/client'
+import { noteCipher } from '../encryption/noteCipherPort'
 import { emptyDocument, plainTextFromDoc, withStableOrder } from '../utils/document'
 import { parseStoredNote } from '../utils/parseStoredNote'
 import { coercePageStyle } from '../validation'
-import { noteCipher } from '../encryption/noteCipherPort'
 import type { NoteRecord } from '../types'
 import type { NotesLoadResult, NotesRepository } from './noteRepository'
+import {
+  SealedSyncConflictError,
+  createSealedSyncClient,
+  writeSealedMirror,
+  type SealedEnvelopeBase,
+} from '@lib/sealed-sync'
 
-interface NoteEnvelope {
-  id: string
-  sealed: NoteRecord['sealed']
+/** Envelope as it travels to and from the backend. */
+interface NoteEnvelope extends SealedEnvelopeBase {
   folderId: string | null
   parentNoteId: string | null
   order: number
   starred: boolean
   pinned: boolean
   trashed: boolean
-  createdAt: string
-  updatedAt: string
-  revision: number
 }
 
-interface BatchRequest {
-  changed: NoteEnvelope[]
-  removed: string[]
-}
-
-/** Local, non-encrypted companion cache so offline edits still boot fast. */
 const MIRROR_KEY = 'uoozer.notes.mirror.v1'
 
-/** Builds the envelope for a note: seal the private parts, keep the rest. */
+const sync = createSealedSyncClient<NoteEnvelope>({
+  resourcePath: 'notes',
+  mirrorKey: MIRROR_KEY,
+  listField: 'notes',
+})
+
+/** Seals the private parts of a note; layout flags travel in the clear. */
 async function toEnvelope(note: NoteRecord): Promise<NoteEnvelope> {
   const sealed = await noteCipher.seal({
     id: note.id,
@@ -55,8 +56,10 @@ async function toEnvelope(note: NoteRecord): Promise<NoteEnvelope> {
   }
 }
 
-/** Unseal one envelope into a full record. Locked-vault notes fall back to
- *  an empty document rather than failing the whole load. */
+/**
+ * Opens one envelope. A note the current keys cannot open (vault locked,
+ * key rotated) becomes a locked placeholder instead of failing the load.
+ */
 async function fromEnvelope(envelope: NoteEnvelope): Promise<NoteRecord> {
   const base = {
     id: envelope.id,
@@ -83,7 +86,7 @@ async function fromEnvelope(envelope: NoteEnvelope): Promise<NoteRecord> {
         icon: plain.icon ?? null,
       }
     } catch {
-      // Vault locked or key rotated — keep the locked placeholder.
+      /* keep the locked placeholder */
     }
   }
   if (!opened.plainText && opened.content.type === 'doc') {
@@ -95,8 +98,6 @@ async function fromEnvelope(envelope: NoteEnvelope): Promise<NoteRecord> {
     pinned: envelope.pinned,
     trashed: envelope.trashed,
     folderId: envelope.folderId,
-    parentNoteId: opened.parentNoteId,
-    icon: opened.icon,
     order: envelope.order,
     createdAt: envelope.createdAt,
     updatedAt: envelope.updatedAt,
@@ -106,38 +107,23 @@ async function fromEnvelope(envelope: NoteEnvelope): Promise<NoteRecord> {
 }
 
 function readMirror(): NoteRecord[] {
-  try {
-    const raw = localStorage.getItem(MIRROR_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as { notes?: unknown[] }
-    const records = (parsed.notes ?? [])
-      .map(parseStoredNote)
-      .filter((note): note is NoteRecord => note !== null)
-    return withStableOrder(records)
-  } catch {
-    return []
-  }
-}
-
-function writeMirror(notes: NoteRecord[]) {
-  try {
-    localStorage.setItem(MIRROR_KEY, JSON.stringify({ version: 1, notes }))
-  } catch {
-    // The mirror is an optimization; quota issues must never surface.
-  }
+  const records = sync
+    .readMirror()
+    .map(parseStoredNote)
+    .filter((note): note is NoteRecord => note !== null)
+  return withStableOrder(records)
 }
 
 export const httpNoteRepository: NotesRepository = {
   async load(): Promise<NotesLoadResult> {
     try {
-      const { data } = await apiClient.get<{ notes: NoteEnvelope[] }>('/api/v1/notes')
+      const envelopes = await sync.fetchAll()
       const notes = withStableOrder(
-        await Promise.all((data.notes ?? []).map((envelope) => fromEnvelope(envelope)))
+        await Promise.all(envelopes.map((envelope) => fromEnvelope(envelope)))
       )
-      writeMirror(notes)
+      writeSealedMirror(MIRROR_KEY, notes)
       return { notes, error: null }
     } catch {
-      // Offline / backend down: boot from the local mirror, if any.
       return {
         notes: readMirror(),
         error: 'Notes could not be reached. Showing the last copy saved on this device.',
@@ -148,10 +134,11 @@ export const httpNoteRepository: NotesRepository = {
   async persist(changed, removed, snapshot) {
     if (changed.length === 0 && removed.length === 0) return
     const envelopes = await Promise.all(changed.map((note) => toEnvelope(note)))
-    const body: BatchRequest = { changed: envelopes, removed }
-    // A 409 (revision conflict) reloads the server state; the store
-    // reconciles on the next load. Everything else surfaces as a save error.
-    await apiClient.post('/api/v1/notes/batch', body)
-    writeMirror(snapshot)
+    // Revision conflicts bubble up as SealedSyncConflictError so the store
+    // can reload the authoritative list; everything else is a save error.
+    await sync.pushBatch(envelopes, removed)
+    writeSealedMirror(MIRROR_KEY, snapshot)
   },
 }
+
+export { SealedSyncConflictError as NotesConflictError }

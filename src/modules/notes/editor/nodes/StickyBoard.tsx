@@ -127,7 +127,7 @@ export function stickyCountLabel(count: number): string {
   return count === 1 ? '1 sticky' : `${count} stickies`
 }
 
-/** Starter wall for /sticky-board: two tilted stickies, like the sheet. */
+/** Starter wall for /sticky-board: two tilted stickies. */
 export function stickyBoardSeed(): { items: StickyBoardItem[]; clusters: StickyBoardCluster[] } {
   return {
     items: [

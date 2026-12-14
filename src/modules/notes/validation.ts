@@ -33,7 +33,6 @@ export const NOTE_KINDS: readonly NoteKind[] = [
   'safe',
   'playful',
   'journal',
-  'stickyBoard',
   'capsule',
 ] as const
 

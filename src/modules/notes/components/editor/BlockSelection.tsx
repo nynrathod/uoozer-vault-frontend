@@ -208,10 +208,10 @@ export function BlockSelection() {
 
     const onKeyDown = (event: KeyboardEvent) => {
       // ⌘/Ctrl+A — Notion's expanding select-all:
-      //   1st press inside a text block → select THAT block's text (the
-      //   native light-blue highlight);
-      //   2nd press (the block is already fully selected) → every block,
-      //   the same soft-blue page overlay.
+      // 1st press inside a text block → select THAT block's text (the
+      // native light-blue highlight);
+      // 2nd press (the block is already fully selected) → every block,
+      // the same soft-blue page overlay.
       // Inside a MODULE BlockHandle selects that module instead.
       if (
         (event.metaKey || event.ctrlKey) &&

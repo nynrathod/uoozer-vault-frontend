@@ -40,7 +40,6 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   notepad: StickyNote,
   playful: Lightbulb,
   capsule: Hourglass,
-  stickyBoard: StickyNote,
 }
 
 function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {

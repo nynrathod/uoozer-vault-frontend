@@ -9,7 +9,6 @@ import Superscript from '@tiptap/extension-superscript'
 import TaskItem from '@tiptap/extension-task-item'
 import {
   Bookmark as BookmarkIcon,
-  Braces,
   ChevronRight,
   Code2,
   Columns2,
@@ -31,33 +30,23 @@ import {
   Music,
   Quote,
   Smile,
-  Sparkles,
-  Square,
-  StickyNote as StickyNoteIcon,
   Table as TableIcon,
   Type,
   Video,
-  Wand2,
 } from 'lucide-react'
-import { noteUiBus } from '../bus'
+import { emitUiEvent } from './uiEvents'
 import {
   chooseAudio,
   chooseFile,
   chooseImage,
   chooseVideo,
-  insertAskAi,
   insertBookmark,
   insertCallout,
   insertChildPage,
   insertDivider,
-  insertEmbed,
-  insertEquation,
   insertSecret,
-  insertSticky,
-  insertTableOfContents,
 } from './commands'
 import { NoteTextColor, NoteTextBg } from './colors'
-import { emitUiEvent } from './uiEvents'
 import { getEditorExtensions, getSlashCommands, registerEditorModule } from './registry'
 import {
   AudioBlock,
@@ -65,15 +54,10 @@ import {
   ChildPage,
   Divider,
   Embed,
-  Equation,
-  AskAiBlock,
   MediaImage,
   MediaVideo,
   NoteLink,
   Secret,
-  StickyBoard,
-  StickyNote,
-  TableOfContents,
   TaskListWithProgress,
 } from './nodes'
 import { Callout } from './nodes/Callout'
@@ -267,7 +251,7 @@ function registerModules() {
     ],
   })
 
-  /* ── Lists schema (task lists with the Blocks-1 progress row) ─────────── */
+  /* ── Lists schema (task lists with a progress row) ────────────────── */
   registerEditorModule({
     id: 'lists',
     extensions: [TaskListWithProgress, TaskItem.configure({ nested: true })],
@@ -364,21 +348,12 @@ function registerModules() {
         shortcut: '/bookmark',
         run: (editor) => insertBookmark(editor),
       },
-      {
-        id: 'embed',
-        label: 'Embed',
-        description: 'Third-party frame — asks before it loads',
-        category: 'media',
-        keywords: ['embed', 'iframe', 'youtube', 'figma', 'map'],
-        icon: Square,
-        shortcut: '/embed',
-        hint: 'Off by default, so a page can’t track your reading.',
-        run: (editor) => insertEmbed(editor),
-      },
+      /* Embed stays REGISTERED above (existing embeds keep rendering) but
+         is no longer offered in the slash menu. */
     ],
   })
 
-  /* ── Advanced: callout · table · columns · code · equation · toc · board */
+  /* ── Advanced: callout · table · columns · code ───────────────────── */
   registerEditorModule({
     id: 'blocks',
     extensions: [
@@ -386,8 +361,6 @@ function registerModules() {
       ToggleBlock,
       Columns,
       Column,
-      Equation,
-      TableOfContents,
       SimpleTable,
       SimpleTableRow,
       SimpleTableHeader,
@@ -468,44 +441,6 @@ function registerModules() {
         featured: true,
         run: (editor) => editor.chain().focus().toggleCodeBlock({ language: 'typescript' }).run(),
       },
-      {
-        id: 'equation',
-        label: 'Equation',
-        description: 'Rendered on this device — inline with single $',
-        category: 'advanced',
-        keywords: ['equation', 'math', 'latex', 'formula'],
-        icon: Braces,
-        shortcut: '$$',
-        run: (editor) => insertEquation(editor),
-      },
-      {
-        id: 'toc',
-        label: 'Table of contents',
-        description: 'Built from headings — click to jump',
-        category: 'advanced',
-        keywords: ['contents', 'outline', 'toc', 'headings'],
-        icon: List,
-        shortcut: '/toc',
-        run: (editor) => insertTableOfContents(editor),
-      },
-    ],
-  })
-
-  /* ── Board extras: free-form sticky wall (Note-H sheet) ──────────────── */
-  registerEditorModule({
-    id: 'sticky-wall',
-    extensions: [StickyBoard, StickyNote],
-    commands: [
-      {
-        id: 'sticky',
-        label: 'Sticky note',
-        description: 'A handwritten-style note on the page',
-        category: 'advanced',
-        keywords: ['sticky', 'handwriting', 'memo'],
-        icon: StickyNoteIcon,
-        shortcut: '/sticky',
-        run: (editor) => insertSticky(editor),
-      },
     ],
   })
 
@@ -525,37 +460,6 @@ function registerModules() {
         featured: true,
         hint: 'Auto-hides after 10 seconds.',
         run: (editor) => insertSecret(editor),
-      },
-    ],
-  })
-
-  /* ── AI: asks first, shows the words sent ─────────────────────────────── */
-  registerEditorModule({
-    id: 'ai',
-    extensions: [AskAiBlock],
-    commands: [
-      {
-        id: 'ask-ai',
-        label: 'Ask AI',
-        description: 'Summarize this note in the browser',
-        category: 'ai',
-        keywords: ['ai', 'summary', 'ask', 'assistant'],
-        icon: Sparkles,
-        shortcut: '/ai',
-        featured: true,
-        hint: 'Nothing leaves this device.',
-        run: (editor) => insertAskAi(editor),
-      },
-      {
-        id: 'summarize',
-        label: 'Summarize',
-        description: 'Three bullets from the whole note',
-        category: 'ai',
-        keywords: ['summarize', 'summary', 'tldr', 'bullets'],
-        icon: Wand2,
-        shortcut: '/sum',
-        hint: 'Nothing leaves this device.',
-        run: () => noteUiBus.emit({ type: 'assistant.open' }),
       },
     ],
   })

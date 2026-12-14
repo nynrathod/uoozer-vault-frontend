@@ -115,8 +115,7 @@ export function prepareNotesForStorage(notes: NoteRecord[]): NoteRecord[] {
 }
 
 /**
- * BLOCK TYPES REMOVED FROM THE MODULE (2026-11 cut: mood check, journal
- * prompt, gallery, backlinks, time capsule) — they are dropped wholesale
+ * BLOCK TYPES REMOVED FROM THE MODULE — they are dropped or degraded
  * when a stored document is loaded so old data can never crash the schema.
  */
 const REMOVED_DROP_TYPES = new Set([
@@ -125,7 +124,34 @@ const REMOVED_DROP_TYPES = new Set([
   'gallery',
   'backlinks',
   'timeCapsule',
+  'askAi',
+  'tableOfContents',
 ])
+
+/** Removed block types that degrade into a paragraph keeping their text. */
+function removedNodeAsParagraph(node: JSONContent): JSONContent | null {
+  const attrs = (node.attrs ?? {}) as Record<string, unknown>
+  let text = ''
+  if (node.type === 'equation' && typeof attrs.formula === 'string') text = attrs.formula
+  if (node.type === 'sticky' && typeof attrs.text === 'string') text = attrs.text
+  if (node.type === 'stickyBoard' && Array.isArray(attrs.items)) {
+    // One paragraph per sticky: the wall's words survive as plain text.
+    const texts = attrs.items
+      .map((item) =>
+        item && typeof item === 'object' && typeof (item as { text?: unknown }).text === 'string'
+          ? (item as { text: string }).text.trim()
+          : ''
+      )
+      .filter((item) => item.length > 0)
+    if (texts.length === 0) return null
+    return {
+      type: 'paragraph',
+      content: [{ type: 'text', text: texts.join(' · ') }],
+    }
+  }
+  if (!text.trim()) return null
+  return { type: 'paragraph', content: [{ type: 'text', text }] }
+}
 
 /**
  * Removed block types that degrade into plain text (mention → “@label”,
@@ -136,6 +162,36 @@ function removedNodeAsText(node: JSONContent): JSONContent | null {
   if (!label) return null
   if (node.type === 'noteMention') return { type: 'text', text: `@${label}` }
   return { type: 'text', text: label }
+}
+
+/**
+ * Table cells are TEXT-ONLY (paragraphs + inline marks). Cells saved by an
+ * older schema that still carry a block (a heading, a list…) are folded
+ * into paragraphs here, at load time, so the editor never sees a block
+ * the current cell schema refuses.
+ */
+function textOnlyCell(node: JSONContent): JSONContent {
+  if (node.type !== 'tableCell' && node.type !== 'tableHeader') return node
+  if (!Array.isArray(node.content)) return node
+  const next: JSONContent[] = []
+  for (const child of node.content) {
+    if (child.type === 'paragraph') {
+      next.push(child)
+      continue
+    }
+    const inline = (child.content ?? []).filter(
+      (part) => part.type === 'text' || part.type === 'hardBreak'
+    )
+    const text = plainTextFromDoc(child).trim()
+    next.push(
+      inline.length > 0
+        ? { type: 'paragraph', content: inline }
+        : text
+          ? { type: 'paragraph', content: [{ type: 'text', text }] }
+          : { type: 'paragraph' }
+    )
+  }
+  return { ...node, content: next }
 }
 
 /**
@@ -174,6 +230,11 @@ export function sanitizeDocumentContent(doc: JSONContent | null | undefined): JS
   if (!doc) return doc ?? { type: 'doc', content: [] }
   const walk = (node: JSONContent): JSONContent | null => {
     if (node.type && REMOVED_DROP_TYPES.has(node.type)) return null
+    if (node.type === 'equation' || node.type === 'sticky' || node.type === 'stickyBoard') {
+      const degraded = removedNodeAsParagraph(node)
+      if (degraded) return degraded
+      return null
+    }
     if (node.type === 'dateChip' || node.type === 'statusPill' || node.type === 'noteMention') {
       return removedNodeAsText(node)
     }
@@ -183,16 +244,15 @@ export function sanitizeDocumentContent(doc: JSONContent | null | undefined): JS
         const mapped = walk(child)
         if (mapped) next.push(mapped)
       }
-      return healTableRowlessTable({ ...node, content: next })
+      return textOnlyCell(healTableRowlessTable({ ...node, content: next }))
     }
-    return healTableRowlessTable(node)
+    return textOnlyCell(healTableRowlessTable(node))
   }
   return walk(doc) ?? { type: 'doc', content: [] }
 }
 
 /**
- * Collects (level, text) for every heading — the Table-of-Contents block
- * and the page outline both read this.
+ * Collects (level, text) for every heading — the page outline reads this.
  */
 export function headingsFromDoc(
   doc: JSONContent | null | undefined

@@ -58,7 +58,15 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const align = String(node.attrs.align ?? 'left')
   const storedWidth = typeof node.attrs.width === 'number' ? (node.attrs.width as number) : null
 
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const hasImage = Boolean(src)
+
+  /* The picker opens ONCE, and only when the block was JUST inserted — a
+     fresh insert arrives node-selected; a block loaded from a saved
+     document does not, so reloading an old note never pops anything.
+     Closing is final: the quiet “Add an image” pill stays, Escape removes
+     the block entirely. The old effect re-opened the picker on every close,
+     trapping the user into a mandatory upload. */
+  const [pickerOpen, setPickerOpen] = useState(() => !hasImage && Boolean(selected))
   const [pickerTab, setPickerTab] = useState<PickerTab>('upload')
   const [linkDraft, setLinkDraft] = useState('')
   const [giphyDraft, setGiphyDraft] = useState('')
@@ -74,23 +82,20 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
     moved: boolean
   } | null>(null)
 
-  const hasImage = Boolean(src)
-
-  /* Notion behaviour: an image block inserted without a source opens its
-     picker immediately. */
-  useEffect(() => {
-    if (!hasImage && !pickerOpen) setPickerOpen(true)
-  }, [hasImage, pickerOpen])
-
-  /* Close the picker on outside interaction. */
+  /* Close the picker on outside interaction; Escape REMOVES the empty
+     image block (nothing is mandatory). */
   useEffect(() => {
     if (!pickerOpen) return
     const onDown = (event: MouseEvent) => {
-      const target = event.target as Node
+      const target = event.target as Node | null
+      if (!target) return
       if (pickerRef.current && !pickerRef.current.contains(target)) setPickerOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPickerOpen(false)
+      if (event.key === 'Escape') {
+        setPickerOpen(false)
+        if (!hasImage) deleteNode()
+      }
     }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey)
@@ -98,7 +103,7 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [pickerOpen])
+  }, [pickerOpen, hasImage, deleteNode])
 
   const applySource = (next: string, altText?: string) => {
     updateAttributes({ src: next, alt: altText ?? alt })
@@ -222,7 +227,7 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
               style={width !== null ? { width: `${width}px` } : undefined}
               draggable={false}
             />
-            {/* edge resize handles (Notion: drag the image sides) */}
+            {/*edge resize handles (Notion: drag the image sides) */}
             <i
               className="note-media-edge is-left"
               contentEditable={false}
@@ -239,7 +244,7 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
               onPointerMove={onEdgePointerMove}
               onPointerUp={onEdgePointerUp}
             />
-            {/* Notion's floating toolbar: align · replace · download · delete */}
+            {/*Notion's floating toolbar: align · replace · download · delete */}
             <div className="note-media-toolbar" contentEditable={false}>
               <button
                 type="button"

@@ -27,7 +27,7 @@ export const PAGE_BACKGROUND_KINDS: Record<PageBackground, string> = {
   night: 'Private, safe mode',
 }
 
-/* ── Note kinds (the nine screens) ────────────────────────────────────────── */
+/* ── Note kinds (the screens) ───────────────────────────────────────────── */
 
 export interface NoteKindSpec {
   id: NoteKind
@@ -83,13 +83,6 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     previewTint: 'sand',
   },
   {
-    id: 'stickyBoard',
-    label: 'Sticky board',
-    description: 'Free-placed stickies and clusters',
-    defaults: {},
-    previewTint: 'mist',
-  },
-  {
     id: 'capsule',
     label: 'Time capsule',
     description: 'Sealed until the date you choose',
@@ -112,7 +105,7 @@ export const KIND_DISPLAY_FONT: Partial<Record<NoteKind, string>> = {
   notepad: "'Caveat',cursive",
 }
 
-/* ── New-note templates (Notes-Home-Empty sheet · chips + start-from grid) ── */
+/* ── New-note templates ── */
 
 export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   {
@@ -169,13 +162,6 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
     label: 'Playful',
     description: 'Cover, icon and color',
     pageStyle: { ...kindBaseStyle('playful') },
-    starter: 'blank',
-  },
-  {
-    id: 'board',
-    label: 'Sticky board',
-    description: 'A free-form wall of stickies',
-    pageStyle: { ...kindBaseStyle('stickyBoard') },
     starter: 'blank',
   },
 ] as const

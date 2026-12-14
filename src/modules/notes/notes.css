@@ -1,6 +1,11 @@
-.note-prosemirror ul[data-type='taskList'] > [data-node-view-content-react],
-.note-prosemirror .note-code [data-node-view-content-react] {
+.note-prosemirror ul[data-type='taskList'] > [data-node-view-content-react] {
   display: contents;
+}
+.note-prosemirror .note-code [data-node-view-content-react] {
+  display: block;
+  min-width: 0;
+  font: inherit;
+  white-space: inherit;
 }
 .note-prosemirror .note-callout-body > [data-node-view-content-react] {
   display: block;
@@ -45,36 +50,51 @@
   }
 }
 /* ==========================================================================
-   §12 SIMPLE TABLE — Notion's plain table (components/SimpleTable.tsx) and
-   the column-layout chrome (ColumnsView.tsx · Columns.ts).
+   §12 SIMPLE TABLE — components/SimpleTable.tsx.
 
-   Table: a real content grid. Hairline #E7EAEE borders collapsed, 44px-ish
-   body rows, header row semibold. ALL chrome is hover-only, in Notion's
-   spots:
-     · top-left grip → the table menu (header row/column · color · delete)
-     · row ⠿ in the LEFT gutter, vertically centered on the row → drag to
-       reorder · click selects the row; its ＋ (below the grip) inserts a
-       row below — the slot always reserved, the icon only on pair hover
-     · column ⠿ ABOVE the grid, centered on the column → drag/click; its
-       ＋ (right of the grip) inserts a column right, same reveal rule
-     · a cell's right border lights a blue resize line + grip pill on hover
-       (prosemirror-tables colwidths) — columns only, rows never resize
-     · right full-height bar — click: one column · drag: many
-     · bottom bar — click: one row · drag: many; the ＋/hint show on hover
-       while the bar's space stays reserved
-   On touch (hover: none / pointer: coarse) the hover chrome is removed
-   entirely — the block long-press menu is the mobile affordance.
-   Menu popovers are position:fixed at viewport coords set from TSX.
+   Table: a real content grid. Hairline #E9E9E7 borders collapsed, ~34px
+   body rows, header row semibold. The chrome follows the reference
+   reveal model — an idle table shows NOTHING:
+     · grid hover → ONE tiny line at the hovered row's LEFT border and
+       ONE on the hovered column's TOP border — centered ON the border
+       line itself, never floating beside or above the grid
+     · hovering that line's ZONE swaps it in place for the horizontal
+       ⋮⋮ grip (drag = reorder · click = select + menu · ⇧click = extend)
+     · the corner ⋮⋮ (table menu) shows as faint dots while the block is
+       hot; the resize pill appears ONLY when the pointer is on a column
+       border itself — never on a plain column hover; BOTH tiny lines
+       hide while a column resize drag is live (no flicker)
+     · right ＋ strip / bottom centered “＋ New row” bar — ghost glyphs
+       until hover; drag the strips the OTHER way to remove EMPTY
+       trailing rows/columns (content stops the shrink)
+     · a thin rounded scrollbar appears on the scroller only when the
+       grid actually overflows
+   Cells are TEXT-ONLY (paragraphs + inline marks + alignment).
+   The wrapper carries gutter padding with matching negative margins, so
+   every control sits INSIDE the block's hit box: the pointer can never
+   leave the block on its way to a control, and the chrome cannot
+   flicker away mid-travel. On touch the hover chrome is replaced by the
+   tap-a-cell toolbar + always-visible ＋ strips (100% operable mobile).
+   Menu popovers are portaled to <body> (fixed, viewport-clamped).
    ==========================================================================*/
 
+/* ── the block: gutter padding + matching negative margins. Padding and
+   margins cancel out visually, but the wrapper's HIT BOX now contains
+   every control (zones, corner handle, add strips) — the structural fix
+   for "the grip hides while I move to it". */
 .note-prosemirror .note-table-block {
   position: relative;
-  margin: 4px 0 10px;
+  margin: -18px -34px 10px -24px;
+  padding: 22px 34px 0 24px;
   font-size: 14px;
   line-height: 1.5;
   color: hsl(var(--ink));
 }
 
+/* The scroller shows a thin, quiet scrollbar ONLY when the grid actually
+   overflows (a hand-widened table) — rounded thumb, hairline track, a
+   touch darker on hover; Firefox gets the same via scrollbar-width.
+   When the table fits (the normal case) there is no strip at all. */
 .note-prosemirror .note-table-scroller {
   overflow-x: auto;
   overflow-y: hidden;
@@ -100,8 +120,7 @@
    rows and stays a REAL row group — display:contents on a tbody breaks
    prosemirror-tables' hit-testing and its colgroup patching).
    NO max-width clamp: a hand-widened table is ALLOWED to be wider than
-   the page — .note-table-scroller keeps that width inside the block
-   (horizontal scroll), exactly like Notion. */
+   the page — .note-table-scroller keeps that width inside the block. */
 .note-prosemirror .note-table-grid {
   width: 100%;
   border-collapse: collapse;
@@ -144,39 +163,143 @@
   z-index: 2;
 }
 
-/* Column resize — the view's OWN drag. The handle is a node-view child
-   straddling the HOVERED column's right border (8px hit band): the small
-   grip pill marks it, and hovering THE PILL lights the blue guide line —
-   a plain column hover shows NO line (user call: the dark blue line must
-   not appear on every column hover). Only the dragged column changes; it
-   may grow far past the panel (large tables are allowed) — the block's
-   horizontal scroll keeps the grid inside the page. Rows never resize. */
+/* ── zones — the tiny-line → ⋮⋮ reveal. The zone is the HIT strip hugging
+   the table's edge (left gutter for rows, top gutter for columns); its
+   idle state is ONE small gray line and hovering the strip swaps the
+   line for the grip IN PLACE. The line and the grip are positioned by
+   the TSX so they sit CENTERED ON the table's border itself — the row
+   line on the LEFT border, the column line on the TOP border — never
+   floating beside or above the grid. */
+.note-prosemirror .note-table-zone {
+  position: absolute;
+  z-index: 7;
+}
+.note-prosemirror .note-table-zone .note-table-zoneline {
+  position: absolute;
+  border-radius: 2px;
+  background: rgb(120 119 116 / 0.55);
+  transition: opacity 90ms ease-out;
+}
+.note-prosemirror .note-table-zone.is-row .note-table-zoneline {
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  transform: translateY(-50%);
+}
+.note-prosemirror .note-table-zone.is-col .note-table-zoneline {
+  left: 50%;
+  width: 16px;
+  height: 3px;
+  transform: translateX(-50%);
+}
+.note-prosemirror .note-table-zone.is-open .note-table-zoneline {
+  opacity: 0;
+}
+
+/* The zone grip — a small horizontal ⋮⋮ pill that straddles the border
+   exactly where the line was (position comes from the TSX: centered on
+   the border). Drag reorders · click selects + opens the menu. */
+.note-prosemirror .note-table-grip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 16px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0;
+  background: hsl(var(--card));
+  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.08);
+  color: #b0ada6;
+  cursor: grab;
+  z-index: 5;
+  touch-action: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 110ms ease-out,
+    color var(--t-hover) ease-out,
+    box-shadow var(--t-hover) ease-out;
+}
+.note-prosemirror .note-table-zone.is-open .note-table-grip {
+  opacity: 1;
+  visibility: visible;
+}
+.note-prosemirror .note-table-grip.is-row {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.note-prosemirror .note-table-grip.is-col {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.note-prosemirror .note-table-grip:hover {
+  color: #57544e;
+  box-shadow:
+    0 1px 3px rgb(15 15 15 / 0.16),
+    0 0 0 1px rgb(15 15 15 / 0.08);
+}
+.note-prosemirror .note-table-grip:active {
+  cursor: grabbing;
+}
+
+/* Corner handle — the table menu. Faint six-dots while the block is hot
+   (no button look, no shadow — quiet); a real button on its own hover. */
+.note-prosemirror .note-table-tgrip {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0;
+  background: transparent;
+  color: rgb(120 119 116 / 0.55);
+  cursor: pointer;
+  z-index: 8;
+  transition:
+    color var(--t-hover) ease-out,
+    background var(--t-hover) ease-out,
+    box-shadow var(--t-hover) ease-out;
+}
+.note-prosemirror .note-table-tgrip:hover {
+  color: #57544e;
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px rgb(15 15 15 / 0.08),
+    0 1px 3px rgb(15 15 15 / 0.14);
+}
+
+/* Column resize — the view's OWN drag. A 10px hit band rides the ACTIVE
+   column's right border and is INVISIBLE on a plain column hover: the
+   pill and the blue guide line light only when the pointer is on the
+   border itself (or mid-drag). Only the dragged column changes; it may
+   grow far past the panel — the block's horizontal scroll keeps the
+   grid inside the page. Rows never resize. */
 .note-prosemirror .note-table-colhandle {
   position: absolute;
-  width: 8px;
+  width: 10px;
   z-index: 3;
   cursor: col-resize;
   touch-action: none;
 }
-/* The blue guide line, centered on the border — hidden until the pointer
-   reaches the handle itself or a drag is live (never on column hover). */
 .note-prosemirror .note-table-colhandle::before {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 3px;
+  left: 4px;
   width: 2px;
   border-radius: 1px;
   background: #2383e2;
   opacity: 0;
-  transition: opacity 120ms ease-out;
+  transition: opacity 100ms ease-out;
 }
-.note-prosemirror .note-table-colhandle:hover::before,
-.note-prosemirror .note-table-colhandle.is-resizing::before {
-  opacity: 1;
-}
-/* The grip pill (the "this is draggable" icon) — middle of the border. */
 .note-prosemirror .note-table-colhandle::after {
   content: '';
   position: absolute;
@@ -199,8 +322,16 @@
   box-shadow:
     0 0 0 1px rgb(15 15 15 / 0.1),
     0 1px 3px rgb(15 15 15 / 0.14);
+  opacity: 0;
+  transition: opacity 100ms ease-out;
 }
-.note-prosemirror .note-table-colhandle:hover::after {
+.note-prosemirror .note-table-colhandle:hover::before,
+.note-prosemirror .note-table-colhandle.is-resizing::before {
+  opacity: 1;
+}
+.note-prosemirror .note-table-colhandle:hover::after,
+.note-prosemirror .note-table-colhandle.is-resizing::after {
+  opacity: 1;
   background-image: repeating-linear-gradient(
     to right,
     transparent 0 1.5px,
@@ -218,125 +349,6 @@ body.note-table-resizing {
 }
 body.note-table-resizing * {
   cursor: col-resize;
-}
-
-/* Table grip — the TOP-LEFT corner of the grid (Notion's spot). It
-   STRADDLES the top border, so the pointer reaches it from a header cell
-   without ever leaving the wrapper; the column grip keeps >=26px clear of
-   it, so the two icons can never overlap. */
-.note-prosemirror .note-table-tgrip {
-  position: absolute;
-  top: -10px;
-  left: -10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 4px;
-  padding: 0;
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.08);
-  color: #b0ada6;
-  cursor: pointer;
-  z-index: 5;
-  transition:
-    color var(--t-hover) ease-out,
-    box-shadow var(--t-hover) ease-out;
-}
-.note-prosemirror .note-table-tgrip:hover {
-  color: #57544e;
-  box-shadow:
-    0 1px 3px rgb(15 15 15 / 0.16),
-    0 0 0 1px rgb(15 15 15 / 0.08);
-}
-
-/* Row / column grips — Notion's small six-dot pills (18px, minimal).
-   Positions come from the node view (measured, inline): the row pair is
-   vertically CENTERED on the hovered row in the left gutter; the column
-   pair sits above the grid, centered on the hovered column. */
-.note-prosemirror .note-table-grip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 4px;
-  padding: 0;
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.08);
-  color: #b0ada6;
-  cursor: grab;
-  z-index: 5;
-  touch-action: none;
-  transition:
-    color var(--t-hover) ease-out,
-    box-shadow var(--t-hover) ease-out;
-}
-.note-prosemirror .note-table-grip:hover {
-  color: #57544e;
-  box-shadow:
-    0 1px 3px rgb(15 15 15 / 0.16),
-    0 0 0 1px rgb(15 15 15 / 0.08);
-}
-.note-prosemirror .note-table-grip:active {
-  cursor: grabbing;
-}
-
-/* The grip pair container — ⠿ and ＋ in ONE hover zone, so moving from
-   the grid to a control can never flicker the chrome away. Row pair is a
-   vertical stack in the left gutter; column pair is a horizontal row
-   above the grid. The container renders whenever the table is hovered
-   (its space is reserved — nothing pops in or out). */
-.note-prosemirror .note-table-gripzone {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  z-index: 6;
-}
-.note-prosemirror .note-table-gripzone.is-row {
-  left: -24px; /* just outside the grid's left border */
-  flex-direction: column;
-}
-.note-prosemirror .note-table-gripzone.is-col {
-  flex-direction: row;
-}
-
-/* The pair's quick ＋ (insert row below / column right): its SLOT always
-   exists next to the grip, but the icon is invisible until the pointer
-   reaches the pair — no pop-in conflict while scanning the grid. */
-.note-prosemirror .note-table-quickadd {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 4px;
-  padding: 0;
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.08);
-  color: #b0ada6;
-  cursor: pointer;
-  opacity: 0;
-  z-index: 5;
-  transition:
-    opacity var(--t-hover) ease-out,
-    color var(--t-hover) ease-out,
-    box-shadow var(--t-hover) ease-out;
-}
-.note-prosemirror .note-table-gripzone:hover .note-table-quickadd,
-.note-prosemirror .note-table-gripzone:focus-within .note-table-quickadd {
-  opacity: 1;
-}
-.note-prosemirror .note-table-quickadd:hover {
-  color: #2383e2;
-  box-shadow:
-    0 1px 3px rgb(15 15 15 / 0.16),
-    0 0 0 1px rgb(15 15 15 / 0.08);
 }
 
 /* Group selection (⠿ click): ONE light-blue band + ONE group border
@@ -358,24 +370,20 @@ body.note-table-resizing * {
   bottom: -1px;
 }
 
-/* Vertical full-height "+" strip on the right edge — one more column.
-   The strip is ALWAYS rendered (full grid height — its space is reserved,
-   nothing shifts); the ＋ pill inside only fades in on hover, exactly the
-   "space occupied, icon on hover" behaviour. Click adds one, drag right
-   adds many; the live count floats beside the pill while dragging. */
+/* Right ＋ strip — one more column. ANCHORED TO the table's measured
+   right edge; a scrolled wide grid parks it inside the right gutter.
+   Ghost glyph (no card, no shadow): invisible until the block is
+   hovered, full on strip hover. Click adds one · drag right adds many. */
 .note-prosemirror .note-table-addcol {
   position: absolute;
-  /* Horizontal position comes from the TSX (the TABLE's measured right
-     edge + 4px) so the ＋ always rides the real last column — adding a
-     column moves the bar with the grid. */
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 24px;
+  width: 26px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 0;
   background: transparent;
   color: #b9b6b0;
@@ -392,28 +400,23 @@ body.note-table-resizing * {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.08);
-  opacity: 0; /* the slot is reserved; the icon waits for hover */
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  opacity: 0;
   transition:
     opacity var(--t-hover) ease-out,
-    color var(--t-hover) ease-out,
-    box-shadow var(--t-hover) ease-out;
+    color var(--t-hover) ease-out;
 }
-.note-prosemirror .note-table-block:hover .note-table-addcol-plus,
-.note-prosemirror .note-table-addcol:hover .note-table-addcol-plus {
-  opacity: 1;
+.note-prosemirror .note-table-block:hover .note-table-addcol-plus {
+  opacity: 0.55;
 }
 .note-prosemirror .note-table-addcol:hover {
   color: #2383e2;
+  background: rgb(15 15 15 / 0.04);
 }
 .note-prosemirror .note-table-addcol:hover .note-table-addcol-plus {
-  box-shadow:
-    0 1px 3px rgb(15 15 15 / 0.16),
-    0 0 0 1px rgb(15 15 15 / 0.08);
+  opacity: 1;
 }
 .note-prosemirror .note-table-addcol-count {
   font-size: 11px;
@@ -425,15 +428,16 @@ body.note-table-resizing * {
   box-shadow: 0 0 0 1px rgb(15 15 15 / 0.08);
 }
 
-/* Bottom "+" bar — Notion's quiet "New row" affordance: the 28px line
+/* Bottom “＋ New row” bar — the quiet centered affordance: the 28px line
    under the grid is ALWAYS reserved (hover never shifts the page below
    the table); the ＋ pill and the hint only fade in on hover. Click adds
-   one row at the bottom, drag down adds many. */
+   one row at the bottom · drag down adds many · drag up removes empty
+   trailing rows (the count pill shows +N / −N while dragging). */
 .note-prosemirror .note-table-addrow {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center; /* the + sits at the centre of the table width */
+  justify-content: center; /* the ＋ sits at the centre of the table width */
   gap: 6px;
   height: 28px;
   margin-top: 2px;
@@ -492,6 +496,16 @@ body.note-table-resizing * {
   color: #2383e2;
 }
 
+/* Touch: no hover states exist, so the ＋ affordances stay visible and
+   the block keeps its tap targets. */
+.note-prosemirror .note-table-block.is-touch .note-table-addcol-plus,
+.note-prosemirror .note-table-block.is-touch .note-table-addrow-plus {
+  opacity: 0.6;
+}
+.note-prosemirror .note-table-block.is-touch .note-table-addrow-hint {
+  opacity: 0.8;
+}
+
 /* Drag insertion line (row/col reorder) — smooth, rounded, with a halo. */
 .note-prosemirror .note-table-dragline {
   position: absolute;
@@ -519,15 +533,53 @@ body.note-table-dragging {
   cursor: grabbing;
 }
 
-/* Touch devices get NO hover chrome (user call: the ＋/⠿ must be gone on
-   mobile — the block long-press menu is the affordance there). The node
-   views also skip rendering these; this media rule is the belt-and-braces
-   for chrome that could ever leak through (popovers stay available). */
+/* ── touch chrome: the tapped cell's ring + the Row/Column/Table
+   toolbar. This is the complete mobile story — every menu the desktop
+   grips open, sized for a thumb. */
+.note-prosemirror .note-table-cellring {
+  position: absolute;
+  border: 2px solid #2383e2;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 5;
+}
+.note-prosemirror .note-table-touchbar {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  gap: 2px;
+  z-index: 8;
+}
+.note-prosemirror .note-table-touchbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-width: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px rgb(15 15 15 / 0.08),
+    0 1px 3px rgb(15 15 15 / 0.12);
+  color: #57544e;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation; /* no 300ms tap delay / double-tap zoom */
+}
+.note-prosemirror .note-table-touchbar button:active {
+  background: hsl(var(--accent));
+}
+
+/* Pointer devices only: the hover zones and the resize band are pointer
+   affordances — touch renders neither (its own chrome is above). The
+   columns chrome (ColumnsView) is hover-driven too, so it hides here as
+   well — wide tablets included. */
 @media (hover: none), (pointer: coarse) {
-  .note-prosemirror .note-table-tgrip,
-  .note-prosemirror .note-table-gripzone,
-  .note-prosemirror .note-table-addcol,
-  .note-prosemirror .note-table-addrow,
+  .note-prosemirror .note-table-zone,
   .note-prosemirror .note-table-colhandle,
   .note-prosemirror .note-table-grid .column-resize-handle,
   .note-prosemirror .note-col-toolbar,
@@ -536,109 +588,140 @@ body.note-table-dragging {
   }
 }
 
-/* Menu popovers — fixed at viewport coords from the node view. */
-.note-prosemirror .note-table-pop {
+/* Keyboard focus ring on every table control. */
+.note-prosemirror .note-table-grip:focus-visible,
+.note-prosemirror .note-table-tgrip:focus-visible,
+.note-prosemirror .note-table-addcol:focus-visible,
+.note-prosemirror .note-table-addrow:focus-visible,
+.note-prosemirror .note-table-touchbar button:focus-visible,
+.note-table-pop-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(35 131 226 / 0.45);
+}
+
+/* ── menu popovers — portaled to <body>, so these selectors are global
+   (NOT under .note-prosemirror). Fixed at viewport coords, clamped and
+   flip-aware from the TSX; the pop-in animation is shared. */
+.note-table-pop {
   position: fixed;
   z-index: 90;
-  min-width: 184px;
-  border-radius: 8px;
+  min-width: 164px;
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+  border-radius: 9px;
   background: hsl(var(--card));
   box-shadow:
-    0 12px 32px rgb(17 24 39 / 0.16),
+    0 10px 30px rgb(17 24 39 / 0.16),
     0 0 0 1px rgb(17 24 39 / 0.06);
   padding: 5px;
-  animation: note-pop-in 120ms ease-out;
+  animation: note-pop-in 110ms ease-out;
 }
-.note-prosemirror .note-table-pop-row {
+.note-table-pop-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
-  height: 28px;
+  height: 25px;
   border: 0;
-  border-radius: 5px;
-  padding: 0 8px;
-  font-size: 13px;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 12.5px;
   color: hsl(var(--ink));
   cursor: pointer;
   text-align: left;
   background: transparent;
+  touch-action: manipulation;
   transition: background var(--t-hover) ease-out;
 }
-.note-prosemirror .note-table-pop-row:hover {
+.note-table-pop-row:hover {
   background: hsl(var(--accent));
 }
-.note-prosemirror .note-table-pop-row:disabled {
+.note-table-pop-row:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.note-prosemirror .note-table-pop-row:disabled:hover {
+.note-table-pop-row:disabled:hover {
   background: transparent;
 }
-.note-prosemirror .note-table-pop-row.is-danger {
+.note-table-pop-row.is-danger {
   color: #e03e3e;
 }
-.note-prosemirror .note-table-pop-row.is-danger:hover {
+.note-table-pop-row.is-danger:hover {
   background: rgb(224 62 62 / 0.08);
 }
-.note-prosemirror .note-table-pop-label {
+.note-table-pop-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgb(15 15 15 / 0.08);
+}
+.note-table-pop-label {
   flex: 1;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.note-prosemirror .note-table-pop-check {
+.note-table-pop-check {
   color: #2383e2;
   font-size: 12px;
 }
-.note-prosemirror .note-table-pop-icon {
+.note-table-pop-icon {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
+  width: 14px;
   color: #9b9a97;
 }
-.note-prosemirror .note-table-pop-row.is-active .note-table-pop-icon {
+.note-table-pop-row.is-active .note-table-pop-icon {
   color: #2383e2;
 }
+/* Touch menus get thumb-sized rows. */
+@media (pointer: coarse) {
+  .note-table-pop {
+    min-width: 200px;
+  }
+  .note-table-pop-row {
+    height: 36px;
+  }
+}
+
 /* Cell palette — shade names resolved by the theme (--note-cellbg-*). */
-.note-prosemirror .note-table-pop-swatch[data-shade='gray'] {
+.note-table-pop-swatch[data-shade='gray'] {
   background: var(--note-cellbg-gray);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='brown'] {
+.note-table-pop-swatch[data-shade='brown'] {
   background: var(--note-cellbg-brown);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='orange'] {
+.note-table-pop-swatch[data-shade='orange'] {
   background: var(--note-cellbg-orange);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='yellow'] {
+.note-table-pop-swatch[data-shade='yellow'] {
   background: var(--note-cellbg-yellow);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='green'] {
+.note-table-pop-swatch[data-shade='green'] {
   background: var(--note-cellbg-green);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='blue'] {
+.note-table-pop-swatch[data-shade='blue'] {
   background: var(--note-cellbg-blue);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='purple'] {
+.note-table-pop-swatch[data-shade='purple'] {
   background: var(--note-cellbg-purple);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='pink'] {
+.note-table-pop-swatch[data-shade='pink'] {
   background: var(--note-cellbg-pink);
 }
-.note-prosemirror .note-table-pop-swatch[data-shade='red'] {
+.note-table-pop-swatch[data-shade='red'] {
   background: var(--note-cellbg-red);
 }
-.note-prosemirror .note-table-pop-swatch {
+.note-table-pop-swatch {
   flex: none;
   width: 15px;
   height: 15px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(15 15 15 / 0.12);
 }
-.note-prosemirror .note-table-pop-swatch.is-clear {
+.note-table-pop-swatch.is-clear {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -646,16 +729,8 @@ body.note-table-dragging {
   color: #9b9a97;
 }
 
-/* Under 640px: keep the grid usable, drop the desktop-only chrome. */
+/* Under 640px the fixed layout gives way so narrow screens stay usable. */
 @media (max-width: 640px) {
-  .note-prosemirror .note-table-grip,
-  .note-prosemirror .note-table-tgrip,
-  .note-prosemirror .note-table-addcol {
-    display: none !important;
-  }
-  .note-prosemirror .note-table-addrow {
-    display: flex;
-  }
   .note-prosemirror .note-table-grid {
     table-layout: auto;
   }
@@ -894,7 +969,7 @@ body.note-table-dragging {
   opacity: 1;
 }
 
-/* Drag handle: 14×24 white pill + 6-dot glyph, exactly Blocks-1. */
+/* Drag handle: 14×24 white pill + 6-dot glyph. */
 .note-prosemirror .note-col-handle {
   position: absolute;
   left: 50%;
@@ -1069,529 +1144,6 @@ body.note-col-resizing,
   .note-prosemirror .note-col-tooltip {
     display: none !important;
   }
-}
-
-/* ===== RESTORED — wiped by the v9 surgery accident (see scripts/rebuild_css.py) ===== */
-
-/* ==========================================================================
-   MERGED PARTIAL 2/4 — STICKY BOARD   (was css/stickyBoard.css)
-   ========================================================================== */
-/* ==========================================================================
-   STICKY BOARD — Note-H-Sticky-Board sheet (pixel values 1:1)
-   --------------------------------------------------------------------------
-   Sticky board node. Every class is prefixed note-sb-.
-
-   Class map
-     .note-sb                 block wrapper (container query scope)
-     .note-sb-frame           dotted canvas card (bg #F5F7FB, dots #D5DAE3)
-     .note-sb-head            header row · .note-sb-count  "N stickies"
-     .note-sb-canvas          free-placement surface (overflow-x auto)
-     .note-sb-cluster         dashed region · .note-sb-cluster-label  pill
-     .note-sb-sticky          one sticky (color via data-color, gold..lilac)
-     .note-sb-sticky-text     editable Caveat text layer
-     .note-sb-handle          8×8 selection corners (tl tr bl br)
-     .note-sb-toolbar         floating white toolbar above the selection
-     .note-sb-dot             20px color dot (data-color, .is-active ring)
-     .note-sb-toolbar-divider 1×18 divider
-     .note-sb-tool            28×28 toolbar buttons (duplicate / delete)
-     .note-sb-palette         bottom-centered dock row · .note-sb-dock
-     .note-sb-add             primary "+ Sticky" button
-     .note-sb-round           36px ghost round buttons (+ .note-sb-round-ai)
-     .note-sb-palette-divider 1×20 divider
-   State hooks: .is-selected (sticky) · .is-dragging (wrapper / sticky)
-   ========================================================================== */
-
-.note-sb {
-  container-type: inline-size;
-  margin: 1rem 0;
-}
-
-/* Button reset kept at zero extra specificity (:where) so the button
-   classes below always win their background/color declarations. */
-.note-sb :where(button) {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
-.note-sb.is-dragging,
-.note-sb.is-dragging * {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* ── Board frame: sheet page background — dots on pale blue-gray ─────────── */
-.note-sb-frame {
-  position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  background-color: #f5f7fb;
-  background-image: radial-gradient(#d5dae3 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-.note-sb-head {
-  display: flex;
-  justify-content: flex-end;
-  padding: 18px 24px 0;
-}
-
-.note-sb-count {
-  color: #4b5563;
-  font-size: 12.5px;
-  line-height: 18px;
-}
-
-.note-sb-canvas {
-  position: relative;
-  min-height: 520px;
-  /* The board never overflows the page horizontally — it scrolls. */
-  overflow-x: auto;
-}
-
-/* ── Cluster: dashed group region + label pill on the top-left edge ──────── */
-.note-sb-cluster {
-  position: absolute;
-  z-index: 5;
-  border: 1.5px dashed #9aa8c7;
-  border-radius: 20px;
-}
-
-.note-sb-cluster-label {
-  position: absolute;
-  left: 20px;
-  top: -12px;
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  border-radius: 999px;
-  background: #e6deff;
-  color: #4c1d95;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-/* ── Sticky: Caveat handwriting, tilted, colored shadow per color ────────── */
-.note-sb-sticky {
-  position: absolute;
-  box-sizing: border-box;
-  border-radius: 6px;
-  padding: 16px 18px;
-  font-family: 'Caveat', cursive;
-  font-weight: 600;
-  font-size: 25px;
-  line-height: 28px;
-  cursor: grab;
-  /* Pointer-driven moves, not native scrolling/dragging. */
-  touch-action: none;
-}
-
-.note-sb-sticky.is-dragging {
-  cursor: grabbing;
-}
-
-.note-sb-sticky[data-color='yellow'] {
-  background: #fff1b8;
-  color: #3b2f0b;
-  box-shadow: 0 8px 18px rgba(120, 90, 0, 0.16);
-}
-
-.note-sb-sticky[data-color='pink'] {
-  background: #ffd9e4;
-  color: #4a1230;
-  box-shadow: 0 8px 18px rgba(150, 30, 80, 0.14);
-}
-
-.note-sb-sticky[data-color='blue'] {
-  background: #d6e6ff;
-  color: #0f2a5c;
-  box-shadow: 0 8px 18px rgba(20, 60, 150, 0.16);
-}
-
-.note-sb-sticky[data-color='green'] {
-  background: #d5f5e3;
-  color: #0b3b24;
-  box-shadow: 0 8px 18px rgba(10, 100, 60, 0.14);
-}
-
-.note-sb-sticky[data-color='lilac'] {
-  background: #e6deff;
-  color: #2a1760;
-  box-shadow: 0 8px 18px rgba(80, 50, 160, 0.14);
-}
-
-/* Selection: a tight light-blue ring — never a full-width border. */
-.note-sb-sticky.is-selected {
-  outline: none;
-  box-shadow:
-    0 8px 18px rgb(80 50 160 / 0.14),
-    0 0 0 2px rgb(35 131 226 / 0.45);
-}
-
-.note-sb-sticky-text {
-  height: 100%;
-  outline: none;
-  overflow-wrap: break-word;
-  cursor: text;
-  caret-color: #2563eb;
-  -webkit-user-select: text;
-  user-select: text;
-}
-/* Inputs inside widget popovers (bookmark / embed / url fields) must stay
-   selectable — select-all works inside them like any native input. */
-.note-prosemirror input,
-.note-prosemirror textarea {
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-/* ── Selection handles: 8×8 white squares, 2px blue border ───────────────── */
-.note-sb-handle {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background: #ffffff;
-  border: 2px solid #2563eb;
-}
-
-.note-sb-handle-tl {
-  left: -7px;
-  top: -7px;
-}
-
-.note-sb-handle-tr {
-  right: -7px;
-  top: -7px;
-}
-
-.note-sb-handle-bl {
-  left: -7px;
-  bottom: -7px;
-}
-
-.note-sb-handle-br {
-  right: -7px;
-  bottom: -7px;
-}
-
-/* ── Floating toolbar above the selected sticky ──────────────────────────── */
-.note-sb-toolbar {
-  position: absolute;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid #e6e9ef;
-  box-shadow: 0 10px 28px rgba(17, 24, 39, 0.14);
-  padding: 0 10px;
-  transform: translateX(-50%);
-}
-
-.note-sb-dot {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid transparent;
-}
-
-.note-sb-dot[data-color='yellow'] {
-  background: #fff1b8;
-  border-color: #e5d58a;
-}
-
-.note-sb-dot[data-color='pink'] {
-  background: #ffd9e4;
-  border-color: #edb4c6;
-}
-
-.note-sb-dot[data-color='blue'] {
-  background: #d6e6ff;
-  border-color: #a9c3f5;
-}
-
-.note-sb-dot[data-color='green'] {
-  background: #d5f5e3;
-  border-color: #a8ddc0;
-}
-
-.note-sb-dot[data-color='lilac'] {
-  background: #e6deff;
-  border-color: #c6b9f0;
-}
-
-.note-sb-dot.is-active {
-  border-color: transparent;
-  box-shadow:
-    0 0 0 2px #ffffff,
-    0 0 0 4px #2563eb;
-}
-
-.note-sb-toolbar-divider {
-  width: 1px;
-  height: 18px;
-  flex: none;
-  background: #e6e9ef;
-  margin: 0 4px;
-}
-
-.note-sb-tool {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 8px;
-  color: #374151;
-}
-
-.note-sb-tool:hover {
-  background: #f1f4f8;
-}
-
-/* ── Add palette: floating bottom-centered dock ──────────────────────────── */
-.note-sb-palette {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 26px;
-  z-index: 60;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.note-sb-dock {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 52px;
-  border-radius: 26px;
-  background: #ffffff;
-  border: 1px solid #e6e9ef;
-  box-shadow: 0 14px 36px rgba(17, 24, 39, 0.12);
-  padding: 0 10px;
-}
-
-.note-sb-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  flex: none;
-  border-radius: 18px;
-  background: #2563eb;
-  color: #ffffff;
-  padding: 0 16px 0 12px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.note-sb-round {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 50%;
-  color: #374151;
-}
-
-.note-sb-round:hover {
-  background: #f1f4f8;
-}
-
-.note-sb-round-ai {
-  background: #eef3fe;
-  color: #2563eb;
-}
-
-.note-sb-round-ai:hover {
-  background: #e3ecfe;
-}
-
-.note-sb-palette-divider {
-  width: 1px;
-  height: 20px;
-  flex: none;
-  background: #e6e9ef;
-  margin: 0 4px;
-}
-
-/* ── Compact board: container narrower than 640px ────────────────────────── */
-@container (max-width: 639.9px) {
-  .note-sb-sticky {
-    width: 180px !important;
-    height: 130px !important;
-  }
-
-  .note-sb-add {
-    height: 32px;
-    border-radius: 16px;
-  }
-
-  .note-sb-round {
-    width: 32px;
-    height: 32px;
-  }
-}
-
-/* Widget blocks: capsule tile and divider variants. */
-
-/* Time capsule block.
-   The §17 .note-capsule-* set styles the kind-canvas screen (Note-I); the
-   draggable editor block needs its own prefix so it never collides. */
-.note-capblk {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 1rem 0;
-  border-radius: 12px;
-  background: #1c2442;
-  padding: 16px;
-}
-
-.note-capblk-tile {
-  display: flex;
-  height: 42px;
-  width: 42px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  background: #3a2f10;
-  color: #fbbf24;
-}
-
-.note-capblk-title {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-  color: #f5f3ff;
-}
-
-.note-capblk-meta {
-  display: block;
-  margin-top: 2px;
-  font-size: 12.5px;
-  color: #a9b3cc;
-}
-
-/* Ghost "Change" button — Note-I footer (32px, dark ghost border). */
-.note-capblk-change {
-  display: flex;
-  flex: none;
-  height: 32px;
-  align-items: center;
-  border: 1px solid #2f3a6b;
-  border-radius: 8px;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #c4cbe0;
-  cursor: pointer;
-}
-
-/* Inline date editor (opened by Change) — dark input on the navy card. */
-.note-capblk-date {
-  flex: none;
-  height: 32px;
-  border: 1px solid #2f3a6b;
-  border-radius: 8px;
-  background: #171e3a;
-  color: #f5f3ff;
-  padding: 4px 8px;
-  font-size: 13px;
-  color-scheme: dark;
-  outline: none;
-}
-
-/* "Seal now" text button. */
-.note-capblk-seal {
-  flex: none;
-  font-size: 12.5px;
-  color: #fbbf24;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-/* Sealed lock chip — replaces Change once the capsule is sealed. */
-.note-capblk-lock {
-  flex: none;
-  background: #0e2a24;
-  color: #34d399;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-
-/* --- Divider BLOCK (Blocks-1 · Divider) — variants + hover switcher ------
-   The three visual variants reuse §19 (.note-divider-line/-dots/-rule);
-   only the wrapper and the hover control are new here. */
-.note-divider-blk {
-  position: relative;
-}
-
-.note-divider-ctl {
-  position: absolute;
-  left: 50%;
-  top: 100%; /* adjacent to the divider — no gap to fall through */
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  border-radius: 6px;
-  background: #ffffff;
-  box-shadow: 0 0 0 1px rgb(17 24 39 / 0.08);
-  padding: 0 8px;
-  font-size: 11.5px;
-  color: #6b7280;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--transition-fast, 120ms ease);
-  z-index: 4;
-}
-
-.note-divider-blk:hover .note-divider-ctl {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Clicked divider keeps the picker open (divider itself is selectable). */
-.note-divider-blk[data-open] .note-divider-ctl {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.note-divider-blk .note-divider-line,
-.note-divider-blk .note-divider-dot,
-.note-divider-blk .note-divider-dash {
-  cursor: pointer;
-}
-
-.note-divider-opt {
-  font: inherit;
-  color: #6b7280;
-  cursor: pointer;
-}
-
-.note-divider-opt.is-current {
-  font-weight: 700;
-  color: #111827;
 }
 
 /* ============================================================================
@@ -2336,6 +1888,15 @@ body.note-col-resizing,
   animation: fade-in 120ms ease-out;
 }
 
+/* Align pop — a tight vertical trio of icon buttons (left / center / right),
+   not a text menu. The active alignment stays highlighted. */
+.note-bubble-pop.note-bubble-align {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px;
+}
+
 .note-swatch {
   display: flex;
   height: 20px;
@@ -2402,6 +1963,46 @@ body.note-col-resizing,
   color: var(--note-fg-red);
 }
 
+/* Rendered marks: the stored attribute is the shade name, these paint it.
+   The background shades NEED their own background-color per class — one
+   grouped rule can't set it (the token differs per shade). */
+.note-bg-gray {
+  background-color: var(--note-bg-gray);
+}
+
+.note-bg-brown {
+  background-color: var(--note-bg-brown);
+}
+
+.note-bg-orange {
+  background-color: var(--note-bg-orange);
+}
+
+.note-bg-yellow {
+  background-color: var(--note-bg-yellow);
+}
+
+.note-bg-green {
+  background-color: var(--note-bg-green);
+}
+
+.note-bg-blue {
+  background-color: var(--note-bg-blue);
+}
+
+.note-bg-purple {
+  background-color: var(--note-bg-purple);
+}
+
+.note-bg-pink {
+  background-color: var(--note-bg-pink);
+}
+
+.note-bg-red {
+  background-color: var(--note-bg-red);
+}
+
+/* Shared highlight chrome (radius + soft padding + line-clone). */
 .note-bg-gray,
 .note-bg-brown,
 .note-bg-orange,
@@ -2415,159 +2016,6 @@ body.note-col-resizing,
   padding: 0.05em 0.15em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-}
-
-/* ============================================================================
-   §10 ASK AI PANEL — Final-3 sheet (card + composer + privacy line)
-   ============================================================================ */
-.note-ai {
-  border-top: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
-  padding: 14px 16px 20px;
-  animation: fade-up 180ms ease-out;
-}
-
-.note-ai-inner {
-  width: 100%;
-  max-width: 680px;
-  margin-inline: auto;
-}
-
-.note-ai-card {
-  border-radius: 16px;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-lg);
-}
-
-.note-ai-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 10px 0 16px;
-}
-
-.note-ai-bullets {
-  margin: 0;
-  padding: 0 20px 8px 36px;
-  font-size: 15px;
-  line-height: 24px;
-  color: hsl(var(--body-text));
-  list-style: disc;
-}
-
-.note-ai-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 52px;
-  border-top: 1px solid hsl(var(--divider));
-  padding: 0 10px 0 12px;
-}
-
-.note-ai-composer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 52px;
-  margin-top: 12px;
-  border-radius: 16px;
-  border: 1px solid hsl(var(--brand) / 0.35);
-  background: hsl(var(--card));
-  box-shadow: 0 10px 30px hsl(var(--brand) / 0.1);
-  padding: 0 10px 0 16px;
-}
-
-.note-ai-composer input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: hsl(var(--foreground));
-  font-size: 15px;
-}
-
-.note-ai-composer input::placeholder {
-  color: hsl(var(--muted-foreground) / 0.6);
-}
-
-.note-ai-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  border-radius: 999px;
-  background: hsl(var(--kbd-bg));
-  color: hsl(var(--gray-strong));
-  padding: 0 10px;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.note-ai-send {
-  display: flex;
-  height: 32px;
-  width: 32px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: hsl(var(--brand));
-  color: hsl(var(--brand-foreground));
-  flex-shrink: 0;
-  transition: background var(--transition-fast);
-}
-
-.note-ai-send:hover {
-  background: hsl(var(--brand-hover));
-}
-
-.note-ai-privacy {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 10px;
-  color: hsl(var(--gray-strong));
-  font-size: 12px;
-}
-
-.note-ai-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.note-ai-dots span {
-  height: 4px;
-  width: 4px;
-  border-radius: 999px;
-  background: hsl(var(--muted-foreground) / 0.5);
-  animation: note-dot 900ms ease-out infinite;
-}
-
-.note-ai-dots span:nth-child(2) {
-  animation-delay: 150ms;
-}
-
-.note-ai-dots span:nth-child(3) {
-  animation-delay: 300ms;
-}
-
-@keyframes note-dot {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
 }
 
 /* ============================================================================
@@ -2687,11 +2135,34 @@ body.note-col-resizing,
   color: hsl(var(--muted-foreground) / 0.45);
 }
 
-/* --- Bullet & numbered lists --- */
+/* --- Bullet & numbered lists ---
+   Tailwind v4's preflight strips list-style from EVERY ul/ol, which silently
+   killed the bullets. Re-declare them here, scoped to the editor surface
+   (task lists keep their own none rule below). */
 .note-prosemirror ul,
 .note-prosemirror ol {
   margin: 0.4rem 0;
   padding-left: 1.5em;
+}
+
+.note-prosemirror ul {
+  list-style: disc;
+}
+
+.note-prosemirror ol {
+  list-style: decimal;
+}
+
+.note-prosemirror ul ul {
+  list-style: circle;
+}
+
+.note-prosemirror ol ol {
+  list-style: lower-alpha;
+}
+
+.note-prosemirror ul ul ul {
+  list-style: square;
 }
 
 .note-prosemirror li {
@@ -2720,7 +2191,7 @@ body.note-col-resizing,
 .note-prosemirror ul[data-type='taskList'] {
   list-style: none !important;
   padding-left: 0 !important;
-  margin: 0.35rem 0;
+  margin: 0.15rem 0;
 }
 
 .note-prosemirror ul[data-type='taskList'] li {
@@ -2730,7 +2201,7 @@ body.note-col-resizing,
 }
 
 .note-prosemirror ul[data-type='taskList'] ul[data-type='taskList'] {
-  margin: 0.1rem 0 0;
+  margin: 0;
 }
 
 .note-prosemirror li[data-type='taskItem'] {
@@ -2738,9 +2209,10 @@ body.note-col-resizing,
   flex-direction: row !important;
   flex-wrap: nowrap !important;
   align-items: flex-start !important;
-  gap: 0.55rem;
-  margin: 1px 0;
+  gap: 0.45rem;
+  margin: 0;
   padding: 0;
+  line-height: 1.5;
 }
 
 .note-prosemirror li[data-type='taskItem'] > div {
@@ -2752,6 +2224,7 @@ body.note-col-resizing,
 .note-prosemirror li[data-type='taskItem'] p {
   margin: 0 !important;
   line-height: inherit !important;
+  padding: 1px 0;
 }
 
 /* Premium hover: a quiet ring, never a jump. */
@@ -2900,10 +2373,10 @@ body.note-col-resizing,
 }
 
 /* ============================================================================
-   §13 EDITOR BLOCKS / WIDGETS — Blocks-1 + Blocks-2 sheets
+   §13 EDITOR BLOCKS / WIDGETS
    Callout · Media · Video · Code · File · Pill · Bookmark · Image toolbar ·
-   Secret · Time capsule · Sticky · Audio · Embed · Gallery · Equation ·
-   Outline · Mention · Date
+   Secret · Time capsule · Audio · Embed · Mention · Date
+   (2026-12 cut: Sticky, Equation, Outline/TOC and the Ask AI panel are gone.)
    ============================================================================ */
 
 /* --- Callout: flat tint, no border. Click the icon to change tone. ------ */
@@ -3154,34 +2627,33 @@ body.note-col-resizing,
   background: rgb(55 53 47 / 0.14);
 }
 
-/* The picker — tabs with a dark underline on the active tab, one clean
-   control in the body (exactly the user's screenshot). */
+/* The picker — compact: narrow card, tight tabs, 32px controls. */
 .note-prosemirror .note-media-picker {
   position: absolute;
   top: calc(100% + 4px);
   left: 12px;
   z-index: 40;
-  width: min(100%, 340px);
-  border-radius: 10px;
+  width: min(100%, 292px);
+  border-radius: 9px;
   background: hsl(var(--card));
   box-shadow:
-    0 12px 32px rgb(17 24 39 / 0.16),
+    0 10px 28px rgb(17 24 39 / 0.16),
     0 0 0 1px rgb(17 24 39 / 0.06);
-  padding: 6px;
+  padding: 5px;
   animation: note-pop-in 120ms ease;
 }
 .note-prosemirror .note-media-picker-tabs {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 4px 10px 0;
+  gap: 12px;
+  padding: 2px 8px 0;
 }
 .note-prosemirror .note-media-picker-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 7px 1px 8px;
-  font-size: 13.5px;
+  padding: 5px 1px 6px;
+  font-size: 12.5px;
   color: #787774;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -3208,15 +2680,15 @@ body.note-col-resizing,
 .note-prosemirror .note-media-picker-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 10px 8px;
+  gap: 6px;
+  padding: 8px 8px 7px;
 }
 .note-prosemirror .note-media-picker-primary {
-  height: 38px;
+  height: 32px;
   border-radius: 6px;
   background: hsl(var(--card));
   color: #37352f;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   box-shadow: 0 0 0 1px rgb(15 15 15 / 0.12);
   transition:
@@ -3231,12 +2703,12 @@ body.note-col-resizing,
   background: rgb(55 53 47 / 0.09);
 }
 .note-prosemirror .note-media-picker-input {
-  height: 36px;
+  height: 32px;
   border-radius: 6px;
   border: 1px solid hsl(var(--border));
   background: hsl(var(--card));
-  padding: 0 10px;
-  font-size: 13.5px;
+  padding: 0 9px;
+  font-size: 12.5px;
   color: hsl(var(--ink));
   outline: none;
 }
@@ -3287,7 +2759,7 @@ body.note-col-resizing,
     width: auto;
   }
 }
-/* --- Code block: header appears on hover only (Blocks-1) ---------------- */
+/* --- Code block: header appears on hover only ---------------- */
 .note-code {
   position: relative;
   margin: 6px 0 10px;
@@ -3442,7 +2914,7 @@ body.note-col-resizing,
   color: hsl(var(--muted-foreground));
 }
 
-/* --- File block (Blocks-2): 36 tile · name 14/500 · meta · download ---- */
+/* --- File block: 36 tile · name 14/500 · meta · download ---- */
 .note-file {
   display: flex;
   align-items: center;
@@ -3518,7 +2990,7 @@ body.note-col-resizing,
   cursor: not-allowed;
 }
 
-/* --- Status pill (Notes-Blocks-3): planned / progress / done / blocked -- */
+/* --- Status pill: planned / progress / done / blocked -- */
 .note-pill {
   display: inline-flex;
   align-items: center;
@@ -3545,7 +3017,7 @@ body.note-col-resizing,
   color: hsl(var(--status-failed));
 }
 
-/* --- Bookmark / link preview (Blocks-2 + the create popup) ---------------- */
+/* --- Bookmark / link preview ---------------- */
 .note-bookmark {
   margin: 1rem 0;
 }
@@ -3575,27 +3047,28 @@ body.note-col-resizing,
 }
 /* The create popup: ONE quiet URL field — Notion's bookmark model. */
 .note-bookmark-pop {
-  border-radius: 10px;
+  border-radius: 9px;
   background: hsl(var(--card));
   box-shadow:
     0 12px 32px rgba(17, 24, 39, 0.16),
     0 0 0 1px hsl(var(--border));
-  padding: 6px;
+  padding: 5px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 460px;
+  gap: 5px;
+  max-width: 440px;
+  animation: note-pop-in 120ms ease-out;
 }
 .note-bookmark-pop-input {
   flex: 1;
   min-width: 0;
-  width: 280px;
+  width: 260px;
   border: 0;
   border-radius: 7px;
   background: hsl(var(--secondary) / 0.4);
   color: hsl(var(--foreground));
-  padding: 7px 10px;
-  font-size: 13px;
+  padding: 6px 9px;
+  font-size: 12.5px;
   outline: none;
   transition:
     background var(--transition-fast),
@@ -3604,10 +3077,6 @@ body.note-col-resizing,
 .note-bookmark-pop-input:focus {
   background: hsl(var(--card));
   box-shadow: 0 0 0 2px hsl(var(--brand) / 0.35);
-}
-.note-bookmark-pop-input:focus {
-  border-color: hsl(var(--brand));
-  box-shadow: 0 0 0 2px hsl(var(--brand) / 0.18);
 }
 .note-bookmark-pop-input::placeholder {
   color: hsl(var(--muted-foreground) / 0.7);
@@ -3652,7 +3121,7 @@ body.note-col-resizing,
   transform: scale(0.98);
 }
 /* The card: gray row — title, two-line description, host — plus the 72px
-   thumbnail tile on the right, exactly the sheet's Link preview. */
+   thumbnail tile on the right. */
 .note-bookmark-card {
   position: relative;
   display: flex;
@@ -3782,7 +3251,7 @@ body.note-col-resizing,
   background: rgba(185, 28, 28, 0.08);
 }
 
-/* --- Secret block (Blocks-2): blurred until revealed, auto-hides 10s --- */
+/* --- Secret block: blurred until revealed, auto-hides 10s --- */
 .note-secret {
   display: flex;
   align-items: center;
@@ -3821,7 +3290,7 @@ body.note-col-resizing,
   background: hsl(var(--tint));
 }
 
-/* --- Time capsule (Blocks-2): dark sealed card -------------------------- */
+/* --- Time capsule: dark sealed card -------------------------- */
 .note-capsule {
   display: flex;
   align-items: center;
@@ -3853,101 +3322,6 @@ body.note-col-resizing,
   margin-top: 2px;
   color: #a9b3cc;
   font-size: 12.5px;
-}
-
-/* --- Sticky note (Blocks-2): Caveat handwriting, tilted, EDITABLE ------ */
-.note-sticky {
-  position: relative;
-  display: block;
-  width: 168px;
-  min-height: 132px;
-  border-radius: 4px;
-  padding: 12px 12px 14px;
-  font-family: var(--font-hand);
-  font-weight: 600;
-  font-size: 20px;
-  line-height: 22px;
-  outline: none;
-  box-shadow: 0 6px 14px rgb(120 90 0 / 0.16);
-  transition: box-shadow var(--t-hover) ease-out;
-}
-.note-sticky:hover {
-  box-shadow: 0 10px 22px rgb(120 90 0 / 0.24);
-}
-.note-sticky[data-color='yellow'] {
-  background: #fff1b8;
-  color: #3b2f0b;
-  transform: rotate(-2deg);
-}
-.note-sticky[data-color='pink'] {
-  background: #ffd9e4;
-  color: #4a1230;
-  transform: rotate(1.5deg);
-}
-.note-sticky[data-color='blue'] {
-  background: #d3e5ef;
-  color: #1f3a4d;
-  transform: rotate(-1.5deg);
-}
-.note-sticky[data-color='green'] {
-  background: #ddeeca;
-  color: #2c3d1e;
-  transform: rotate(2deg);
-}
-.note-sticky[data-color='lilac'] {
-  background: #e6dff5;
-  color: #372a5c;
-  transform: rotate(-2.5deg);
-}
-/* The editable face: a bare textarea, the card IS the input. The caret
-   and the text cursor must ALWAYS be visible inside it. */
-.note-sticky-text {
-  display: block;
-  width: 100%;
-  min-height: 84px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: inherit;
-  outline: none;
-  resize: none;
-  padding: 0;
-  cursor: text;
-  caret-color: rgb(15 15 15 / 0.72);
-  -webkit-user-select: text;
-  user-select: text;
-}
-.note-sticky-text::placeholder {
-  color: rgb(0 0 0 / 0.28);
-}
-.note-sticky-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 0.08);
-  color: rgb(0 0 0 / 0.45);
-  font-size: 10px;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity var(--t-hover) ease-out,
-    background var(--t-hover) ease-out;
-}
-.note-sticky:hover .note-sticky-dot,
-.note-sticky:focus-within .note-sticky-dot {
-  opacity: 1;
-}
-.note-sticky-dot:hover {
-  background: rgb(0 0 0 / 0.16);
 }
 
 /* --- Audio block: play button + wave + time ----------------------------- */
@@ -4014,7 +3388,7 @@ body.note-col-resizing,
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Embed (Blocks-2): ONE URL field → consent gate → clean 16:9 frame --- */
+/* --- Embed: ONE URL field → consent gate → clean 16:9 frame --- */
 .note-embed {
   margin: 1rem 0;
 }
@@ -4220,62 +3594,7 @@ body.note-col-resizing,
 
 /* --- (the Gallery block was removed from the module) --------------------- */
 
-/* --- Equation: serif italic, rendered on this device --------------------- */
-.note-equation {
-  margin: 1rem 0;
-  padding: 14px 0;
-  text-align: center;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 22px;
-  color: hsl(var(--foreground));
-  outline: none;
-}
-/* The LaTeX source shown inside the block — mono beats the serif wrapper. */
-.note-equation-formula {
-  display: block;
-  font-family: var(--font-mono);
-  font-style: normal;
-  font-size: 15px;
-  line-height: 24px;
-  color: hsl(var(--foreground));
-}
-
-/* --- Outline / table of contents (Blocks-1): built from headings -------- */
-.note-toc {
-  margin: 1rem 0;
-  font-size: 14px;
-  line-height: 30px;
-  color: hsl(var(--gray-strong));
-}
-.note-toc-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  color: inherit;
-}
-/* Only the heading text is the jump link — the row is not a button. */
-.note-toc-link {
-  display: inline;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  transition: color var(--transition-fast);
-}
-.note-toc-link:hover {
-  color: hsl(var(--brand));
-}
-.note-toc-item.is-current .note-toc-link {
-  color: hsl(var(--brand));
-  font-weight: 500;
-}
-
-/* --- Inline chips: mention + date (Blocks-1 text row) --------------------- */
+/* --- Inline chips: mention + date --------------------- */
 .note-mention,
 .note-date-chip {
   display: inline-flex;
@@ -4296,7 +3615,7 @@ body.note-col-resizing,
   color: hsl(var(--status-working));
 }
 
-/* --- Child page row (Notes-Blocks-3) -------------------------------------- */
+/* --- Child page row -------------------------------------- */
 .note-childpage {
   display: flex;
   align-items: center;
@@ -4525,7 +3844,7 @@ body.note-col-resizing,
 }
 /* The palette/link form: a compact sheet above the bar. */
 .note-accessory-palette {
-  position: fixed; /* the bar scrolls horizontally; the sheet must not clip */
+  position: fixed; /* the bar scrolls horizontally; this panel must not clip */
   left: 10px;
   right: 10px;
   bottom: 56px;
@@ -4764,10 +4083,6 @@ body.note-col-resizing,
   background: #e6e9ef;
   margin: 0 6px;
 }
-.note-writer-dock .is-ai {
-  background: #eef3fe;
-  color: #2563eb;
-}
 .note-writer-locks {
   display: flex;
   align-items: center;
@@ -4922,9 +4237,6 @@ body.note-col-resizing,
 .note-pad-tray button.is-active {
   background: #e8effd;
   color: #1d4ed8;
-}
-.note-pad-tray button.is-ai {
-  color: #2563eb;
 }
 .note-pad-tray-split {
   width: 24px;
@@ -5191,19 +4503,6 @@ body.note-col-resizing,
   background: #ffe4ec;
   color: #9d174d;
 }
-.note-playful-dock .is-ai {
-  height: 36px;
-  border-radius: 18px;
-  background: #2563eb;
-  color: #ffffff;
-  padding: 0 14px 0 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  width: auto;
-}
 
 /* ── Journal (Note-G) — mood, prompt, release footer ─────────────────────── */
 .note-canvas[data-kind='journal'] {
@@ -5450,23 +4749,6 @@ body.note-col-resizing,
   font-weight: 700;
 }
 
-/* ── Sticky board (Note-H) — dotted desk canvas + banner ─────────────────── */
-.note-canvas[data-kind='stickyBoard'] {
-  background-color: #f5f7fb;
-  background-image: radial-gradient(#d5dae3 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: #1f2937;
-}
-.note-canvas[data-kind='stickyBoard'] .note-title-input {
-  font-family: 'Nunito', sans-serif;
-  font-size: 36px;
-  line-height: 44px;
-  font-weight: 800;
-}
-.note-sb-canvas-host {
-  padding: 0 80px 120px;
-}
-
 /* Covers render above the writing column for kinds that show them. */
 .note-canvas[data-cover] .note-cover-holder {
   margin: 0 -80px;
@@ -5530,9 +4812,6 @@ body.note-col-resizing,
 }
 .note-lite-header .note-lite-hbtn:hover {
   background: hsl(var(--accent));
-}
-.note-lite-header .note-lite-hbtn.is-ai {
-  color: hsl(var(--brand));
 }
 .note-lite-header .note-lite-hbtn.is-star {
   color: #b45309;
@@ -5613,7 +4892,7 @@ body.note-col-resizing,
   background: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
-/* Cover hover controls — Change cover · Remove (Notion). */
+/* Cover hover controls — Change cover · Remove. */
 .note-cover-frame {
   position: relative;
 }
@@ -5652,19 +4931,23 @@ body.note-col-resizing,
 }
 
 /* ============================================================================
-   §19 BLOCKS POLISH — the per-block chrome from Blocks-1 / Blocks-2 that
+   §19 BLOCKS POLISH — the per-block chrome that
    §13 leaves to components: image resize corners, divider variants, code
    hover chrome, callout icon button. (The task-list progress bar was
    removed on product call — a to-do list is a list, not a dashboard.)
    ============================================================================ */
 
 /* Divider variants — exactly three, each a FULL-WIDTH rule (never
-   little half-width dots): line = solid, dot = round dotted, dash = dashed. */
+   little half-width dots): line = solid, dot = round dotted, dash = dashed.
+   Colors are theme tokens (they were hardcoded hex — washed out in dark). */
+.note-divider-blk {
+  position: relative;
+}
 .note-divider-line {
   border: 0;
   width: 100%;
   height: 1px;
-  background: #e6e9ef;
+  background: hsl(var(--border));
   margin: 20px 0;
 }
 .note-divider-dot {
@@ -5672,7 +4955,11 @@ body.note-col-resizing,
   width: 100%;
   height: 3px;
   margin: 26px 0;
-  background-image: radial-gradient(circle, #a3abb8 1.1px, transparent 1.4px);
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--muted-foreground) / 0.65) 1.1px,
+    transparent 1.4px
+  );
   background-size: 9px 3px;
   background-repeat: repeat-x;
   background-position: center;
@@ -5682,12 +4969,74 @@ body.note-col-resizing,
   width: 100%;
   height: 1px;
   margin: 26px 0;
-  background-image: repeating-linear-gradient(90deg, #a3abb8 0 6px, transparent 6px 12px);
+  background-image: repeating-linear-gradient(
+    90deg,
+    hsl(var(--muted-foreground) / 0.55) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+/* The variant picker — a small centered pill that materializes on hover or
+   while open/selected. It used to render as an ALWAYS-VISIBLE row of plain
+   unstyled buttons (the “unformatted” divider bug). */
+.note-prosemirror .note-divider-ctl {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 7px;
+  background: hsl(var(--card));
+  box-shadow:
+    0 4px 14px rgb(15 15 15 / 0.12),
+    0 0 0 1px hsl(var(--border));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-hover) ease-out;
+  z-index: 5;
+}
+.note-prosemirror .note-divider-blk:hover .note-divider-ctl,
+.note-prosemirror .note-divider-blk[data-open='true'] .note-divider-ctl,
+.note-prosemirror .note-divider-blk.ProseMirror-selectednode .note-divider-ctl {
+  opacity: 1;
+  pointer-events: auto;
+}
+.note-prosemirror .note-divider-opt {
+  display: flex;
+  height: 22px;
+  min-width: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--t-hover) ease-out,
+    color var(--t-hover) ease-out;
+}
+.note-prosemirror .note-divider-opt:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.note-prosemirror .note-divider-opt.is-current {
+  background: hsl(var(--brand) / 0.12);
+  color: hsl(var(--brand));
+}
+/* The “·” glue spans between options — gaps carry the rhythm, hide them. */
+.note-prosemirror .note-divider-ctl > span {
+  display: none;
 }
 
 /* (The old .note-code-chrome rules were removed — VaultCodeBlock renders
    the .note-code-head header with the language popover + copy button.) */
-/* Quote block attribution line (Blocks-1 · Quote). */
+/* Quote block attribution line. */
 .note-quote-source {
   margin-top: 8px;
   padding-left: 18px;
@@ -5871,25 +5220,54 @@ body.note-col-resizing,
   }
 }
 
-/* Reduced motion — respect the user's preference everywhere in the module. */
+/* Reduced motion — respect the user's preference everywhere in the module.
+   Same rule set as the §2 block at the top, extended with the popovers and
+   widgets registered after it (media/table menus, bookmark, image picker,
+   block menu, divider, media toolbar). */
 @media (prefers-reduced-motion: reduce) {
   .note-slash,
   .note-pop,
+  .note-pop-item,
   .note-bubble,
+  .note-bubble-btn,
+  .note-bubble-text,
+  .note-bubble-pop,
+  .note-swatch,
   .note-block-handle,
+  .note-block-grip,
+  .note-block-menu,
+  .note-block-menu-item,
+  .note-block-menu-tab,
+  .note-block-menu-shade,
   .note-block-drop,
   .note-drag-ghost,
+  .note-table-pop,
+  .note-table-pop-item,
+  .note-media-picker,
+  .note-media-stock-item,
+  .note-media-toolbar,
+  .note-media-edge,
+  .note-bookmark-pop,
+  .note-bookmark-menu,
+  .note-bookmark-spin,
+  .note-code-langpop,
+  .note-code-langpop-item,
+  .note-divider-line,
+  .note-divider-dot,
+  .note-divider-dash,
+  .note-divider-ctl,
+  .note-divider-opt,
   .note-emoji,
-  .note-ai {
-    animation: none;
+  .note-emoji-remove {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 /* ============================================================================
    §17 v3 FINISHING PASS — sidebar tree rows, emoji card, table extras,
    gallery v2, lightbox, media menus, equation editor, task-list polish.
-   All values 1:1 from the design sheets (Lite-Workspace · Block-Table ·
-   Blocks-1 · Blocks-2 · DS-2).
    ========================================================================== */
 
 /* ---- 17.1 Sidebar tree (recursive rows) ----------------------------------- */
@@ -5947,75 +5325,13 @@ body.note-col-resizing,
 
 /* ---- (the Gallery block + lightbox were removed from the module) ---- */
 
-/* ---- 17.6 Equation editor — Notion's minimal dropdown ---------------------- */
-
-.note-equation.is-selected {
-  background: transparent;
-}
-/* The compact editor: a small card that opens straight under the block —
-   one monospace input + one blue Done button. No hint text, no backdrop,
-   no modal; Enter saves, Esc cancels, outside click saves. */
-.note-equation-editor {
-  position: relative;
-}
-.note-equation-pop {
-  margin-top: 6px;
-  border-radius: 10px;
-  background: hsl(var(--card));
-  box-shadow:
-    0 12px 32px rgb(17 24 39 / 0.16),
-    0 0 0 1px rgb(17 24 39 / 0.06);
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-  animation: note-pop-in 120ms ease-out;
-}
-.note-equation-pop textarea {
-  width: 100%;
-  border: 0;
-  outline: none;
-  resize: none;
-  background: hsl(var(--secondary) / 0.6);
-  border-radius: 8px;
-  padding: 7px 9px;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 13px;
-  line-height: 19px;
-  color: hsl(var(--foreground));
-  min-height: 34px;
-}
-.note-equation-pop-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.note-equation-btn {
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background var(--t-hover) ease-out;
-}
-.note-equation-btn.is-primary {
-  background: #2383e2;
-  color: #ffffff;
-}
-.note-equation-btn.is-primary:hover {
-  background: #1b74ca;
-}
-
-/* ---- 17.7 To-do polish (Blocks-1 sheet: 17px box, radius 5, strike #6B7280) - */
+/* ---- 17.7 To-do polish - */
 
 .note-prosemirror li[data-type='taskItem'] > label {
   flex: 0 0 17px !important;
   width: 17px !important;
   min-width: 17px;
+  margin-top: 3px;
 }
 .note-prosemirror li[data-type='taskItem'] > label > input[type='checkbox'] {
   width: 17px;
@@ -6033,17 +5349,8 @@ body.note-col-resizing,
   text-decoration-color: #9aa3b2;
 }
 
-/* ---- 17.8 Mobile ------------------------------------------------------------ */
-
-@media (max-width: 639px) {
-  .note-equation-pop textarea {
-    min-height: 30px;
-  }
-}
-
 /* Reduced motion additions. */
 @media (prefers-reduced-motion: reduce) {
-  .note-equation-pop,
   .note-table-pop,
   .nsb-twist > svg,
   .nsb-row,
@@ -6112,7 +5419,7 @@ body.note-col-resizing,
   background-color: hsl(var(--ghost) / 0.55);
 }
 
-/* Row — the sheet's `.r`. Depth indent comes from --nsb-depth (set per row
+/* Row. Depth indent comes from --nsb-depth (set per row
    from the tree depth — data, not per-level CSS). */
 .nsb-row {
   height: 30px;
@@ -6135,7 +5442,7 @@ body.note-col-resizing,
   background-color: hsl(var(--hover-surface));
 }
 .nsb-row.is-active {
-  /* the sheet's active row: #F3F5F9 / #111827 / weight 500 */
+  /* active row: #F3F5F9 / #111827 / weight 500 */
   background-color: hsl(var(--active-surface));
   color: hsl(var(--ink));
   font-weight: 500;
@@ -6153,7 +5460,7 @@ body.note-col-resizing,
 }
 
 /* Chevron column — occupies space ONLY on rows that have children (Notion's
-   behaviour): leaf icons sit exactly at the sheet's 8 / 30 / 52px indents,
+   behaviour): leaf icons sit exactly at the 8 / 30 / 52px indents,
    branch icons one chevron-width to the right of them. */
 .nsb-twist {
   width: 12px;
@@ -6170,7 +5477,7 @@ body.note-col-resizing,
   transform: rotate(90deg);
 }
 
-/* Section label — the sheet's `.l` (18 8 6 · 12px · 500). */
+/* Section label (18 8 6 · 12px · 500). */
 .nsb-label {
   display: flex;
   align-items: center;
@@ -6241,8 +5548,8 @@ body.note-col-resizing,
   font-variant-numeric: tabular-nums;
 }
 
-/* Hover action buttons on tree rows (⋯ / +) — the sheet's hovered
-   "Reading list" row. Hidden until hover/focus; always visible on touch. */
+/* Hover action buttons on tree rows (⋯ / +). Hidden until hover/focus;
+   always visible on touch. */
 .nsb-acts {
   display: flex;
   flex: none;
@@ -6530,31 +5837,31 @@ body.note-col-resizing,
 
 .note-block-menu {
   position: fixed;
-  min-width: 216px;
-  border-radius: 12px;
+  min-width: 192px;
+  border-radius: 9px;
   background: hsl(var(--card));
   box-shadow:
     0 12px 32px rgba(17, 24, 39, 0.16),
     0 0 0 1px hsl(var(--border));
-  padding: 6px;
+  padding: 5px;
   z-index: 85;
   animation: note-pop-in 120ms ease;
 }
 .note-block-menu.is-sub {
-  min-width: 172px;
+  min-width: 160px;
 }
 .note-block-menu.is-wide {
-  min-width: 236px;
+  min-width: 208px;
 }
 .note-block-menu-item {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 10px;
-  border-radius: 7px;
+  gap: 8px;
+  border-radius: 6px;
   color: hsl(var(--foreground));
-  padding: 7px 8px;
-  font-size: 13.5px;
+  padding: 5px 8px;
+  font-size: 12.5px;
   text-align: left;
   transition: background var(--transition-fast);
 }
@@ -6699,7 +6006,7 @@ body.note-col-resizing,
   background: var(--note-bg-red, #fde3e3);
 }
 
-/* ---- 20.3 Board view (Blocks-2, /board) ----------------------------------- */
+/* ---- 20.3 Board view ----------------------------------- */
 
 .note-board {
   margin: 1rem 0;
@@ -6853,7 +6160,7 @@ body.note-col-resizing,
   }
 }
 
-/* ---- 20.4 Ask AI block (Blocks-2, /ai) ------------------------------------ */
+/* ---- 20.4 Ask AI block ------------------------------------ */
 
 .note-askai {
   margin: 1rem 0;
@@ -6935,7 +6242,7 @@ body.note-col-resizing,
   color: hsl(var(--muted-foreground));
 }
 
-/* ---- 20.5 Link to note card (Blocks-2, [[) -------------------------------- */
+/* ---- 20.5 Link to note card -------------------------------- */
 
 .note-notelink {
   display: flex;
@@ -7006,5 +6313,24 @@ body.note-col-resizing,
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+.note-boot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  animation: note-boot-in 220ms ease-out both;
+}
+
+@keyframes note-boot-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }

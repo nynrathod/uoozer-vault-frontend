@@ -5,6 +5,7 @@ import { Hourglass, Image as ImageIcon, Lightbulb, Smile, Sun, X } from 'lucide-
 import { ROUTES } from '@lib/constants'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/stores/uiStore'
+import { VaultLoader } from '@/components/ui/feedback'
 import { templateById } from '../data/pageStyles'
 import { useNoteKeyboard } from '../hooks/useNoteKeyboard'
 import { useNoteLifecycle } from '../hooks/useNoteLifecycle'
@@ -14,7 +15,6 @@ import { onUiEvent } from '../editor/uiEvents'
 import { useActiveNote } from '../store/selectors'
 import { useNotesStore } from '../store/notesStore'
 import { countWords } from '../utils/document'
-import { AskAssistant } from './editor/AskAssistant'
 import { BlockHandle } from './editor/BlockHandle'
 import { BlockSelection } from './editor/BlockSelection'
 import { EmojiPicker } from './editor/EmojiPicker'
@@ -43,7 +43,7 @@ import { TrashDialog } from './TrashDialog'
 import { NotesFirstRun, NotesNoSelection, NotesViewEmpty } from './states/NotesEmptyStates'
 import type { NoteKind, NoteRecord } from '../types'
 
-const COVER_KINDS_BADGE: NoteKind[] = ['playful', 'journal', 'capsule', 'stickyBoard']
+const COVER_KINDS_BADGE: NoteKind[] = ['playful', 'journal', 'capsule']
 
 const KIND_FALLBACK_ICON: Partial<Record<NoteKind, typeof Lightbulb>> = {
   playful: Lightbulb,
@@ -95,7 +95,18 @@ export function NotesWorkspace() {
     navigate(ROUTES.NOTES)
   }
 
-  const firstRun = hydrated && notes.length === 0
+  // While the server list is loading there is exactly one screen: the app
+  // loader. No old tree, no empty state, no dots — the workspace arrives in
+  // a single clean paint instead of flickering between two screens.
+  if (!hydrated) {
+    return (
+      <div className="note-boot">
+        <VaultLoader />
+      </div>
+    )
+  }
+
+  const firstRun = notes.length === 0
 
   return (
     <div className={focusMode ? 'note-focus' : 'note-lite flex h-full min-h-0'}>
@@ -135,14 +146,6 @@ export function NotesWorkspace() {
           </NoteScreen>
         ) : firstRun ? (
           <NotesFirstRun onCreateFromTemplate={createFromTemplate} />
-        ) : !hydrated ? (
-          <div className="flex flex-1 items-center justify-center">
-            <span className="note-ai-dots" aria-label="Loading notes">
-              <span />
-              <span />
-              <span />
-            </span>
-          </div>
         ) : notes.some((item) => !item.trashed) ? (
           <NotesNoSelection
             onOpen={(id) => {
@@ -187,8 +190,11 @@ function NoteScreen({
 }) {
   const kind = note.pageStyle.kind
   const veil = useSafeVeil(kind === 'safe')
-  const assistantOpen = useNotesStore((state) => state.assistant.open)
-  const showLiteHeader = !focusMode && kind !== 'writer' && kind !== 'safe' && !isMobile
+  /* The lite header owns FOCUS MODE too: in focus it becomes the exit bar
+     (“‹ Exit focus · esc” — Escape works as well), on every kind, so
+     fullscreen always has a visible way out. */
+  const showLiteHeader =
+    focusMode || (kind !== 'writer' && kind !== 'safe' && !isMobile)
   const FallbackIcon = KIND_FALLBACK_ICON[kind] ?? null
 
   /* Emoji icon picking (page icon) — one shared popover, anchored to the
@@ -238,7 +244,7 @@ function NoteScreen({
 
   const titleBlock = (
     <>
-      {/* Kinds with covers use the round badge; paper uses the 44px tile. */}
+      {/*Kinds with covers use the round badge; paper uses the 44px tile. */}
       {COVER_KINDS_BADGE.includes(kind) ? (
         <div
           className="note-icon-badge"
@@ -503,12 +509,9 @@ function NoteScreen({
 
         {kind === 'safe' && <SafeFoot />}
         {kind === 'journal' && <JournalFoot note={note} />}
-        {(kind === 'paper' || kind === 'stickyBoard') && (
-          <NoteFooter note={note} focusMode={focusMode} />
-        )}
+        {kind === 'paper' && <NoteFooter note={note} focusMode={focusMode} />}
 
         {isMobile && !focusMode && <MobileFormatBar />}
-        {assistantOpen && <AskAssistant />}
       </NoteEditorProvider>
     </>
   )

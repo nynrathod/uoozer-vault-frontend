@@ -74,7 +74,7 @@ export function NotePageStyleMenu({
       role="dialog"
       aria-label="Page style"
     >
-      {/* ── Kind: the nine screens ── */}
+      {/*── Kind: the nine screens ── */}
       <p className="text-muted-foreground px-0.5 pb-2 text-[12px] font-medium">Kind</p>
       <div className="grid grid-cols-2 gap-2 px-0.5 pb-1">
         {NOTE_KIND_OPTIONS.map((option) => (
@@ -140,7 +140,7 @@ export function NotePageStyleMenu({
 
       <span className="note-pop-sep" />
 
-      {/* Icon */}
+      {/*Icon */}
       <div className={row}>
         <span
           ref={iconTileRef}
@@ -167,7 +167,7 @@ export function NotePageStyleMenu({
         )}
       </div>
 
-      {/* Cover */}
+      {/*Cover */}
       <div className={row}>
         <span className="bg-tint text-primary flex h-[34px] w-[34px] items-center justify-center rounded-lg">
           <ImageIcon className="h-4 w-4" strokeWidth={1.6} />
@@ -249,7 +249,7 @@ export function NotePageStyleMenu({
 
       <span className="note-pop-sep" />
 
-      {/* Background tints */}
+      {/*Background tints */}
       <p className="text-muted-foreground px-0.5 pt-1 pb-2 text-[12px] font-medium">Background</p>
       <div className="flex flex-wrap gap-2 px-0.5 pb-1">
         {PAGE_BACKGROUND_OPTIONS.map((background) => (
@@ -269,7 +269,7 @@ export function NotePageStyleMenu({
         ))}
       </div>
 
-      {/* Font */}
+      {/*Font */}
       <div className={`${row} mt-2`}>
         <span className="flex-1">Font</span>
         <div className="note-seg" role="radiogroup" aria-label="Page font">
@@ -288,7 +288,7 @@ export function NotePageStyleMenu({
         </div>
       </div>
 
-      {/* Text size */}
+      {/*Text size */}
       <div className={row}>
         <span className="flex-1">Text size</span>
         <div className="note-seg" role="radiogroup" aria-label="Text size">
@@ -307,7 +307,7 @@ export function NotePageStyleMenu({
         </div>
       </div>
 
-      {/* Full width */}
+      {/*Full width */}
       <button
         type="button"
         className={`${row} w-full`}
@@ -319,7 +319,7 @@ export function NotePageStyleMenu({
         </span>
       </button>
 
-      {/* Lock this page */}
+      {/*Lock this page */}
       <button
         type="button"
         className={`${row} w-full`}
@@ -336,7 +336,7 @@ export function NotePageStyleMenu({
         </span>
       </button>
 
-      {/* Burn after */}
+      {/*Burn after */}
       <div className={row}>
         <span className="flex-1">Burn after</span>
         <div className="note-seg" role="radiogroup" aria-label="Burn after">
