@@ -102,12 +102,13 @@ type MenuItem =
 /** Which popover is open (null = none). The anchor is viewport-space;
  * grips/touch buttons anchor via openMenuAt, and the color hand-off
  * reuses the parent popover's anchor so the palette opens in place. */
-type MenuState =
-  | null
-  | { kind: 'table'; anchor: MenuAnchor }
-  | { kind: 'row'; index: number; anchor: MenuAnchor }
-  | { kind: 'col'; index: number; anchor: MenuAnchor }
-  | { kind: 'color'; scope: 'table' | { row: number } | { col: number }; anchor: MenuAnchor }
+type MenuIntent =
+  | { kind: 'table' }
+  | { kind: 'row'; index: number }
+  | { kind: 'col'; index: number }
+  | { kind: 'color'; scope: 'table' | { row: number } | { col: number } }
+
+type MenuState = null | (MenuIntent & { anchor: MenuAnchor })
 
 /* ── glyphs: a minimal icon set (all 1.5px strokes, 12px box) ────── */
 /* The grip is HORIZONTAL — three dots up, three dots down — and reads as
@@ -1088,10 +1089,10 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   const rowLine = dragLine?.axis === 'row' ? dragLine.pos : null
   const colLine = dragLine?.axis === 'col' ? dragLine.pos : null
 
-  const openMenuAt = (state: NonNullable<MenuState>, anchor: HTMLElement) => {
+  const openMenuAt = (intent: MenuIntent, anchor: HTMLElement) => {
     const rect = anchor.getBoundingClientRect()
     setMenu({
-      ...state,
+      ...intent,
       anchor: {
         x: Math.min(rect.left, Math.max(8, window.innerWidth - 200)),
         top: rect.top,

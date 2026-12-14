@@ -20,8 +20,10 @@ export type PageBackground =
 export type PageFont = 'sans' | 'serif' | 'mono'
 export type PageTextSize = 'small' | 'default' | 'large'
 
-export type NoteKind =
-  'paper' | 'writer' | 'notepad' | 'safe' | 'playful' | 'journal' | 'capsule'
+export type NoteKind = 'paper' | 'writer' | 'notepad' | 'safe' | 'playful' | 'journal'
+
+/** Journal mood faces (Note-G). */
+export type JournalMood = 'rough' | 'low' | 'okay' | 'good' | 'great'
 
 /** Burn-afterREADING horizon for the whole note. `off` = keep forever. */
 export type BurnAfter = 'off' | '24h' | '7d' | '30d'
@@ -40,6 +42,10 @@ export interface PageStyle {
   burnAfter: BurnAfter
   /** Cover above the title — a preset id (see data/covers.ts) or a hex band. */
   cover: string | null
+  /** Journal only: the picked mood face (null = none picked). */
+  mood: JournalMood | null
+  /** Journal only: the active daily-prompt text (null = the first prompt). */
+  prompt: string | null
 }
 
 export const DEFAULT_PAGE_STYLE: PageStyle = {
@@ -51,6 +57,8 @@ export const DEFAULT_PAGE_STYLE: PageStyle = {
   locked: false,
   burnAfter: 'off',
   cover: null,
+  mood: null,
+  prompt: null,
 }
 
 /**

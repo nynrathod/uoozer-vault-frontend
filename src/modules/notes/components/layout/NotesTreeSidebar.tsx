@@ -9,7 +9,6 @@ import {
   CornerUpLeft,
   FileText,
   Folder,
-  Hourglass,
   Lightbulb,
   MoreHorizontal,
   PanelLeft,
@@ -39,7 +38,6 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   journal: Sun,
   notepad: StickyNote,
   playful: Lightbulb,
-  capsule: Hourglass,
 }
 
 function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {
@@ -549,7 +547,7 @@ export function NotesTreeSidebar({ onCollapse }: { onCollapse?: () => void }) {
         </span>
       </p>
       {viewMenuOpen && (
-        <div className="note-pop mb-1 w-[120px] p-1">
+        <div className="note-pop left-0 mb-1 w-[120px] p-1">
           {(['all', 'starred', 'pinned'] as NoteView[]).map((option) => (
             <button
               key={option}

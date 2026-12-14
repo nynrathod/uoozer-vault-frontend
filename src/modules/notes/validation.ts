@@ -2,6 +2,7 @@ import { BURN_AFTER_MS } from './constants'
 import {
   DEFAULT_PAGE_STYLE,
   type BurnAfter,
+  type JournalMood,
   type NoteKind,
   type NoteRecord,
   type NoteTint,
@@ -33,7 +34,15 @@ export const NOTE_KINDS: readonly NoteKind[] = [
   'safe',
   'playful',
   'journal',
-  'capsule',
+] as const
+
+/** Journal mood faces, in the order the screen shows them. */
+export const JOURNAL_MOODS: readonly JournalMood[] = [
+  'rough',
+  'low',
+  'okay',
+  'good',
+  'great',
 ] as const
 
 /** Max title length before it is clamped (list rows stay readable). */
@@ -61,6 +70,10 @@ export function isBurnAfter(value: unknown): value is BurnAfter {
 
 export function isNoteKind(value: unknown): value is NoteKind {
   return typeof value === 'string' && (NOTE_KINDS as readonly string[]).includes(value)
+}
+
+export function isJournalMood(value: unknown): value is JournalMood {
+  return typeof value === 'string' && (JOURNAL_MOODS as readonly string[]).includes(value)
 }
 
 /** Cover presets live in data/covers.ts; a hex band is also allowed. */
@@ -100,13 +113,27 @@ export function addTag(tags: string[], raw: string): string[] {
 /**
  * Coerces anything (loaded JSON, form state) into a valid PageStyle. Unknown
  * or missing members fall back to the defaults, so bad data can never crash
- * the canvas.
+ * the canvas. Two migrations happen here:
+ * · `kind: 'capsule'` — the Time-capsule screen was removed; those notes
+ *   reopen as Safe (same dark canvas, same burn defaults).
+ * · legacy records have no mood/prompt — they default to null.
  */
 export function coercePageStyle(value: unknown): PageStyle {
   if (!value || typeof value !== 'object') return { ...DEFAULT_PAGE_STYLE }
-  const raw = value as Partial<PageStyle>
+  // `kind`, `mood` and `prompt` are read as unknown: stored records may carry
+  // values from older module versions (the removed capsule kind).
+  const raw = value as Omit<Partial<PageStyle>, 'kind' | 'mood' | 'prompt'> & {
+    kind?: unknown
+    mood?: unknown
+    prompt?: unknown
+  }
   return {
-    kind: isNoteKind(raw.kind) ? raw.kind : DEFAULT_PAGE_STYLE.kind,
+    kind:
+      raw.kind === 'capsule'
+        ? 'safe'
+        : isNoteKind(raw.kind)
+          ? raw.kind
+          : DEFAULT_PAGE_STYLE.kind,
     background: isPageBackground(raw.background) ? raw.background : DEFAULT_PAGE_STYLE.background,
     font: isPageFont(raw.font) ? raw.font : DEFAULT_PAGE_STYLE.font,
     textSize: isPageTextSize(raw.textSize) ? raw.textSize : DEFAULT_PAGE_STYLE.textSize,
@@ -114,6 +141,11 @@ export function coercePageStyle(value: unknown): PageStyle {
     locked: Boolean(raw.locked),
     burnAfter: isBurnAfter(raw.burnAfter) ? raw.burnAfter : DEFAULT_PAGE_STYLE.burnAfter,
     cover: isCoverValue(raw.cover) ? raw.cover : null,
+    mood: isJournalMood(raw.mood) ? raw.mood : null,
+    prompt:
+      typeof raw.prompt === 'string' && raw.prompt.trim() && raw.prompt.length <= 160
+        ? raw.prompt
+        : null,
   }
 }
 

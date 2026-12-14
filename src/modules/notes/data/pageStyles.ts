@@ -1,6 +1,5 @@
 import type { NoteKind, NoteTemplate, PageBackground, PageStyle } from '../types'
 import { DEFAULT_PAGE_STYLE } from '../types'
-
 export const PAGE_BACKGROUND_OPTIONS: {
   id: PageBackground
   label: string
@@ -82,13 +81,6 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     defaults: { background: 'sand', cover: 'sunrise', font: 'serif' },
     previewTint: 'sand',
   },
-  {
-    id: 'capsule',
-    label: 'Time capsule',
-    description: 'Sealed until the date you choose',
-    defaults: { background: 'night', cover: 'moon' },
-    previewTint: 'night',
-  },
 ]
 
 /** Base style for a kind (kind defaults over the module default). */
@@ -97,12 +89,36 @@ export function kindBaseStyle(kind: NoteKind): PageStyle {
   return { ...DEFAULT_PAGE_STYLE, ...(spec?.defaults ?? {}), kind }
 }
 
-/** Journal/Playful/Capsule headings display in Nunito, Notepad in Caveat. */
+/** Journal/Playful headings display in Nunito, Notepad in Caveat. */
 export const KIND_DISPLAY_FONT: Partial<Record<NoteKind, string>> = {
   playful: "'Nunito',sans-serif",
   journal: "'Nunito',sans-serif",
-  capsule: "'Nunito',sans-serif",
   notepad: "'Caveat',cursive",
+}
+
+/* ── Journal (Note-G) — the daily prompt deck ────────────────────────── */
+
+/** Rotating prompts; the first is the default until the writer presses
+ * “New prompt”. Stored per note in pageStyle.prompt. */
+export const JOURNAL_PROMPTS: readonly string[] = [
+  'What are you carrying that you could set down?',
+  'What do you actually want, said in one plain sentence?',
+  'What went better today than you gave it credit for?',
+  'What would you try if nobody was watching?',
+  'What is one small thing you could forgive yourself for?',
+  'What are you looking forward to, and why?',
+  'What did today teach you that yesterday did not?',
+]
+
+/** The active prompt for a journal note (stored, else the deck's first). */
+export function activeJournalPrompt(prompt: string | null): string {
+  return prompt ?? JOURNAL_PROMPTS[0]
+}
+
+/** The next prompt for the “New prompt” button — always different. */
+export function nextJournalPrompt(current: string): string {
+  const index = JOURNAL_PROMPTS.indexOf(current)
+  return JOURNAL_PROMPTS[(index + 1) % JOURNAL_PROMPTS.length] ?? JOURNAL_PROMPTS[0]
 }
 
 /* ── New-note templates ── */

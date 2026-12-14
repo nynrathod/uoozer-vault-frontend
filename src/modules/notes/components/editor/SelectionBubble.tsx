@@ -357,8 +357,7 @@ export function SelectionBubble() {
           </BubbleButton>
           {openPop === 'text' && (
             <div
-              className="note-bubble-pop"
-              style={{ top: 36, left: 0, width: 208 }}
+              className="note-bubble-pop note-bubble-pop--text"
               role="menu"
               aria-label="Turn into"
             >
@@ -476,8 +475,7 @@ export function SelectionBubble() {
 
       {openPop === 'link' && (
         <form
-          className="note-bubble-pop"
-          style={{ top: 36, left: 0, width: 288 }}
+          className="note-bubble-pop note-bubble-pop--link"
           onSubmit={(event) => {
             event.preventDefault()
             applyLink()
@@ -512,7 +510,7 @@ export function SelectionBubble() {
       )}
 
       {openPop === 'color' && (
-        <div className="note-bubble-pop" style={{ top: 36, left: 0, width: 288 }}>
+        <div className="note-bubble-pop note-bubble-pop--color">
           <p className="text-muted-foreground px-1 pb-1.5 text-[11px] font-semibold">Text color</p>
           <div className="grid grid-cols-10 gap-1 px-1 pb-2">
             <Swatch
@@ -568,7 +566,7 @@ export function SelectionBubble() {
       )}
 
       {openPop === 'align' && (
-        <div className="note-bubble-pop note-bubble-align" style={{ top: 36, left: 0 }}>
+        <div className="note-bubble-pop note-bubble-align">
           {(
             [
               ['left', AlignLeft, 'Align left'],

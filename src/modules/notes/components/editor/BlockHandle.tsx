@@ -770,7 +770,13 @@ export function BlockHandle() {
                 event.preventDefault()
                 event.stopPropagation()
                 editor.view.dispatch(
-                  state.tr.setSelection(TextSelection.create(state.doc, Math.min(start, end), end))
+                  state.tr.setSelection(
+                    TextSelection.create(
+                      state.doc,
+                      Math.min(start, end),
+                      end
+                    )
+                  )
                 )
                 editor.view.focus()
                 return
@@ -781,7 +787,9 @@ export function BlockHandle() {
                 event.preventDefault()
                 event.stopPropagation()
                 editor.view.dispatch(
-                  state.tr.setSelection(TextSelection.create(state.doc, Math.min(start, end), end))
+                  state.tr.setSelection(
+                    TextSelection.create(state.doc, Math.min(start, end), end)
+                  )
                 )
                 editor.view.focus()
                 return
@@ -792,7 +800,9 @@ export function BlockHandle() {
                 event.preventDefault()
                 event.stopPropagation()
                 editor.view.dispatch(
-                  state.tr.setSelection(TextSelection.create(state.doc, Math.min(start, end), end))
+                  state.tr.setSelection(
+                    TextSelection.create(state.doc, Math.min(start, end), end)
+                  )
                 )
                 editor.view.focus()
                 return
@@ -1027,7 +1037,7 @@ export function BlockHandle() {
           <button
             type="button"
             role="menuitem"
-            className={`note-block-menu-item ${canClear ? '' : 'is-disabled'}`}
+            className={`note-block-menu-item${canClear ? '' : 'is-disabled'}`}
             onClick={() => {
               if (!canClear) return
               clearBlockAt(editor, menu.index)
@@ -1041,7 +1051,7 @@ export function BlockHandle() {
             role="menuitem"
             aria-haspopup="true"
             aria-expanded={subMenu === 'turnInto'}
-            className={`note-block-menu-item ${canTurnInto ? '' : 'is-disabled'}`}
+            className={`note-block-menu-item${canTurnInto ? '' : 'is-disabled'}`}
             onClick={(event) => {
               if (!canTurnInto) return
               const rect = event.currentTarget.getBoundingClientRect()

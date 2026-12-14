@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Hourglass, Image as ImageIcon, Lightbulb, Smile, Sun, X } from 'lucide-react'
+import { Image as ImageIcon, Lightbulb, Smile, Sun, X } from 'lucide-react'
 import { ROUTES } from '@lib/constants'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/stores/uiStore'
@@ -25,6 +25,8 @@ import { SelectionBubble } from './editor/SelectionBubble'
 import { SlashMenu } from './editor/SlashMenu'
 import {
   JournalFoot,
+  JournalMood,
+  JournalPrompt,
   NotepadSquiggle,
   NotepadTray,
   PlayfulDock,
@@ -43,12 +45,11 @@ import { TrashDialog } from './TrashDialog'
 import { NotesFirstRun, NotesNoSelection, NotesViewEmpty } from './states/NotesEmptyStates'
 import type { NoteKind, NoteRecord } from '../types'
 
-const COVER_KINDS_BADGE: NoteKind[] = ['playful', 'journal', 'capsule']
+const COVER_KINDS_BADGE: NoteKind[] = ['playful', 'journal']
 
 const KIND_FALLBACK_ICON: Partial<Record<NoteKind, typeof Lightbulb>> = {
   playful: Lightbulb,
   journal: Sun,
-  capsule: Hourglass,
 }
 
 export function NotesWorkspace() {
@@ -305,7 +306,7 @@ function NoteScreen({
 
   const metaRow = (
     <>
-      {!focusMode && kind !== 'notepad' && (
+      {!focusMode && (
         <NoteTagRow
           tags={note.tags}
           onChange={(tags) => useNotesStore.getState().setTags(note.id, tags)}
@@ -383,19 +384,15 @@ function NoteScreen({
 
           {COVER_KINDS_BADGE.includes(kind) ? (
             <div className="note-card">
-              <div className="relative px-8 pb-6 sm:px-16">
-                <div style={{ marginTop: '-34px' }}>{titleBlock}</div>
+              <div className="note-card-body">
+                {titleBlock}
                 <TitleInput note={note} />
                 {kind === 'journal' && (
-                  <p className="note-journal-meta">Journal · {formatDate(note.updatedAt)}</p>
-                )}
-                {kind === 'capsule' && (
-                  <div className="mt-3 flex items-center gap-2">
-                    <span className="note-capsule-kindpill">
-                      <Hourglass className="h-[13px] w-[13px]" aria-hidden="true" />
-                      Time capsule
-                    </span>
-                  </div>
+                  <>
+                    <p className="note-journal-meta">Journal · {formatDate(note.updatedAt)}</p>
+                    <JournalMood note={note} />
+                    <JournalPrompt note={note} />
+                  </>
                 )}
                 {metaRow}
                 {pageActions}
@@ -490,7 +487,7 @@ function NoteScreen({
           <BlockSelection />
           {kind === 'notepad' && <NotepadTray />}
           {kind === 'writer' && <WriterDock note={note} />}
-          {kind === 'playful' && !isMobile && <PlayfulDock />}
+          {kind === 'playful' && <PlayfulDock />}
           <NotePageStyleMenu
             noteId={note.id}
             open={styleOpen}

@@ -7,7 +7,6 @@ import {
   Copy,
   CornerUpLeft,
   FileText,
-  Hourglass,
   Lightbulb,
   MoreHorizontal,
   PencilLine,
@@ -43,7 +42,6 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   journal: Sun,
   notepad: StickyNote,
   playful: Lightbulb,
-  capsule: Hourglass,
 }
 
 function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {

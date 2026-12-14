@@ -9,13 +9,15 @@ import {
   ListTodo,
   Lock,
   Pencil,
+  RefreshCw,
 } from 'lucide-react'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { chooseImage } from '../../editor/commands'
 import { useNotesStore } from '../../store/notesStore'
 import { BURN_AFTER_MS } from '../../constants'
+import { activeJournalPrompt, nextJournalPrompt } from '../../data/pageStyles'
 import { countWords } from '../../utils/document'
-import type { NoteRecord } from '../../types'
+import type { JournalMood, NoteRecord } from '../../types'
 import type { ReactNode } from 'react'
 
 function useLockCountdown(note: NoteRecord): string | null {
@@ -356,7 +358,130 @@ export function PlayfulDock() {
   )
 }
 
-/* ── Journal (Note-G) ────────────────────────────────────────────────────── */
+/* ── Journal (Note-G) — mood picker + daily prompt ────────────────────────── */
+
+const MOOD_FACES: {
+  id: JournalMood
+  label: string
+  disk: string
+  eyeCy: number
+  mouth: ReactNode
+}[] = [
+  {
+    id: 'rough',
+    label: 'Rough',
+    disk: '#FFD9D9',
+    eyeCy: 19,
+    mouth: (
+      <path
+        d="M15 31c4-4 10-4 14 0"
+        fill="none"
+        stroke="#1F2937"
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+    ),
+  },
+  {
+    id: 'low',
+    label: 'Low',
+    disk: '#FFE9A8',
+    eyeCy: 19,
+    mouth: (
+      <path
+        d="M15 30c4-2.5 10-2.5 14 0"
+        fill="none"
+        stroke="#1F2937"
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+    ),
+  },
+  {
+    id: 'okay',
+    label: 'Okay',
+    disk: '#E3ECFE',
+    eyeCy: 19,
+    mouth: (
+      <path d="M16 29h12" fill="none" stroke="#1F2937" strokeWidth={2} strokeLinecap="round" />
+    ),
+  },
+  {
+    id: 'good',
+    label: 'Good',
+    disk: '#DDF7EA',
+    eyeCy: 19,
+    mouth: (
+      <path
+        d="M15 27c4 4 10 4 14 0"
+        fill="none"
+        stroke="#1F2937"
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+    ),
+  },
+  {
+    id: 'great',
+    label: 'Great',
+    disk: '#FFD1E3',
+    eyeCy: 18,
+    mouth: <path d="M14 26h16c0 6-4 9-8 9s-8-3-8-9z" fill="#1F2937" />,
+  },
+]
+
+export function JournalMood({ note }: { note: NoteRecord }) {
+  const picked = note.pageStyle.mood
+  const pick = (mood: JournalMood) =>
+    useNotesStore.getState().setPageStyle(note.id, {
+      // Picking the same face again clears it — a mood is easy to undo.
+      mood: picked === mood ? null : mood,
+    })
+  return (
+    <div className="note-journal-mood">
+      <p className="note-journal-mood-label">How are you feeling?</p>
+      <div className="note-journal-mood-row" role="radiogroup" aria-label="Mood">
+        {MOOD_FACES.map((face) => (
+          <button
+            key={face.id}
+            type="button"
+            role="radio"
+            aria-checked={picked === face.id}
+            title={face.label}
+            className={`note-journal-face${picked === face.id ? 'is-on' : ''}`}
+            onClick={() => pick(face.id)}
+          >
+            <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="22" fill={face.disk} />
+              <circle cx="16" cy={face.eyeCy} r="1.9" fill="#1F2937" />
+              <circle cx="28" cy={face.eyeCy} r="1.9" fill="#1F2937" />
+              {face.mouth}
+            </svg>
+            <span>{face.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function JournalPrompt({ note }: { note: NoteRecord }) {
+  const current = activeJournalPrompt(note.pageStyle.prompt)
+  const shuffle = () =>
+    useNotesStore.getState().setPageStyle(note.id, { prompt: nextJournalPrompt(current) })
+  return (
+    <div className="note-journal-prompt">
+      <div className="note-journal-prompt-copy">
+        <p className="note-journal-prompt-label">TODAY&#8217;S PROMPT</p>
+        <p className="note-journal-prompt-text">{current}</p>
+      </div>
+      <button type="button" className="note-journal-new" onClick={shuffle}>
+        <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+        New prompt
+      </button>
+    </div>
+  )
+}
 
 export function JournalFoot({ note }: { note: NoteRecord }) {
   const words = countWords(note.plainText)
@@ -394,6 +519,4 @@ export function JournalFoot({ note }: { note: NoteRecord }) {
   )
 }
 
-/* ── Time capsule (Note-I) — the capsule BLOCK was removed from the module,
-   so the seal-a-capsule footer is gone with it. The capsule page kind
-   itself remains as pure chrome. ───────────────────────────────────────── */
+/* ── (Time capsule — the kind was removed; Safe covers sealed notes.) ── */
