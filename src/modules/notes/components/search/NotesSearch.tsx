@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { useNavigate, generatePath } from 'react-router-dom'
+import { useNavigate, generatePath, useLocation } from 'react-router-dom'
 import {
   Search,
   File,
@@ -23,6 +23,7 @@ import { useKeyboardNavigation } from '@hooks/useKeyboardNavigation'
 import { cn, formatBytes } from '@lib/utils'
 import { ROUTES } from '@lib/constants'
 import { useNotesStore } from '../../store/notesStore'
+import { notesUrlFor } from '../../hooks/useNotesView'
 import { searchNotes, type NoteSearchHit } from '../../utils/searchNotes'
 
 /**
@@ -70,8 +71,13 @@ function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
 }
 
 export function NotesSearch() {
+  const { pathname } = useLocation()
   const [query, setQuery] = useState('')
-  const [scope, setScope] = useState<Scope>('files')
+  /* The scope follows the page: on the notes pages the Notes tab is
+     ALWAYS the preselected scope (files stay one tap away); anywhere else
+     the overlay opens on Files exactly as before. */
+  const notesScope = pathname.startsWith(ROUTES.NOTES)
+  const [scope, setScope] = useState<Scope>(notesScope ? 'notes' : 'files')
   const open = useUIStore((s) => s.searchOpen)
   const setOpen = useUIStore((s) => s.setSearchOpen)
   const navigate = useNavigate()
@@ -86,9 +92,10 @@ export function NotesSearch() {
   useEffect(() => {
     if (open) {
       setQuery('')
+      setScope(pathname.startsWith(ROUTES.NOTES) ? 'notes' : 'files')
       setTimeout(() => inputRef.current?.focus(), 50)
     }
-  }, [open])
+  }, [open, pathname])
 
   useEffect(() => {
     if (!open) return
@@ -187,8 +194,9 @@ export function NotesSearch() {
   const openNote = (hit: NoteSearchHit) => {
     setOpen(false)
     useNotesStore.getState().setActive(hit.noteId)
-    navigate(ROUTES.NOTES)
-    window.dispatchEvent(new Event('note:selected'))
+    // Straight to the note: the active note's id rides in the URL, so the
+    // address bar always names exactly what opened.
+    navigate(notesUrlFor(hit.noteId))
   }
 
   /* One keyboard rail for both scopes. */

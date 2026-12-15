@@ -4412,7 +4412,9 @@ body.note-col-resizing,
   animation: fade-in 120ms ease-out;
 }
 .note-emoji-search {
-  /* Field-shaped: Active fill, radius 10, no border, 2px ring on focus */
+  /* Field-shaped: Active fill, radius 10, no border. Focus is expressed
+     ONLY by the deeper fill — no ring, no outline (the ring read as noise
+     around an always-focused input; the popover opening is signal enough). */
   display: flex;
   align-items: center;
   gap: 7px;
@@ -4421,11 +4423,10 @@ body.note-col-resizing,
   background: hsl(var(--active-surface));
   padding: 0 14px;
   margin-bottom: 8px;
-  transition: box-shadow var(--transition-fast);
+  transition: background-color var(--transition-fast);
 }
 .note-emoji-search:focus-within {
   background: hsl(var(--popover));
-  box-shadow: 0 0 0 2px hsl(var(--ring));
 }
 .note-emoji-search input {
   width: 100%;
@@ -4473,6 +4474,56 @@ body.note-col-resizing,
 }
 .note-emoji-item:hover {
   background: hsl(var(--accent));
+}
+
+/* Footer: the skin-tone strip (left) and Remove (right). The chosen tone
+   persists and every pick applies it — Notion/Apple-style tone variants. */
+.note-emoji-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid hsl(var(--border));
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.note-emoji-tones {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.note-emoji-tone {
+  display: flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1;
+  transition: background-color var(--transition-fast);
+}
+.note-emoji-tone:hover {
+  background: hsl(var(--accent));
+}
+.note-emoji-tone.is-active {
+  background: hsl(var(--accent));
+  box-shadow: inset 0 0 0 1px hsl(var(--ring) / 0.55);
+}
+/* Default-tone chip: a neutral circle instead of a 7th hand glyph. */
+.note-emoji-tone-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border));
+  background: linear-gradient(
+    135deg,
+    #f6c99f 0%,
+    #d5a06b 33%,
+    #a5713d 66%,
+    #6b4226 100%
+  );
 }
 
 /* ============================================================================
@@ -4613,6 +4664,13 @@ body.note-col-resizing,
 .note-accessory button:hover {
   background: hsl(var(--accent));
 }
+/* Reorder buttons at the bar's end: disabled at the document's edges
+   (first block can't move up, last can't move down). */
+.note-accessory button:disabled {
+  opacity: 0.32;
+  cursor: default;
+  background: transparent;
+}
 .note-accessory .note-accessory-add {
   border-radius: 12px;
   background: hsl(var(--brand));
@@ -4681,28 +4739,9 @@ body.note-col-resizing,
   background: var(--note-surface);
   color: var(--page-ink-default);
 }
-.note-writer-top {
-  position: absolute;
-  /* Inset from both edges so the centered strip can never run under the
-     exit chip on the right — at any window width the two stay apart. */
-  left: 16px;
-  right: 152px;
-  top: 24px;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  display: flex;
-  justify-content: center;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: hsl(var(--muted-foreground));
-  gap: 7px;
-  align-items: center;
-  pointer-events: none;
-}
-.note-writer-top .lucide {
-  color: hsl(var(--success));
-}
+/* Writer — the top-right corner: the palette (style sheet) + the maximize
+   (focus mode) buttons, the SAME quiet look for both. The centered
+   “Private note” strip is gone; nothing here overlaps the header anymore. */
 .note-writer-corner {
   position: absolute;
   right: 28px;
@@ -4711,19 +4750,9 @@ body.note-col-resizing,
   align-items: center;
   gap: 6px;
 }
-.note-writer-exit {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: hsl(var(--muted-foreground));
-}
-.note-writer-exit:hover {
-  color: hsl(var(--foreground));
-}
-/* The writer's quiet palette button — the ONLY style entry in this mode
-   (the lite header is hidden in writer). Same visual weight as the exit.
-   Token-driven so it stays visible in dark mode too. */
+/* The writer's quiet icon buttons — the ONLY chrome in this mode's top
+   right (the lite header is hidden in writer). Token-driven so they stay
+   visible in dark mode too. */
 .note-writer-stylebtn {
   width: 30px;
   height: 30px;
@@ -4812,6 +4841,18 @@ body.note-col-resizing,
   height: 36px;
   border-radius: 10px;
   color: #374151;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.note-writer-dock button:hover {
+  background: #f1f3f7;
+}
+/* Live state: bold on, H1 on, an active link… the pressed button reads as
+    active with the accent wash, on every kind surface and in dark mode. */
+.note-writer-dock button.is-active {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
 }
 .note-writer-dock button.is-h1 {
   font-size: 13px;
@@ -4823,14 +4864,47 @@ body.note-col-resizing,
   background: #e6e9ef;
   margin: 0 6px;
 }
-.note-writer-locks {
+/* The dock's link input — one focused field floating above the pill.
+   Apply sets the URL, empty clears it, Escape dismisses. */
+.note-writer-linkpop {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 12px);
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 7px;
+  border-radius: 12px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: var(--shadow-menu);
+  animation: fade-in 120ms ease-out;
+}
+.note-writer-linkpop input {
+  width: 250px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  padding: 6px 8px;
+}
+.note-writer-linkpop input::placeholder {
+  color: hsl(var(--placeholder));
+}
+.note-writer-linkpop button {
+  width: auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: hsl(var(--primary));
   font-size: 12.5px;
-  font-weight: 500;
-  color: #047857;
-  padding: 0 6px 0 2px;
+  font-weight: 600;
+}
+.note-writer-linkpop button:hover {
+  background: hsl(var(--accent));
 }
 .note-writer-words {
   position: absolute;
@@ -5322,39 +5396,18 @@ body.note-col-resizing,
     padding: 0 20px 20px;
   }
 
-  /* Writer — strip and exit chip come in from the edges (the dock bar
-     already scrolls horizontally via §20). */
-  .note-writer-top {
-    top: 16px;
-    font-size: 12px;
-  }
+  /* Writer — only the corner comes in from the right edge; the floating
+     dock is desktop chrome (phones keep the default accessory bar). */
   .note-writer-corner {
     right: 12px;
     top: 14px;
   }
-  .note-writer-words {
-    display: none;
-  }
 
-  /* Playful — the round dock keeps floating, above the accessory bar,
-     and scrolls if the screen is too narrow. */
-  .note-playful-dock {
-    bottom: 76px;
-  }
-  .note-playful-dock > .note-playful-dock-bar {
-    max-width: calc(100vw - 24px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .note-playful-dock > .note-playful-dock-bar::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* Notepad — the pad keeps its desk on phones too: 68px of left strip
-     for the tray, 10px of air on the right, rounded corners and the
-     floating shadow intact. Never edge-to-edge, at any screen size. */
+  /* Notepad — the pen tray is desktop chrome now, so phones just keep a
+     comfortable frame of desk around the pad: 16px left, 12px right. Full
+     width NEVER means edge-to-edge: the pad always floats. */
   .note-canvas[data-kind='notepad'] .note-pad {
-    margin: 12px 10px 0 68px;
+    margin: 12px 12px 0 16px;
     max-width: none;
     min-height: calc(100% - 12px);
   }
@@ -5858,11 +5911,6 @@ body.note-col-resizing,
     height: 56px;
     font-size: 24px;
   }
-  .note-canvas[data-kind='notepad'] .note-pad-tray {
-    left: 8px;
-    top: auto;
-    bottom: 76px;
-  }
   .note-pad-body {
     padding: 0 24px 0 40px;
   }
@@ -5875,16 +5923,6 @@ body.note-col-resizing,
   }
   .note-lite-metarow {
     padding-left: 0;
-  }
-  .note-writer-dock {
-    bottom: 12px;
-  }
-  .note-writer-dock-bar {
-    max-width: calc(100vw - 24px);
-    overflow-x: auto;
-  }
-  .note-writer-words {
-    display: none;
   }
 }
 
@@ -5977,18 +6015,20 @@ body.note-col-resizing,
 .note-emoji.is-card .note-emoji-groups {
   flex: 1;
 }
+/* Remove sits in the footer row (skin tones left, Remove right) — the
+   footer owns the divider, so the button is just quiet red text. */
 .note-emoji-remove {
   flex: none;
-  height: 34px;
-  border-top: 1px solid hsl(var(--border));
+  height: 30px;
+  border-radius: 7px;
+  padding: 0 10px;
   color: #b91c1c;
   font-size: 13px;
   cursor: pointer;
-  text-align: left;
-  padding: 0 6px;
 }
 .note-emoji-remove:hover {
   color: #7f1d1d;
+  background: hsl(var(--accent));
 }
 
 /* ---- (the Gallery block + lightbox were removed from the module) ---- */
@@ -7254,11 +7294,15 @@ html.dark .note-writer-dock > .note-writer-dock-bar {
 html.dark .note-writer-dock button {
   color: hsl(var(--foreground) / 0.85);
 }
+html.dark .note-writer-dock button:hover {
+  background: hsl(var(--accent));
+}
+html.dark .note-writer-dock button.is-active {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
 html.dark .note-writer-dock-split {
   background: hsl(var(--border));
-}
-html.dark .note-writer-locks {
-  color: hsl(var(--success));
 }
 html.dark .note-kbd-esc {
   background: hsl(var(--secondary));

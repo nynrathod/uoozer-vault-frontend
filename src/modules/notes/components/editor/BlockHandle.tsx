@@ -193,6 +193,39 @@ function moveBlock(editor: Editor, from: number, to: number): boolean {
   }
 }
 
+/** Index of the top-level block that holds the caret (or -1). */
+export function currentBlockIndex(editor: Editor): number {
+  try {
+    if (editor.isDestroyed) return -1
+    const from = editor.state.selection.from
+    let index = -1
+    editor.state.doc.forEach((node, offset, i) => {
+      if (from >= offset && from < offset + node.nodeSize) index = i
+    })
+    return index
+  } catch {
+    return -1 // state not available (note switched)
+  }
+}
+
+/**
+ * Moves the caret's top-level block one slot up/down. The mobile bottom
+ * bar's reorder buttons call this — the left-side + / drag controls are
+ * hidden on phones, so THIS is how modules move there.
+ */
+export function moveCurrentBlock(editor: Editor, direction: 'up' | 'down'): boolean {
+  const index = currentBlockIndex(editor)
+  if (index < 0) return false
+  try {
+    if (editor.isDestroyed) return false
+    const count = editor.state.doc.childCount
+    if (direction === 'up') return index > 0 ? moveBlock(editor, index, index - 1) : false
+    return index < count - 1 ? moveBlock(editor, index, index + 2) : false
+  } catch {
+    return false // editor recreated mid-press (note switched)
+  }
+}
+
 /**
  * Adds a "/" on the SAME line as the block at `index` — a plain text
  * block gets it appended after its text (the slash menu opens on that
@@ -459,11 +492,15 @@ export function BlockHandle() {
     if (!editor) return
     // Gutter controls are a mouse affordance: they need a fine pointer AND
     // hover. Touch/laptops-with-touch-screens that fail either check skip
-    // them (the + / ⠿ used to overlap the module body on mobile) — settings
-    // move to a long-press menu below.
+    // them (the + / ⠡ used to overlap the module body on mobile) — settings
+    // move to a long-press menu below. Phone-width viewports are ALWAYS touch
+    // here (some tablets with a paired pointer still report pointer:fine), so
+    // the left-side + / drag never shows on mobile; reordering lives on the
+    // bottom bar's up/down buttons instead.
     const fineHover =
       window.matchMedia('(pointer: fine)').matches && window.matchMedia('(hover: hover)').matches
-    if (!fineHover) {
+    const phoneViewport = window.matchMedia('(max-width: 768px)').matches
+    if (!fineHover || phoneViewport) {
       // ── touch: long-press any block for its settings menu ──
       let detach: (() => void) | null = null
       const attach = (prose: HTMLElement) => {

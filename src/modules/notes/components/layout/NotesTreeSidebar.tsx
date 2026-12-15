@@ -179,14 +179,12 @@ export function NotesTreeSidebar({ onCollapse }: { onCollapse?: () => void }) {
 
   const openNote = (id: string) => {
     useNotesStore.getState().setActive(id)
-    window.dispatchEvent(new Event('note:selected'))
   }
 
   const createRootNote = () => {
     useNotesStore.getState().createNote()
     useNotesStore.getState().setTagFilter(null)
     navigate(ROUTES.NOTES)
-    window.dispatchEvent(new Event('note:selected'))
   }
 
   const createChild = (parentId: string) => {
@@ -198,7 +196,6 @@ export function NotesTreeSidebar({ onCollapse }: { onCollapse?: () => void }) {
       writeExpanded(next)
       return next
     })
-    window.dispatchEvent(new Event('note:selected'))
   }
 
   const gotoView = (next: NoteView) => {

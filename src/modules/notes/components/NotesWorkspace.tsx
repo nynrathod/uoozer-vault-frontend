@@ -106,7 +106,6 @@ export function NotesWorkspace() {
                 : undefined
             }
             onExitMobileEditor={() => useUIStore.getState().setMobileMenuOpen(true)}
-            onWriterExit={() => useNotesStore.getState().setNoteKind(note.id, 'paper')}
             onOpenTag={(tag) => {
               setTagFilter(tag)
               navigate(ROUTES.NOTES)
@@ -157,7 +156,6 @@ function NoteScreen({
   setCoverOpen,
   onExpandSidebar,
   onExitMobileEditor,
-  onWriterExit,
   onOpenTag,
   children,
 }: {
@@ -170,7 +168,6 @@ function NoteScreen({
   setCoverOpen: (open: boolean) => void
   onExpandSidebar?: () => void
   onExitMobileEditor: () => void
-  onWriterExit: () => void
   onOpenTag: (tag: string) => void
   children?: ReactNode
 }) {
@@ -367,9 +364,11 @@ function NoteScreen({
         <div className="note-canvas min-h-0 flex-1 overflow-y-auto" {...canvasAttrs}>
           {/* Desktop only: on phones the mobile edit header (‹ Notes ·
               Saved · ⋯) owns the top edge, and a second floating strip
-              would overlap it and the exit chip. */}
+              would overlap it. Palette = style sheet, maximize = the same
+              focus mode every other mode has; leaving focus never resets
+              the kind (that is what the style sheet is for). */}
           {kind === 'writer' && !focusMode && !isMobile && (
-            <WriterTopStrip onExit={onWriterExit} onOpenStyle={() => setStyleOpen(true)} />
+            <WriterTopStrip onOpenStyle={() => setStyleOpen(true)} />
           )}
 
           {coverBlock}
@@ -457,9 +456,12 @@ function NoteScreen({
           <SelectionBubble />
           <BlockHandle />
           <BlockSelection />
-          {kind === 'notepad' && <NotepadTray note={note} />}
-          {kind === 'writer' && <WriterDock note={note} />}
-          {kind === 'playful' && <PlayfulDock />}
+          {/* Kind docks are DESKTOP chrome — on phones the one bottom bar
+              is the default accessory bar (MobileFormatBar); a floating
+              dock on top of it only ever collided with it. */}
+          {kind === 'notepad' && !isMobile && <NotepadTray note={note} />}
+          {kind === 'writer' && !isMobile && <WriterDock note={note} />}
+          {kind === 'playful' && !isMobile && <PlayfulDock />}
 
           {/* Page style — ONLY from the top-right menu (top bar dropdown) or
               the writer's top-corner palette button; the cover sheet is

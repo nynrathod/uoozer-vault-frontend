@@ -2,6 +2,8 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowDown,
+  ArrowUp,
   Bold,
   Code,
   Highlighter,
@@ -18,8 +20,10 @@ import {
   Underline,
 } from 'lucide-react'
 import { useState } from 'react'
+import { useEditorState } from '@tiptap/react'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { NOTE_SHADES } from '../../editor/colors'
+import { currentBlockIndex, moveCurrentBlock } from './BlockHandle'
 import { normalizeLinkHref } from '../../utils/linkUrl'
 
 export function MobileFormatBar() {
@@ -27,12 +31,41 @@ export function MobileFormatBar() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkValue, setLinkValue] = useState('')
+
+  /* Reorder: the caret's block position, live, so the up/down buttons can
+     disable at the document's edges. The left-side drag handle is a desktop
+     affordance — on phones these two buttons are how modules move. Declared
+     BEFORE the early return so the hook order never changes. */
+  const caret = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current
+        ? {
+            docVersion: current.state.doc.version,
+            from: current.state.selection.from,
+            childCount: current.state.doc.childCount,
+          }
+        : null,
+  })
+
   if (!editor) return null
 
-  /* Inside a TABLE the cells are text-only: the insert “+” and the block
-     buttons (headings, lists, quote) hide — marks, link, color, highlight
-     and alignment stay. */
+  /* Inside a TABLE the cells are text-only: the insert “+”, the block
+     buttons (headings, lists, quote) and the reorder arrows hide — marks,
+     link, color, highlight and alignment stay. */
   const inTable = editor.isActive('table')
+  const blockIndex = caret ? currentBlockIndex(editor) : -1
+  const canReorder = !inTable && blockIndex >= 0
+  const canMoveUp = canReorder && blockIndex > 0
+  const canMoveDown = canReorder && blockIndex < (caret?.childCount ?? 0) - 1
+
+  const reorder = (direction: 'up' | 'down') => () => {
+    try {
+      moveCurrentBlock(editor, direction)
+    } catch {
+      // Editor recreating on note switch.
+    }
+  }
 
   const mark = (toggle: () => void) => () => {
     try {
@@ -234,6 +267,34 @@ export function MobileFormatBar() {
       >
         <RemoveFormatting className="h-[18px] w-[18px]" strokeWidth={2} />
       </button>
+
+      {/* Reorder — the mobile replacement for the hidden left-side drag
+          handle: move the caret's module one slot up/down the page. Like
+          the other block buttons, it steps aside inside tables (cells are
+          text-only). */}
+      {canReorder && (
+        <>
+          <span className="note-accessory-split" aria-hidden="true" />
+          <button
+            type="button"
+            aria-label="Move block up"
+            title="Move block up"
+            disabled={!canMoveUp}
+            onClick={reorder('up')}
+          >
+            <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Move block down"
+            title="Move block down"
+            disabled={!canMoveDown}
+            onClick={reorder('down')}
+          >
+            <ArrowDown className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+        </>
+      )}
 
       {linkOpen && (
         <form
