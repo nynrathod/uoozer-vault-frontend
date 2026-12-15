@@ -37,8 +37,9 @@ export interface NoteKindSpec {
   /** Tint used by the picker preview card. */
   previewTint: PageBackground
   /**
-   * Font and text size are part of the kind's design (writer = serif
-   * column, notepad = ruled pad): those controls stay disabled for it.
+   * Font and text size are editable in every kind EXCEPT the notepad —
+   * its ruled 36px grid depends on fixed line heights, so the controls
+   * render disabled there (by design, not by omission).
    */
   typographyLocked: boolean
 }
@@ -58,7 +59,9 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     description: 'Focus column, date, bottom dock',
     defaults: { font: 'serif' },
     previewTint: 'default',
-    typographyLocked: true,
+    // Font + text size ARE editable in writer (the user's pick overrides
+    // the editorial serif via the guarded data-font rules in notes.css).
+    typographyLocked: false,
   },
   {
     id: 'notepad',
@@ -66,6 +69,8 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     description: 'Cozy desk, pen tray, ruled pad',
     defaults: {},
     previewTint: 'sand',
+    // The ONLY locked kind: every module must keep landing on the ruled
+    // 36px grid, so font size/family changes are disabled here by design.
     typographyLocked: true,
   },
   {
@@ -74,7 +79,7 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     description: 'Cover, big icon, sticky colors',
     defaults: { background: 'lilac', cover: 'waves' },
     previewTint: 'lilac',
-    typographyLocked: true,
+    typographyLocked: false,
   },
 ]
 

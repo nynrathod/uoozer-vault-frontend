@@ -3,6 +3,7 @@ import { listSlashCommands } from '../../editor/extensions'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { SLASH_CATEGORY_LABEL, type SlashCommand } from '../../editor/registry'
 import { SLASH_LIST_HEIGHT, SLASH_MENU_WIDTH } from '../../constants'
+import { noteUiBus } from '../../bus'
 import { cn } from '@lib/utils'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 
@@ -21,6 +22,7 @@ export function SlashMenu() {
   const [position, setPosition] = useState({ top: 0, left: 0 })
   const slashPos = useRef<number | null>(null)
   const itemRefs = useRef(new Map<number, HTMLButtonElement>())
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const commands = useMemo(() => listSlashCommands(), [])
 
   // Filter, then group by category preserving registry order.
@@ -104,6 +106,48 @@ export function SlashMenu() {
     }
   }, [editor, isMobile])
 
+  /* Outside click closes — on ANY pointerdown that is not on the menu
+     itself (sidebar, header, a toolbar button, the desk…). Items still
+     work: their own pointerdown lands INSIDE, so nothing is preempted
+     and the click's apply() runs as before. Mobile especially needs
+     this: tapping page chrome does not always move the caret, so the
+     old caret-only dismissal left the menu hanging open. */
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+      slashPos.current = null
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [open])
+
+  /* Any tray/toolbar icon that asks for ALL popups to close (the
+     "click that icon menu and everything must close" rule). */
+  useEffect(() => {
+    const onBus = () => {
+      setOpen(false)
+      slashPos.current = null
+    }
+    return noteUiBus.subscribe(onBus)
+  }, [])
+
+  /* A click outside the editor (blur to page chrome) also closes. */
+  useEffect(() => {
+    if (!open || !editor) return
+    const onBlur = () => {
+      if (editor.isDestroyed) return
+      if (editor.view.hasFocus()) return
+      setOpen(false)
+      slashPos.current = null
+    }
+    editor.on('blur', onBlur)
+    return () => {
+      editor.off('blur', onBlur)
+    }
+  }, [open, editor])
+
   // Keyboard navigation while open (capture phase beats the editor).
   useEffect(() => {
     if (!open || !editor) return
@@ -167,6 +211,7 @@ export function SlashMenu() {
 
   return (
     <div
+      ref={rootRef}
       className="note-slash"
       style={{ top: position.top, left: position.left }}
       role="listbox"

@@ -2249,31 +2249,63 @@ body.note-col-resizing,
   min-height: 100%;
 }
 
-/* Page font — Sans / Serif / Mono (existing families, never new ones). */
-.note-canvas[data-font='serif'] .note-prosemirror,
+/* Page font — Sans / Serif / Mono (existing families, never new ones).
+   The :not([data-kind='notepad']) guard beats every kind rule below
+   (higher specificity), so the pick applies in EVERY unlocked mode —
+   paper, writer and playful alike — and reaches every module that
+   inherits from the editor root, tables and callouts included. The
+   notepad is excluded on purpose: its ruled grid fixes the type. */
+.note-canvas:not([data-kind='notepad'])[data-font='sans'] .note-prosemirror {
+  font-family: var(--font-sans);
+}
+.note-canvas:not([data-kind='notepad'])[data-font='serif'] .note-prosemirror {
+  font-family: var(--font-serif);
+}
+.note-canvas:not([data-kind='notepad'])[data-font='mono'] .note-prosemirror {
+  font-family: var(--font-mono);
+}
+/* Writer + Serif keeps its editorial Newsreader face (the mockup's). */
+.note-canvas[data-kind='writer'][data-font='serif'] .note-prosemirror {
+  font-family: 'Newsreader', Georgia, serif;
+}
+/* Titles: the pick applies only where no kind fixes the display title —
+   the kind rules (writer Newsreader, playful rounded, notepad Caveat) sit
+   later at equal specificity and win, so display titles keep their
+   identity and PAPER titles follow the pick. */
 .note-canvas[data-font='serif'] .note-title-input {
   font-family: var(--font-serif);
 }
-
-.note-canvas[data-font='mono'] .note-prosemirror,
 .note-canvas[data-font='mono'] .note-title-input {
   font-family: var(--font-mono);
 }
 
-/* Page text size — Small / Default / Large. */
-.note-canvas[data-textsize='small'] .note-prosemirror {
+/* Page text size — Small / Default / Large. Same guard: applies to every
+   unlocked kind (the writer's own 22px is its DEFAULT, Small/Large step
+   around it below). */
+.note-canvas:not([data-kind='notepad'])[data-textsize='small'] .note-prosemirror {
   font-size: 16px;
   line-height: 1.7;
 }
-
-.note-canvas[data-textsize='large'] .note-prosemirror {
+.note-canvas:not([data-kind='notepad'])[data-textsize='large'] .note-prosemirror {
   font-size: 18.5px;
   line-height: 1.8;
+}
+/* Writer-relative steps: its default is 22px, so Small/Large scale
+   around THAT, never below it. */
+.note-canvas[data-kind='writer'][data-textsize='small'] .note-prosemirror {
+  font-size: 19px;
+  line-height: 33px;
+}
+.note-canvas[data-kind='writer'][data-textsize='large'] .note-prosemirror {
+  font-size: 24.5px;
+  line-height: 42px;
 }
 
 /* Full width — EVERY mode's column lets go of its max width (each kind's
    column carries the shared .note-col hook class), and the pad / card
-   stretch to the canvas edges. Works while editing, on all modes. */
+   stretch to the canvas edges. Works while editing, on all modes.
+   The NOTEPAD keeps a desk: full width widens the pad to 1040px, never
+   100% — a paper pad always floats on the desk around it. */
 .note-canvas[data-fullwidth='true'] .note-col {
   max-width: none;
 }
@@ -2282,7 +2314,7 @@ body.note-col-resizing,
   padding-inline: 4vw;
 }
 .note-canvas[data-fullwidth='true'] .note-pad {
-  max-width: none;
+  max-width: 1040px;
 }
 .note-canvas[data-fullwidth='true'] .note-card {
   margin-inline: 12px;
@@ -2440,10 +2472,14 @@ body.note-col-resizing,
   color: hsl(var(--brand));
 }
 
+/* Sub-palette of the floating bar. `left` is NEVER set here — the
+   component computes it from the trigger button so the palette opens
+   exactly under that button (clamped to the viewport), not at the bar's
+   left edge. `top` is the BAR's own bottom (100% + gap), so a wrapped
+   two-row bar still drops the palette below the whole bar. */
 .note-bubble-pop {
   position: absolute;
-  top: 36px;
-  left: 0;
+  top: calc(100% + 5px);
   z-index: 41;
   border-radius: 10px;
   border: 0;
@@ -2461,12 +2497,14 @@ body.note-col-resizing,
   width: 288px;
 }
 
-/* Align pop — a tight vertical trio of icon buttons (left / center / right),
-   not a text menu. The active alignment stays highlighted. */
+/* Align pop — a tight horizontal trio of icon buttons (left / center /
+   right). The active alignment stays highlighted. */
 .note-bubble-pop.note-bubble-align {
   display: flex;
+  align-items: center;
   gap: 1px;
   padding: 3px;
+  width: auto;
 }
 
 .note-swatch {
@@ -2498,8 +2536,15 @@ body.note-col-resizing,
   background: linear-gradient(135deg, hsl(var(--card)) 45%, hsl(var(--secondary)));
 }
 
-/* Small screens: the bubble stays usable — it wraps, keeps inside the
-   viewport and its sub-palettes never exceed the screen width. */
+/* Small screens: the bubble is DESKTOP-ONLY — phones get the bottom
+   accessory bar (MobileFormatBar) instead, so the floating toolbar never
+   fights the keyboard or covers text there. The rules below only guard
+   the narrow-desktop band, where the bar wraps and stays usable. */
+@media (max-width: 768px) {
+  .note-bubble {
+    display: none;
+  }
+}
 @media (max-width: 639px) {
   .note-bubble {
     max-width: calc(100vw - 16px);
@@ -2909,8 +2954,7 @@ body.note-col-resizing,
 
 /* Keyboard focus — the real input is invisible, so the box carries the ring. */
 .note-prosemirror
-  ul[data-type='taskList']
-  li[data-checked]
+  ul[data-type='taskList'] li[data-checked]
   > label:has(> input[type='checkbox']:focus-visible)::after {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
@@ -4621,9 +4665,14 @@ body.note-col-resizing,
 /* ── Paper (Note-A) is the default canvas — no overrides. ────────────────── */
 
 /* ── Writer (Note-C) — focus column, date eyebrow, bottom dock ───────────── */
+/* Ink is THEME-DRIVEN (page-ink token): in dark mode the writer canvas
+   turns dark and the text flips to light with it — the old hardcoded
+   #111827 kept headings/body near-black on the dark canvas (the "writer
+   heading stays dark" bug). It also lets every Background tint recolor
+   the writer's ink like every other mode. */
 .note-canvas[data-kind='writer'] {
   background: var(--note-surface);
-  color: #111827;
+  color: var(--page-ink-default);
 }
 .note-writer-top {
   position: absolute;
@@ -4634,13 +4683,13 @@ body.note-col-resizing,
   justify-content: center;
   font-size: 12.5px;
   font-weight: 500;
-  color: #4b5563;
+  color: hsl(var(--muted-foreground));
   gap: 7px;
   align-items: center;
   pointer-events: none;
 }
 .note-writer-top .lucide {
-  color: #047857;
+  color: hsl(var(--success));
 }
 .note-writer-corner {
   position: absolute;
@@ -4655,10 +4704,14 @@ body.note-col-resizing,
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
-  color: #4b5563;
+  color: hsl(var(--muted-foreground));
+}
+.note-writer-exit:hover {
+  color: hsl(var(--foreground));
 }
 /* The writer's quiet palette button — the ONLY style entry in this mode
-   (the lite header is hidden in writer). Same visual weight as the exit. */
+   (the lite header is hidden in writer). Same visual weight as the exit.
+   Token-driven so it stays visible in dark mode too. */
 .note-writer-stylebtn {
   width: 30px;
   height: 30px;
@@ -4666,14 +4719,14 @@ body.note-col-resizing,
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6b7280;
+  color: hsl(var(--muted-foreground));
   transition:
     background-color 120ms ease,
     color 120ms ease;
 }
 .note-writer-stylebtn:hover {
-  background: #f1f4f8;
-  color: #111827;
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
 }
 /* Key chip (header + ask-AI "esc" hints) — token-based twin of .note-kbd-esc. */
 .note-kbd {
@@ -4706,11 +4759,13 @@ body.note-col-resizing,
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #6b7280;
+  color: hsl(var(--muted-foreground));
   text-transform: uppercase;
 }
+/* Writer body — the FONT FAMILY lives in the guarded data-font rules
+   (§7): Newsreader is the SERIF pick in this mode, and Sans / Mono
+   switch it on request instead of being silently overridden. */
 .note-canvas[data-kind='writer'] .note-prosemirror {
-  font-family: 'Newsreader', Georgia, serif;
   font-size: 22px;
   line-height: 37px;
 }
@@ -4770,7 +4825,7 @@ body.note-col-resizing,
   left: 28px;
   bottom: 42px;
   font-size: 12px;
-  color: #6b7280;
+  color: hsl(var(--muted-foreground));
 }
 
 /* ── Notepad / Cozy (Note-D) — desk, pen tray, ruled pad ─────────────────── */
@@ -4864,6 +4919,25 @@ body.note-col-resizing,
   gap: 10px;
   font-size: 13px;
   color: #6b7280;
+  min-width: 0;
+}
+/* The mockup's #ideas chip — blue on a soft blue pill, always ONE
+   36px cell tall. */
+.note-pad-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #eef3fe;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 500;
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .note-canvas[data-kind='notepad'] .note-prosemirror {
   font-size: 17px;
@@ -4882,21 +4956,20 @@ body.note-col-resizing,
   margin: 0;
   line-height: 36px;
 }
-.note-canvas[data-kind='notepad'] .note-prosemirror h1 {
-  line-height: 72px;
-  margin: 0;
-}
-.note-canvas[data-kind='notepad'] .note-prosemirror h2 {
-  line-height: 72px;
-  margin: 0;
-}
-.note-canvas[data-kind='notepad'] .note-prosemirror h3 {
-  line-height: 36px;
-  margin: 0;
-}
+.note-canvas[data-kind='notepad'] .note-prosemirror h1,
+.note-canvas[data-kind='notepad'] .note-prosemirror h2,
+.note-canvas[data-kind='notepad'] .note-prosemirror h3,
 .note-canvas[data-kind='notepad'] .note-prosemirror h4 {
+  /* The mockup's section headings ("Roadmap"): handwritten Caveat, blue,
+     32px in ONE 36px ruling cell — identical for every level so the
+     grid never drifts. */
+  font-family: 'Caveat', cursive;
+  font-weight: 700;
+  font-size: 32px;
   line-height: 36px;
+  color: #1d4ed8;
   margin: 0;
+  letter-spacing: 0;
 }
 .note-canvas[data-kind='notepad'] .note-prosemirror ul,
 .note-canvas[data-kind='notepad'] .note-prosemirror ol {
@@ -4923,11 +4996,7 @@ body.note-col-resizing,
   padding: 0 !important;
   line-height: 36px !important;
 }
-.note-canvas[data-kind='notepad']
-  .note-prosemirror
-  ul[data-type='taskList']
-  li[data-checked]
-  > label {
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] li[data-checked] > label {
   margin-top: 9px;
 }
 .note-canvas[data-kind='notepad'] .note-prosemirror blockquote {
@@ -4935,7 +5004,73 @@ body.note-col-resizing,
   line-height: 36px;
   font-size: 1em;
 }
+/* The pad's to-dos — the mockup's checkboxes: 18px rounded-5 boxes,
+   blue #2563EB when checked with a white tick, struck-through gray text. */
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] li[data-checked] > label::after {
+  border-color: #8a93a3;
+}
+.note-canvas[data-kind='notepad']
+  .note-prosemirror
+  ul[data-type='taskList']
+  li[data-checked='true']
+  > label::after {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+.note-canvas[data-kind='notepad']
+  .note-prosemirror
+  ul[data-type='taskList']
+  li[data-checked='true']
+  > label::before {
+  border-color: #ffffff;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] li[data-checked='true'] {
+  color: #6b7280;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] li[data-checked='true'] p {
+  text-decoration: line-through;
+}
+/* Code blocks snap to the grid: mono but 36px lines, cell-sized margins. */
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-code {
+  margin: 0 0 36px;
+  padding: 0 14px;
+  line-height: 36px;
+  font-size: 15px;
+  background: rgb(221 214 199 / 0.35);
+  border-radius: 6px;
+}
+/* Callouts, tables and media figures land on whole cells too, so the
+   rules keep matching whatever module sits above the caret. */
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-callout {
+  margin: 0 0 36px;
+  padding: 0 14px;
+  line-height: 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-callout p {
+  line-height: 36px;
+  margin: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-table-grid {
+  margin: 0 0 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-table-grid th,
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-table-grid td {
+  padding: 0 10px;
+  line-height: 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror .note-table-grid p {
+  margin: 0;
+  line-height: 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror figure {
+  margin: 0 0 36px;
+}
 .note-canvas[data-kind='notepad'] .note-prosemirror hr {
+  height: 2px;
+  border: 0;
+  border-radius: 2px;
+  background: currentcolor;
+  opacity: 0.35;
   margin: 17px 0;
 }
 .note-pad-foot {
@@ -4961,9 +5096,13 @@ body.note-col-resizing,
   display: inline-block;
   margin-right: 8px;
 }
+/* The pen tray floats on the DESK just left of the pad — like the
+   mockup (tray at 96px, pad at 210px): it tracks the CENTERED pad, so
+   at any window size it sits beside the paper instead of drifting off
+   to the far-left screen edge ("the floating toolbar is outside"). */
 .note-pad-tray {
   position: absolute;
-  left: 16px;
+  left: max(14px, calc(50% - 458px));
   top: 150px;
   width: 52px;
   border-radius: 16px;
@@ -4985,10 +5124,21 @@ body.note-col-resizing,
   align-items: center;
   justify-content: center;
   color: #374151;
+  transition:
+    background-color var(--t-hover) ease-out,
+    color var(--t-hover) ease-out;
+}
+.note-pad-tray button:hover {
+  background: #f1ecdf;
+  color: #111827;
 }
 .note-pad-tray button.is-active {
   background: #e8effd;
   color: #1d4ed8;
+}
+.note-pad-tray button.is-active .is-filled,
+.note-pad-tray button .is-filled {
+  fill: currentcolor;
 }
 .note-pad-tray-split {
   width: 24px;
@@ -5121,7 +5271,16 @@ body.note-col-resizing,
    Every screen keeps its character: titles step down, wide chrome wraps
    or scrolls, docks ride above the mobile accessory bar. */
 @media (max-width: 767px) {
+  /* The pen tray never fights the edge-to-edge pad on phones: the
+     bottom accessory bar owns formatting there. */
+  .note-pad-tray {
+    display: none;
+  }
   /* Display titles step down from their mockup sizes. */
+  .note-lite-title-input {
+    font-size: 27px;
+    line-height: 34px;
+  }
   .note-canvas[data-kind='writer'] .note-title-input {
     font-size: 34px;
     line-height: 42px;
@@ -5458,11 +5617,7 @@ body.note-col-resizing,
   width: 100%;
   height: 3px;
   margin: 26px 0;
-  background-image: radial-gradient(
-    circle,
-    hsl(var(--muted-foreground) / 0.65) 1.1px,
-    transparent 1.4px
-  );
+  background-image: radial-gradient(circle, hsl(var(--muted-foreground) / 0.65) 1.1px, transparent 1.4px);
   background-size: 9px 3px;
   background-repeat: repeat-x;
   background-position: center;
@@ -6084,7 +6239,10 @@ body.note-col-resizing,
   justify-content: center;
 }
 
-/* Trash dialog. Portal above the page. */
+/* ── Trash dialog — premium minimal (redesigned) ──────────────────────────
+   A calm portal dialog: soft scrim, 480px column, a lead row with a
+   tinted tile, quiet rows whose destructive actions stay two-step, and
+   a footer that owns the only real danger. Theme tokens everywhere. */
 
 .trashd-overlay {
   position: fixed;
@@ -6094,59 +6252,104 @@ body.note-col-resizing,
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgb(17 24 39 / 0.35);
-  backdrop-filter: blur(1px);
+  background: rgb(9 12 20 / 0.44);
+  backdrop-filter: blur(3px);
+  animation: trashd-fade 140ms ease-out;
 }
 
 .trashd-panel {
   display: flex;
   flex-direction: column;
-  width: min(92vw, 560px);
-  max-height: min(80dvh, 640px);
+  width: min(92vw, 480px);
+  max-height: min(78dvh, 620px);
   overflow: hidden;
   background: hsl(var(--card));
   color: hsl(var(--card-foreground));
-  border: 1px solid hsl(var(--border));
-  border-radius: 14px;
+  border: 1px solid hsl(var(--border) / 0.7);
+  border-radius: 16px;
   box-shadow: var(--shadow-menu);
+  animation: trashd-rise 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.trashd-head {
+@keyframes trashd-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes trashd-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Lead row: tinted tile · title · count · close. */
+.trashd-lead {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: none;
-  padding: 14px 16px 10px;
+  padding: 16px 14px 12px 16px;
 }
-
+.trashd-tile {
+  display: flex;
+  height: 34px;
+  width: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
+}
 .trashd-title {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: hsl(var(--ink));
+}
+.trashd-count {
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .trashd-search {
   position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: none;
+  margin: 0 16px 10px;
 }
 .trashd-search > svg {
   position: absolute;
   top: 50%;
-  left: 9px;
+  left: 10px;
   width: 15px;
   height: 15px;
   transform: translateY(-50%);
-  color: hsl(var(--ghost));
+  color: hsl(var(--muted-foreground) / 0.8);
   pointer-events: none;
 }
 .trashd-search input {
-  height: 32px;
+  height: 34px;
   width: 100%;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid transparent;
-  background: hsl(var(--secondary));
-  padding: 0 10px 0 30px;
+  background: hsl(var(--secondary) / 0.8);
+  padding: 0 10px 0 32px;
   font-size: 13px;
   color: inherit;
   outline: none;
@@ -6164,13 +6367,14 @@ body.note-col-resizing,
 
 .trashd-close {
   display: flex;
-  height: 26px;
-  width: 26px;
+  height: 28px;
+  width: 28px;
+  margin-left: auto;
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  color: hsl(var(--ghost));
+  border-radius: 8px;
+  color: hsl(var(--muted-foreground));
   transition:
     background-color 120ms ease,
     color 120ms ease;
@@ -6185,7 +6389,7 @@ body.note-col-resizing,
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 8px 8px;
+  padding: 2px 10px 10px;
   scrollbar-width: thin;
   scrollbar-color: hsl(var(--line)) transparent;
 }
@@ -6203,24 +6407,33 @@ body.note-col-resizing,
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 8px;
-  border-radius: 8px;
+  min-height: 50px;
+  padding: 6px 8px;
+  border-radius: 10px;
   transition: background-color 120ms ease;
 }
 .trashd-row + .trashd-row {
-  margin-top: 2px;
+  margin-top: 1px;
 }
 .trashd-row:hover {
   background: hsl(var(--hover-surface));
 }
+.trashd-row.is-armed {
+  background: hsl(var(--destructive) / 0.06);
+}
 
 .trashd-ic {
   display: flex;
+  height: 32px;
+  width: 32px;
   flex: none;
+  align-items: center;
+  justify-content: center;
   font-size: 15px;
   line-height: 1;
-  color: hsl(var(--ghost));
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.7);
+  color: hsl(var(--muted-foreground));
 }
 
 .trashd-main {
@@ -6266,16 +6479,26 @@ body.note-col-resizing,
 .trashd-btn.is-danger {
   color: hsl(var(--destructive));
 }
-.trashd-btn.is-danger:hover {
+.trashd-btn.is-danger:hover,
+.trashd-btn.is-danger.is-armed {
   background: hsl(var(--destructive) / 0.1);
   color: hsl(var(--destructive));
 }
 
 .trashd-empty {
-  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
   text-align: center;
   font-size: 13px;
   color: hsl(var(--muted-foreground));
+}
+.trashd-empty-icon {
+  width: 22px;
+  height: 22px;
+  color: hsl(var(--muted-foreground) / 0.6);
 }
 
 .trashd-foot {
@@ -6284,8 +6507,28 @@ body.note-col-resizing,
   justify-content: space-between;
   gap: 8px;
   flex: none;
-  padding: 10px 16px 14px;
-  border-top: 1px solid hsl(var(--border));
+  padding: 12px 16px;
+  border-top: 1px solid hsl(var(--border) / 0.6);
+}
+.trashd-hint {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.trashd-empty-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.trashd-empty-btn:hover,
+.trashd-empty-btn.is-armed {
+  background: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
 }
 
 @media (max-width: 639px) {
@@ -6295,9 +6538,10 @@ body.note-col-resizing,
   }
   .trashd-panel {
     max-height: 86dvh;
+    border-radius: 16px 16px 12px 12px;
   }
   .trashd-row {
-    height: 52px;
+    min-height: 54px;
   }
 }
 
@@ -6810,4 +7054,94 @@ body.note-col-resizing,
   to {
     opacity: 1;
   }
+}
+
+/* ============================================================================
+   §21 — DARK LEGIBILITY LIFT (2026-12)
+   Gray text and hover washes were tuned for light; on the Night canvas
+   they sank. `html.dark` (one class higher than the app's `.dark`, so it
+   wins regardless of stylesheet order) raises the muted grays and the
+   hover/active surfaces just enough to read clearly everywhere — body
+   meta, sidebar rows, buttons and their hover states included.
+   ============================================================================ */
+html.dark {
+  --muted-foreground: 218 13% 66%;
+  --placeholder: 218 12% 64%;
+  --accent: 223 30% 21.5%;
+  --hover-surface: 223 30% 21.5%;
+  --active-surface: 223 30% 26%;
+}
+
+/* ============================================================================
+   §22 — LITE SIDEBAR FILTER (2026-12)
+   The old "All ⌄" dropdown opened a floating menu that pushed the note
+   list down. This segmented control is inline, fixed-height and shows
+   the active filter at a glance — no menu, no layout shift.
+   ============================================================================ */
+.note-lite-filter {
+  display: flex;
+  gap: 2px;
+  margin: 3px 0 8px;
+  padding: 2px;
+  border-radius: 9px;
+  background: hsl(var(--secondary) / 0.6);
+}
+.note-lite-filter button {
+  flex: 1 1 0;
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 7px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background-color var(--t-hover) ease-out,
+    color var(--t-hover) ease-out,
+    box-shadow var(--t-hover) ease-out;
+  white-space: nowrap;
+}
+.note-lite-filter button:hover {
+  color: hsl(var(--foreground));
+}
+.note-lite-filter button.is-active {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-xs);
+}
+.note-lite-filter-count {
+  display: inline-flex;
+  align-items: center;
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.note-lite-filter button.is-active .note-lite-filter-count {
+  background: hsl(var(--brand) / 0.12);
+  color: hsl(var(--brand));
+}
+
+/* ============================================================================
+   §23 — HEADER SEARCH: NOTES SCOPE HIGHLIGHT (2026-12)
+   The NotesSearch overlay (Files | Notes) reuses the app's searchbar
+   chrome; this is the ONLY styling it needs from the module — the soft
+   highlight behind matched title/content tokens.
+   ============================================================================ */
+.notesn-hl {
+  background: hsl(var(--brand) / 0.18);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+  font-weight: 600;
+}
+html.dark .notesn-hl {
+  background: hsl(var(--brand) / 0.32);
 }

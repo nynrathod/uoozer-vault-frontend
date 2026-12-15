@@ -6,6 +6,15 @@ import { useNotesStore } from '../store/notesStore'
 import { formatNoteTime } from '../utils/formatNoteTime'
 import type { NoteRecord } from '../types'
 
+/**
+ * Trash — premium, minimal dialog.
+ *
+ * One calm column: a lead row (tinted icon tile · title · count · close),
+ * a search field, the list, and a quiet foot with the destructive action.
+ * Escape, the close button and an outside click all dismiss it. Delete
+ * stays two-step inline ("Delete" → "Really delete?") with no extra
+ * dialogs. No inline styles — the look lives in notes.css.
+ */
 export function TrashDialog() {
   const open = useNotesStore((state) => state.trashOpen)
   const notes = useNotesStore((state) => state.notes)
@@ -49,13 +58,23 @@ export function TrashDialog() {
 
   if (!open) return null
 
-  const rowAction = 'trashd-btn'
   const confirmForever = (note: NoteRecord) => {
     if (pendingDelete === note.id) {
       deleteForever(note.id)
       setPendingDelete(null)
     } else {
       setPendingDelete(note.id)
+      setPendingEmpty(false)
+    }
+  }
+
+  const emptyTrash = () => {
+    if (pendingEmpty) {
+      for (const note of trashed) deleteForever(note.id)
+      setPendingEmpty(false)
+    } else {
+      setPendingEmpty(true)
+      setPendingDelete(null)
     }
   }
 
@@ -75,27 +94,31 @@ export function TrashDialog() {
         aria-label="Trash"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="trashd-head">
+        {/* Lead row: tile · title · count · close. */}
+        <div className="trashd-lead">
+          <span className="trashd-tile" aria-hidden="true">
+            <Trash2 className="h-4 w-4" strokeWidth={1.8} />
+          </span>
           <span className="trashd-title">Trash</span>
-          {trashed.length > 0 && <span className="nsb-kbd">{trashed.length}</span>}
-
-          <div className="trashd-search">
-            <Search aria-hidden="true" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setPendingDelete(null)
-              }}
-              placeholder="Search trash"
-              aria-label="Search trash"
-            />
-          </div>
-
+          {trashed.length > 0 && <span className="trashd-count">{trashed.length}</span>}
           <button type="button" className="trashd-close" aria-label="Close trash" onClick={close}>
-            <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+            <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </button>
+        </div>
+
+        <div className="trashd-search">
+          <Search aria-hidden="true" />
+          <input
+            autoFocus
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setPendingDelete(null)
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+            placeholder="Search trash"
+            aria-label="Search trash"
+          />
         </div>
 
         <div className="trashd-list">
@@ -103,17 +126,23 @@ export function TrashDialog() {
             <div className="trashd-empty">
               {query ? (
                 <>
-                  <SearchX className="mx-auto mb-2 h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  <SearchX className="trashd-empty-icon" strokeWidth={1.75} aria-hidden="true" />
                   No trashed notes match that search.
                 </>
               ) : (
-                'Nothing in the trash.'
+                <>
+                  <Trash2 className="trashd-empty-icon" strokeWidth={1.5} aria-hidden="true" />
+                  Nothing in the trash. Deleted notes rest here until you empty it.
+                </>
               )}
             </div>
           )}
 
           {trashed.map((note) => (
-            <div key={note.id} className="trashd-row">
+            <div
+              key={note.id}
+              className={cn('trashd-row', pendingDelete === note.id && 'is-armed')}
+            >
               <span className="trashd-ic" aria-hidden="true">
                 {note.icon ?? <FileText className="h-4 w-4" strokeWidth={1.6} />}
               </span>
@@ -123,22 +152,24 @@ export function TrashDialog() {
               </span>
               <button
                 type="button"
-                className={rowAction}
+                className="trashd-btn"
+                aria-label={`Restore ${note.title || 'Untitled'}`}
                 onClick={() => {
                   restoreNote(note.id)
                   setPendingDelete(null)
                 }}
               >
-                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
                 Restore
               </button>
               <button
                 type="button"
-                className={cn(rowAction, pendingDelete === note.id && 'is-danger')}
+                className={cn('trashd-btn is-danger', pendingDelete === note.id && 'is-armed')}
+                aria-label={`Delete ${note.title || 'Untitled'} forever`}
                 onClick={() => confirmForever(note)}
                 onBlur={() => setPendingDelete(null)}
               >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
                 {pendingDelete === note.id ? 'Really delete?' : 'Delete'}
               </button>
             </div>
@@ -147,18 +178,11 @@ export function TrashDialog() {
 
         {trashed.length > 0 && (
           <div className="trashd-foot">
-            <p className="nsb-kbd">Deleted notes can be restored until you empty the trash.</p>
+            <p className="trashd-hint">Notes stay here until you empty the trash.</p>
             <button
               type="button"
-              className={cn(rowAction, pendingEmpty && 'is-danger')}
-              onClick={() => {
-                if (pendingEmpty) {
-                  for (const note of trashed) deleteForever(note.id)
-                  setPendingEmpty(false)
-                } else {
-                  setPendingEmpty(true)
-                }
-              }}
+              className={cn('trashd-empty-btn', pendingEmpty && 'is-armed')}
+              onClick={emptyTrash}
               onMouseLeave={() => setPendingEmpty(false)}
             >
               {pendingEmpty ? 'Delete everything?' : 'Empty trash'}

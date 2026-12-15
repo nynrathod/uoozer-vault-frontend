@@ -199,7 +199,7 @@ export function NotePageStyleMenu({
         {/*── Type ── */}
         <p className="note-style-label">
           Type
-          {typeLocked && <span className="note-style-fixed">Fixed by this mode</span>}
+          {typeLocked && <span className="note-style-fixed">Locked for the ruled grid</span>}
         </p>
         <div className={cn('note-style-row', typeLocked && 'is-locked')}>
           <span className="note-style-row-name">Font</span>
@@ -218,7 +218,7 @@ export function NotePageStyleMenu({
                 aria-checked={style.font === value}
                 disabled={typeLocked}
                 aria-disabled={typeLocked}
-                title={typeLocked ? 'This mode fixes its typography' : label}
+                title={typeLocked ? 'Notepad lines must stay on the ruled grid' : label}
                 className={cn('note-style-seg-btn', style.font === value && 'is-active')}
                 onClick={() => setPageStyle(note.id, { font: value })}
               >
@@ -244,7 +244,7 @@ export function NotePageStyleMenu({
                 aria-checked={style.textSize === value}
                 disabled={typeLocked}
                 aria-disabled={typeLocked}
-                title={typeLocked ? 'This mode fixes its typography' : label}
+                title={typeLocked ? 'Notepad lines must stay on the ruled grid' : label}
                 className={cn('note-style-seg-btn', style.textSize === value && 'is-active')}
                 onClick={() => setPageStyle(note.id, { textSize: value })}
               >

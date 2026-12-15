@@ -1,6 +1,9 @@
+import { useEditorState } from '@tiptap/react'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { chooseImage } from '../../editor/commands'
 import { countWords } from '../../utils/document'
+import { useNotesStore } from '../../store/notesStore'
+import { closeNotePopups } from '../../bus'
 import type { NoteRecord } from '../../types'
 import type { ReactNode } from 'react'
 import {
@@ -14,6 +17,7 @@ import {
   Lock,
   Palette,
   Pencil,
+  Star,
 } from 'lucide-react'
 
 /* ── Writer (Note-C) ─────────────────────────────────────────────────────── */
@@ -73,6 +77,7 @@ export function WriterDock({ note }: { note: NoteRecord }) {
       className={className}
       onPointerDown={(event) => {
         event.preventDefault()
+        closeNotePopups()
         run()
       }}
     >
@@ -137,40 +142,70 @@ export function WriterDock({ note }: { note: NoteRecord }) {
 
 /* ── Notepad (Note-D) ────────────────────────────────────────────────────── */
 
-export function NotepadTray() {
+/** The pad's floating pen tray. Every button reflects the LIVE editor
+ *  state (the highlighter lights up when a highlight is active — the
+ *  pen only when the selection is plain), every tap closes any open
+ *  popup first, and each action keeps the caret in the pad. */
+export function NotepadTray({ note }: { note: NoteRecord }) {
   const editor = useNoteEditor()
-  const trayButton = (aria: string, run: () => void, icon: ReactNode, extra?: string) => (
+  const starred = useNotesStore(
+    (state) => state.notes.find((item) => item.id === note.id)?.starred ?? note.starred
+  )
+  const toggleStar = useNotesStore((state) => state.toggleStar)
+
+  const flags = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current
+        ? {
+            highlight: current.isActive('highlight'),
+            task: current.isActive('taskList'),
+          }
+        : null,
+  })
+
+  const trayButton = (
+    aria: string,
+    run: () => void,
+    icon: ReactNode,
+    active?: boolean
+  ) => (
     <button
       key={aria}
       type="button"
       aria-label={aria}
       title={aria}
-      className={extra}
+      aria-pressed={active}
+      className={active ? 'is-active' : undefined}
       onPointerDown={(event) => {
         event.preventDefault()
+        closeNotePopups()
         run()
       }}
     >
       {icon}
     </button>
   )
+
   return (
     <div className="note-pad-tray">
       {trayButton(
         'Write',
         () => editor?.chain().focus().run(),
         <Pencil className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />,
-        'is-active'
+        !flags?.highlight && !flags?.task
       )}
       {trayButton(
         'Highlighter',
         () => editor?.chain().focus().toggleHighlight().run(),
-        <Highlighter className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />
+        <Highlighter className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />,
+        flags?.highlight
       )}
       {trayButton(
         'Checklist',
         () => editor?.chain().focus().toggleTaskList().run(),
-        <ListTodo className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />
+        <ListTodo className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />,
+        flags?.task
       )}
       {editor
         ? trayButton(
@@ -179,6 +214,17 @@ export function NotepadTray() {
             <ImageIcon className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />
           )
         : null}
+      <span className="note-pad-tray-split" aria-hidden="true" />
+      {trayButton(
+        starred ? 'Unstar note' : 'Star note',
+        () => toggleStar(note.id),
+        <Star
+          className={`h-[17px] w-[17px] ${starred ? 'is-filled' : ''}`}
+          strokeWidth={1.6}
+          aria-hidden="true"
+        />,
+        starred
+      )}
     </div>
   )
 }
@@ -219,6 +265,7 @@ export function PlayfulDock() {
           title="Bold"
           onPointerDown={(event) => {
             event.preventDefault()
+            closeNotePopups()
             editor?.chain().focus().toggleBold().run()
           }}
           data-tone="blue"
@@ -231,6 +278,7 @@ export function PlayfulDock() {
           title="Highlight"
           onPointerDown={(event) => {
             event.preventDefault()
+            closeNotePopups()
             editor?.chain().focus().toggleHighlight().run()
           }}
           data-tone="yellow"
@@ -243,6 +291,7 @@ export function PlayfulDock() {
           title="Checklist"
           onPointerDown={(event) => {
             event.preventDefault()
+            closeNotePopups()
             editor?.chain().focus().toggleTaskList().run()
           }}
           data-tone="green"
@@ -256,6 +305,7 @@ export function PlayfulDock() {
             title="Add image"
             onPointerDown={(event) => {
               event.preventDefault()
+              closeNotePopups()
               chooseImage(editor)
             }}
             data-tone="pink"

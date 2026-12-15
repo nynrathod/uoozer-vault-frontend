@@ -4,9 +4,14 @@ import { cn } from '@lib/utils'
 
 import { ProfileDropdown } from './ProfileDropdown'
 import { ThemeSwitcher } from './ThemeSwitcher'
-import { SearchCommand } from '@/components/ui/overlays'
+import { NotesSearch } from '@/modules/notes/components/search/NotesSearch'
 
-/** Top app bar with mobile sidebar toggle, search, theme and profile. */
+/** Top app bar with mobile sidebar toggle, search, theme and profile.
+ *
+ * The search slot renders the notes module's NotesSearch — the SAME
+ * trigger (⌘K / this button) opens ONE overlay with two scopes: Files
+ * (the original vault search, behavior unchanged) and Notes (titles,
+ * headings and note CONTENT, with highlighted matches). */
 export function Header() {
   const setSearchOpen = useUIStore((s) => s.setSearchOpen)
 
@@ -46,7 +51,7 @@ export function Header() {
             <Search className="text-muted-foreground/60 h-4 w-4 shrink-0" />
 
             <span className="text-muted-foreground/70 flex-1 truncate text-left">
-              Search files...
+              Search files &amp; notes...
             </span>
 
             <kbd className="border-border/70 bg-background text-muted-foreground/50 hidden h-[22px] items-center rounded border px-1.5 text-[11px] font-medium shadow-sm sm:inline-flex">
@@ -54,7 +59,7 @@ export function Header() {
             </kbd>
           </button>
 
-          <SearchCommand />
+          <NotesSearch />
         </div>
       </div>
 

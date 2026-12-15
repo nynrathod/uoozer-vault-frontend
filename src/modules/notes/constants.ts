@@ -41,3 +41,7 @@ export const NOTE_SECRET_AUTOHIDE_MS = 10_000
 
 /** Copy feedback for secret/code widgets (ms). */
 export const NOTE_COPY_FEEDBACK_MS = 1200
+
+/** AI prompt presets shown under the composer (Blocks-2 · Ask AI).
+ *  Kept for the app's AskAssistant panel. */
+export const AI_PROMPT_PRESETS = ['Summarize', 'Continue writing', 'Fix tone', 'Translate'] as const

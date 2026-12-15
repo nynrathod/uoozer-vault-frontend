@@ -408,7 +408,14 @@ function NoteScreen({
                     <TitleInput note={note} />
                     <NotepadSquiggle />
                   </div>
-                  <p className="note-pad-meta">{formatDate(note.updatedAt)}</p>
+                  <p className="note-pad-meta">
+                    {formatDate(note.updatedAt, true)}
+                    {note.tags.slice(0, 3).map((tag) => (
+                      <span key={tag} className="note-pad-chip">
+                        #{tag}
+                      </span>
+                    ))}
+                  </p>
                   {metaRow}
                   <NoteEditorSurface />
                 </div>
@@ -447,7 +454,7 @@ function NoteScreen({
           <SelectionBubble />
           <BlockHandle />
           <BlockSelection />
-          {kind === 'notepad' && <NotepadTray />}
+          {kind === 'notepad' && <NotepadTray note={note} />}
           {kind === 'writer' && <WriterDock note={note} />}
           {kind === 'playful' && <PlayfulDock />}
 
@@ -501,7 +508,15 @@ function TitleInput({ note }: { note: NoteRecord }) {
   )
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, short = false): string {
+  if (short) {
+    // The pad's ruled meta cell shows the mockup's compact stamp.
+    return new Date(iso).toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+  }
   return new Date(iso).toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',

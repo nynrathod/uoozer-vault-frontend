@@ -6,8 +6,11 @@ import { templateStarterDocument } from '../data/seedNotes'
 import { localNoteRepository } from '../services/localNoteRepository'
 import type { NotesRepository } from '../services/noteRepository'
 import { plainTextFromDoc, visibleNotes } from '../utils/document'
+import { summarizeLocally } from '../utils/summarize'
 import {
   DEFAULT_PAGE_STYLE,
+  type AssistantScope,
+  type AssistantState,
   type NoteKind,
   type NoteRecord,
   type NoteTemplate,
@@ -36,6 +39,8 @@ interface NotesState {
   loadError: string | null
   lastSavedAt: string | null
   focusMode: boolean
+  /** Ask-AI panel state (the app's AskAssistant panel reads it). */
+  assistant: AssistantState
   /** Trash dialog. */
   trashOpen: boolean
 
@@ -43,6 +48,11 @@ interface NotesState {
   setTagFilter: (tag: string | null) => void
   setFocusMode: (open: boolean) => void
   setTrashOpen: (open: boolean) => void
+  openAssistant: (input?: { scope?: AssistantScope; text?: string; prompt?: string }) => void
+  closeAssistant: () => void
+  setAssistantPrompt: (prompt: string) => void
+  runAssistant: () => Promise<void>
+  tryAssistantAgain: () => void
 
   createNote: (template?: NoteTemplate, parentNoteId?: string | null) => string
   createChildNote: (parentNoteId: string) => string
@@ -236,6 +246,18 @@ const DEFAULT_TEMPLATES_BLANK: NoteTemplate = {
  */
 const seeded = repository.loadSync?.() ?? { notes: [], error: null }
 
+/** Closed Ask-AI panel state (the app's AskAssistant panel reads it). */
+const closedAssistant: AssistantState = {
+  open: false,
+  prompt: 'Summarize this note in three bullets',
+  scope: 'note',
+  sourceText: '',
+  bullets: null,
+  error: null,
+  status: 'idle',
+  spin: 0,
+}
+
 export const useNotesStore = create<NotesState>((set, get) => ({
   notes: seeded.notes,
   activeNoteId: readActive(seeded.notes),
@@ -248,6 +270,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   loadError: seeded.error,
   lastSavedAt: null,
   focusMode: false,
+  assistant: closedAssistant,
   trashOpen: false,
 
   setActive: (id) => {
@@ -258,6 +281,63 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   setTagFilter: (tag) => set({ tagFilter: tag }),
 
   setFocusMode: (focusMode) => set({ focusMode }),
+
+  openAssistant: (input) => {
+    const state = get()
+    const note = state.notes.find((item) => item.id === state.activeNoteId)
+    const text = input?.text?.trim() || note?.plainText || ''
+    const scope = input?.scope ?? (input?.text?.trim() ? 'selection' : 'note')
+    const prompt =
+      input?.prompt ??
+      (scope === 'selection'
+        ? 'Summarize this selection in three bullets'
+        : 'Summarize this note in three bullets')
+    set({
+      assistant: {
+        open: true,
+        prompt,
+        scope,
+        sourceText: text,
+        bullets: null,
+        error: null,
+        status: 'idle',
+        spin: 0,
+      },
+    })
+    void get().runAssistant()
+  },
+
+  closeAssistant: () => set({ assistant: { ...get().assistant, open: false, status: 'idle' } }),
+
+  setAssistantPrompt: (prompt) => set({ assistant: { ...get().assistant, prompt } }),
+
+  runAssistant: async () => {
+    const spin = get().assistant.spin
+    const { sourceText, prompt, open } = get().assistant
+    if (!open) return
+    set({ assistant: { ...get().assistant, status: 'running', error: null } })
+    await new Promise((resolve) => setTimeout(resolve, 140))
+    if (!get().assistant.open || get().assistant.spin !== spin) return
+    try {
+      const bullets = summarizeLocally(sourceText, prompt, spin)
+      if (get().assistant.spin !== spin) return
+      set({ assistant: { ...get().assistant, bullets, status: 'ready', error: null } })
+    } catch (error) {
+      set({
+        assistant: {
+          ...get().assistant,
+          bullets: null,
+          status: 'error',
+          error: error instanceof Error ? error.message : 'Could not write a summary.',
+        },
+      })
+    }
+  },
+
+  tryAssistantAgain: () => {
+    set({ assistant: { ...get().assistant, spin: get().assistant.spin + 1 } })
+    void get().runAssistant()
+  },
 
   createNote: (template, parentNoteId = null) => {
     const state = get()

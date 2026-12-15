@@ -95,7 +95,6 @@ export function NotesTreeSidebar({ onCollapse }: { onCollapse?: () => void }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>(readExpanded)
   const [showMore, setShowMore] = useState<Record<string, boolean>>({})
   const [tagsOpen, setTagsOpen] = useState(false)
-  const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [rowMenu, setRowMenu] = useState<RowMenuState | null>(null)
   const [moveMenu, setMoveMenu] = useState<MoveMenuState | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -213,7 +212,6 @@ export function NotesTreeSidebar({ onCollapse }: { onCollapse?: () => void }) {
             ? ROUTES.NOTES_PINNED
             : ROUTES.NOTES
     )
-    setViewMenuOpen(false)
   }
 
   const startRename = (note: NoteRecord) => {
@@ -524,40 +522,28 @@ export function NotesTreeSidebar({ onCollapse }: { onCollapse?: () => void }) {
         </>
       )}
 
-      {/* Notes label with the "All ⌄" view switcher. */}
-      <p className="note-lite-label">
-        <span className="flex-1">Notes</span>
-        <span className="note-lite-label-side">
+      {/* Notes label + inline filter — a segmented control instead of the
+          old dropdown: no menu to open, nothing pushes the list down, the
+          active filter is always visible at a glance. */}
+      <p className="note-lite-label">Notes</p>
+      <div className="note-lite-filter" role="tablist" aria-label="Filter notes">
+        {(['all', 'starred', 'pinned'] as NoteView[]).map((option) => (
           <button
+            key={option}
             type="button"
-            onClick={() => setViewMenuOpen((open) => !open)}
-            className="flex items-center gap-0.5"
+            role="tab"
+            aria-selected={view === option}
+            title={`Show ${option} notes`}
+            className={view === option ? 'is-active' : undefined}
+            onClick={() => gotoView(option)}
           >
-            {view === 'trash'
-              ? 'Trash'
-              : view === 'starred'
-                ? 'Starred'
-                : view === 'pinned'
-                  ? 'Pinned'
-                  : 'All'}
-            <ChevronDown className="h-3 w-3" strokeWidth={1.75} />
+            {option === 'all' ? 'All' : option === 'starred' ? 'Starred' : 'Pinned'}
+            {option !== 'all' && counts[option] > 0 && (
+              <span className="note-lite-filter-count">{counts[option]}</span>
+            )}
           </button>
-        </span>
-      </p>
-      {viewMenuOpen && (
-        <div className="note-pop left-0 mb-1 w-[120px] p-1">
-          {(['all', 'starred', 'pinned'] as NoteView[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={`note-lite-row capitalize ${view === option ? 'is-active' : ''}`}
-              onClick={() => gotoView(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      )}
+        ))}
+      </div>
 
       {searching && (
         <div className="mb-1 flex h-[30px] items-center gap-2 rounded-md bg-[hsl(var(--accent))] px-2">

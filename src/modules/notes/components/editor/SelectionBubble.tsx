@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import { useEditorState } from '@tiptap/react'
@@ -25,6 +26,8 @@ import {
   Underline,
 } from 'lucide-react'
 import { cn } from '@lib/utils'
+import { useIsMobile } from '@/hooks/useMediaQuery'
+import { noteUiBus } from '../../bus'
 import { NOTE_SHADES, shadeLabel } from '../../editor/colors'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { normalizeLinkHref } from '../../utils/linkUrl'
@@ -32,6 +35,17 @@ import { normalizeLinkHref } from '../../utils/linkUrl'
 interface BubbleAnchor {
   x: number
   y: number
+}
+
+type BubblePop = 'text' | 'link' | 'color' | 'align'
+
+/* Palette widths — must match the CSS (.note-bubble-pop--text / --link /
+   --color / the align trio). Used only for clamping. */
+const POP_WIDTHS: Record<BubblePop, number> = {
+  text: 208,
+  link: 288,
+  color: 288,
+  align: 92,
 }
 
 const TEXT_STYLES = [
@@ -48,8 +62,10 @@ const TEXT_STYLES = [
 
 export function SelectionBubble() {
   const editor = useNoteEditor()
+  const isMobile = useIsMobile()
   const [anchor, setAnchor] = useState<BubbleAnchor | null>(null)
-  const [openPop, setOpenPop] = useState<'text' | 'link' | 'color' | 'align' | null>(null)
+  const [openPop, setOpenPop] = useState<BubblePop | null>(null)
+  const [popLeft, setPopLeft] = useState(0)
   const [linkValue, setLinkValue] = useState('')
   const [size, setSize] = useState({ w: 384, h: 34 })
   const rootRef = useRef<HTMLDivElement>(null)
@@ -58,7 +74,7 @@ export function SelectionBubble() {
      must never hide — the link input takes focus from the editor, and the
      blur → hide → unmount used to kill the pop before a URL could be
      typed (the "toolbar link is broken" bug). */
-  const openPopRef = useRef<'text' | 'link' | 'color' | 'align' | null>(null)
+  const openPopRef = useRef<BubblePop | null>(null)
   openPopRef.current = openPop
 
   const flags = useEditorState({
@@ -231,6 +247,15 @@ export function SelectionBubble() {
     return () => window.removeEventListener('keydown', onKey)
   }, [editor])
 
+  // Any toolbar/tray icon that asks for all popups to close drops the
+  // open sub-palette too; the toolbar itself stays selection-driven.
+  useEffect(
+    () => noteUiBus.subscribe((event) => {
+      if (event.type === 'close-popups') setOpenPop(null)
+    }),
+    []
+  )
+
   // Measure the real toolbar box (it can wrap on small screens) so it stays
   // centered above the selection instead of drifting on the first frame.
   useLayoutEffect(() => {
@@ -241,7 +266,9 @@ export function SelectionBubble() {
     if (w !== size.w || h !== size.h) setSize({ w, h })
   }, [anchor, size.w, size.h])
 
-  if (!editor || !flags || !anchor) return null
+  // Phones: the floating toolbar never mounts — the bottom accessory bar
+  // (MobileFormatBar) is the ONE formatting surface there, per the spec.
+  if (!editor || !flags || !anchor || isMobile) return null
 
   /* Responsive placement: the toolbar must always sit fully inside the
      VISIBLE area. On phones the canvas is nearly the whole screen anyway,
@@ -259,6 +286,30 @@ export function SelectionBubble() {
   const aboveY = anchor.y - size.h - 6
   const belowY = Math.min(anchor.y + 26, Math.max(8, window.innerHeight - size.h - 8))
   const finalTop = aboveY >= 8 ? aboveY : belowY
+
+  /* Open a sub-palette anchored UNDER ITS TRIGGER BUTTON, not at the
+     bar's left edge: center on the button, then clamp so the palette
+     never leaves the viewport (the old left:0 made every pop open at
+     the START of the bar, far from the button that opened it). */
+  const togglePop = (pop: BubblePop, event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (openPop === pop) {
+      setOpenPop(null)
+      return
+    }
+    const bar = rootRef.current
+    const btn = event.currentTarget
+    if (bar && btn) {
+      const b = btn.getBoundingClientRect()
+      const r = bar.getBoundingClientRect()
+      const w = POP_WIDTHS[pop]
+      let left = b.left - r.left + b.width / 2 - w / 2
+      const minLeft = 8 - r.left
+      const maxLeft = Math.max(minLeft, window.innerWidth - 8 - r.left - w)
+      left = Math.min(Math.max(left, minLeft), maxLeft)
+      setPopLeft(left)
+    }
+    setOpenPop(pop)
+  }
 
   const applyLink = () => {
     const href = normalizeLinkHref(linkValue)
@@ -328,40 +379,15 @@ export function SelectionBubble() {
       {/*Block switcher: Text / headings / lists / quote — hidden inside
          tables, where cells are text-only. */}
       {!flags.inTable && (
-        <div className="relative">
-          <BubbleButton
-            label="Turn into"
-            active={openPop === 'text'}
-            className="note-bubble-text"
-            onClick={() => setOpenPop((current) => (current === 'text' ? null : 'text'))}
-          >
-            <span className="tabular-nums">{flags.block}</span>
-            <ChevronDown className="h-3.5 w-3.5" />
-          </BubbleButton>
-          {openPop === 'text' && (
-            <div
-              className="note-bubble-pop note-bubble-pop--text"
-              role="menu"
-              aria-label="Turn into"
-            >
-              {TEXT_STYLES.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  className={cn('note-pop-item', flags.block === item.label && 'is-active')}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => setBlock(item.label)}
-                >
-                  <span className="text-muted-foreground w-6 shrink-0 text-center font-mono text-[12px] font-semibold">
-                    {item.glyph}
-                  </span>
-                  {item.label}
-                  {flags.block === item.label && <Check className="ml-auto h-3.5 w-3.5" />}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <BubbleButton
+          label="Turn into"
+          active={openPop === 'text'}
+          className="note-bubble-text"
+          onClick={(event) => togglePop('text', event)}
+        >
+          <span className="tabular-nums">{flags.block}</span>
+          <ChevronDown className="h-3.5 w-3.5" />
+        </BubbleButton>
       )}
 
       {!flags.inTable && <span className="note-bubble-split" />}
@@ -399,10 +425,10 @@ export function SelectionBubble() {
 
       <BubbleButton
         label="Link"
-        active={flags.link}
-        onClick={() => {
+        active={flags.link || openPop === 'link'}
+        onClick={(event) => {
           setLinkValue(editor.getAttributes('link').href ?? '')
-          setOpenPop((current) => (current === 'link' ? null : 'link'))
+          togglePop('link', event)
         }}
       >
         <LinkIcon className="h-3.5 w-3.5" />
@@ -415,22 +441,22 @@ export function SelectionBubble() {
 
       <BubbleButton
         label="Text color & highlight"
-        active={Boolean(flags.color) || Boolean(flags.bg)}
-        onClick={() => setOpenPop((current) => (current === 'color' ? null : 'color'))}
+        active={Boolean(flags.color) || Boolean(flags.bg) || openPop === 'color'}
+        onClick={(event) => togglePop('color', event)}
       >
         <Palette className="h-3.5 w-3.5" />
       </BubbleButton>
       <BubbleButton
         label="Highlight"
         active={Boolean(flags.bg)}
-        onClick={() => setOpenPop((current) => (current === 'color' ? null : 'color'))}
+        onClick={(event) => togglePop('color', event)}
       >
         <Highlighter className="h-3.5 w-3.5" />
       </BubbleButton>
       <BubbleButton
         label={`Align ${flags.align}`}
         active={openPop === 'align'}
-        onClick={() => setOpenPop((current) => (current === 'align' ? null : 'align'))}
+        onClick={(event) => togglePop('align', event)}
       >
         {flags.align === 'center' ? (
           <AlignCenter className="h-3.5 w-3.5" />
@@ -456,9 +482,35 @@ export function SelectionBubble() {
         <RemoveFormatting className="h-3.5 w-3.5" />
       </BubbleButton>
 
+      {openPop === 'text' && (
+        <div
+          className="note-bubble-pop note-bubble-pop--text"
+          style={{ left: popLeft }}
+          role="menu"
+          aria-label="Turn into"
+        >
+          {TEXT_STYLES.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className={cn('note-pop-item', flags.block === item.label && 'is-active')}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setBlock(item.label)}
+            >
+              <span className="text-muted-foreground w-6 shrink-0 text-center font-mono text-[12px] font-semibold">
+                {item.glyph}
+              </span>
+              {item.label}
+              {flags.block === item.label && <Check className="ml-auto h-3.5 w-3.5" />}
+            </button>
+          ))}
+        </div>
+      )}
+
       {openPop === 'link' && (
         <form
           className="note-bubble-pop note-bubble-pop--link"
+          style={{ left: popLeft }}
           onSubmit={(event) => {
             event.preventDefault()
             applyLink()
@@ -493,7 +545,7 @@ export function SelectionBubble() {
       )}
 
       {openPop === 'color' && (
-        <div className="note-bubble-pop note-bubble-pop--color">
+        <div className="note-bubble-pop note-bubble-pop--color" style={{ left: popLeft }}>
           <p className="text-muted-foreground px-1 pb-1.5 text-[11px] font-semibold">Text color</p>
           <div className="grid grid-cols-10 gap-1 px-1 pb-2">
             <Swatch
@@ -549,7 +601,7 @@ export function SelectionBubble() {
       )}
 
       {openPop === 'align' && (
-        <div className="note-bubble-pop note-bubble-align">
+        <div className="note-bubble-pop note-bubble-align" style={{ left: popLeft }}>
           {(
             [
               ['left', AlignLeft, 'Align left'],
@@ -585,7 +637,7 @@ function BubbleButton({
 }: {
   label: string
   active?: boolean
-  onClick: () => void
+  onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void
   className?: string
   children: ReactNode
 }) {
