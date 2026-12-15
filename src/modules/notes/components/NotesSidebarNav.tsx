@@ -2,16 +2,20 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Copy,
   CornerUpLeft,
   FileText,
+  Layers,
   Lightbulb,
   MoreHorizontal,
   PencilLine,
+  Pin,
   Plus,
   RefreshCw,
+  Star,
   StickyNote,
   Trash2,
   Type,
@@ -41,6 +45,19 @@ const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   notepad: StickyNote,
   playful: Lightbulb,
 }
+
+/** The All · Starred · Pinned popover — icon, label and a LIVE count per
+ *  view (the current one carries the check). Rendered by the "Notes"
+ *  label as an overlay popover, never as an in-flow block. */
+const VIEW_OPTIONS: {
+  id: Exclude<NoteView, 'trash'>
+  label: string
+  icon: typeof Star
+}[] = [
+  { id: 'all', label: 'All notes', icon: Layers },
+  { id: 'starred', label: 'Starred', icon: Star },
+  { id: 'pinned', label: 'Pinned', icon: Pin },
+]
 
 function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {
   const Icon = KIND_ICON[note.pageStyle.kind] ?? FileText
@@ -244,19 +261,28 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
     return notes.filter((candidate) => !candidate.trashed && !excluded.has(candidate.id))
   }
 
-  /* Escape / outside click closes the portal menus. */
+  /* Escape / outside click close the portal menus AND the view popover.
+     The view popover itself is excluded from the outside-click target so
+     tapping an option registers before anything unmounts. */
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const viewMenuRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    if (!rowMenu && !moveMenu) return
+    if (!rowMenu && !moveMenu && !viewMenuOpen) return
     const close = () => {
       setRowMenu(null)
       setMoveMenu(null)
+      setViewMenuOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close()
     }
     const onDown = (event: MouseEvent) => {
-      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
+      const target = event.target
+      if (
+        target instanceof Node &&
+        (menuRef.current?.contains(target) || viewMenuRef.current?.contains(target))
+      )
+        return
       close()
     }
     window.addEventListener('mousedown', onDown)
@@ -265,7 +291,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
     }
-  }, [rowMenu, moveMenu])
+  }, [rowMenu, moveMenu, viewMenuOpen])
 
   /* ── One recursive tree row ────────────────────────────────────────────── */
 
@@ -677,20 +703,30 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
               className="fixed inset-0 z-40 cursor-default"
               onClick={() => setViewMenuOpen(false)}
             />
-            <div className="bg-card border-border/70 shadow-menu relative z-50 mb-1 ml-2 w-[120px] rounded-lg border p-1">
-              {(['all', 'starred', 'pinned'] as Exclude<NoteView, 'trash'>[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={cn(
-                    'hover:bg-hover-surface flex w-full items-center rounded-sm px-2 py-1.5 text-left text-[13px] capitalize transition-colors duration-120',
-                    view === option ? 'text-ink font-medium' : 'text-gray-strong'
-                  )}
-                  onClick={() => gotoView(option)}
-                >
-                  {option}
-                </button>
-              ))}
+            {/* Overlay popover, anchored to the fixed strip — it floats
+                OVER the page list instead of pushing it down. */}
+            <div className="nsb-viewmenu" role="menu" aria-label="Notes view" ref={viewMenuRef}>
+              {VIEW_OPTIONS.map((option) => {
+                const current = view === option.id
+                const Icon = option.icon
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={current}
+                    className={cn('nsb-viewitem', current && 'is-current')}
+                    onClick={() => gotoView(option.id)}
+                  >
+                    <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-left">{option.label}</span>
+                    <span className="nsb-viewcount">{counts[option.id]}</span>
+                    {current && (
+                      <Check className="nsb-viewcheck h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                    )}
+                  </button>
+                )
+              })}
             </div>
           </>
         )}

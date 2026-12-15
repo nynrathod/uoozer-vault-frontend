@@ -365,7 +365,10 @@ function NoteScreen({
         onChange={(id, content) => useNotesStore.getState().setContent(id, content)}
       >
         <div className="note-canvas min-h-0 flex-1 overflow-y-auto" {...canvasAttrs}>
-          {kind === 'writer' && !focusMode && (
+          {/* Desktop only: on phones the mobile edit header (‹ Notes ·
+              Saved · ⋯) owns the top edge, and a second floating strip
+              would overlap it and the exit chip. */}
+          {kind === 'writer' && !focusMode && !isMobile && (
             <WriterTopStrip onExit={onWriterExit} onOpenStyle={() => setStyleOpen(true)} />
           )}
 

@@ -2315,6 +2315,13 @@ body.note-col-resizing,
 }
 .note-canvas[data-fullwidth='true'] .note-pad {
   max-width: 1040px;
+  margin-left: max(84px, calc(50% - 520px));
+  margin-right: max(16px, calc(50% - 520px));
+}
+/* The tray tracks the WIDER pad's left edge, keeping the same 16px gap
+   it holds beside the 780px sheet (520 + 68 = the tray's 458 + 130). */
+.note-canvas[data-fullwidth='true'] .note-pad-tray {
+  left: max(14px, calc(50% - 588px));
 }
 .note-canvas[data-fullwidth='true'] .note-card {
   margin-inline: 12px;
@@ -4676,9 +4683,14 @@ body.note-col-resizing,
 }
 .note-writer-top {
   position: absolute;
-  left: 0;
-  right: 0;
+  /* Inset from both edges so the centered strip can never run under the
+     exit chip on the right — at any window width the two stay apart. */
+  left: 16px;
+  right: 152px;
   top: 24px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   display: flex;
   justify-content: center;
   font-size: 12.5px;
@@ -4833,9 +4845,16 @@ body.note-col-resizing,
   background: #e7e2d8;
   color: #1f2937;
 }
+/* The pad is NEVER full-screen: at every window size it floats on the
+   desk with air on both sides — and the LEFT margin always reserves the
+   pen tray's strip (tray 14–66px + gap), so the tray sits BEFORE the
+   paper and can never overlap it. Wide screens center the pad (the
+   50% − 390px margins symmetrically frame a 780px sheet); narrow screens
+   clamp to the reserved strip on the left and 16px of desk on the
+   right, so the pad fills the REST — "full width, not full screen". */
 .note-pad {
   position: relative;
-  margin: 36px auto 0;
+  margin: 36px max(16px, calc(50% - 390px)) 0 max(84px, calc(50% - 390px));
   max-width: 780px;
   min-height: calc(100% - 36px);
   border-radius: 12px 12px 0 0;
@@ -5271,11 +5290,9 @@ body.note-col-resizing,
    Every screen keeps its character: titles step down, wide chrome wraps
    or scrolls, docks ride above the mobile accessory bar. */
 @media (max-width: 767px) {
-  /* The pen tray never fights the edge-to-edge pad on phones: the
-     bottom accessory bar owns formatting there. */
-  .note-pad-tray {
-    display: none;
-  }
+  /* The pen tray STAYS on phones — it rides the desk strip the pad's
+     left margin always reserves (§D below), so the two never touch and
+     every tray button keeps working on small screens. */
   /* Display titles step down from their mockup sizes. */
   .note-lite-title-input {
     font-size: 27px;
@@ -5333,15 +5350,13 @@ body.note-col-resizing,
     display: none;
   }
 
-  /* Notepad — no desk on phones: the pad is the page, edge to edge.
-     The privacy badge compacts and the title reserves its right edge,
-     so long handwritten titles can never run under the pill. */
+  /* Notepad — the pad keeps its desk on phones too: 68px of left strip
+     for the tray, 10px of air on the right, rounded corners and the
+     floating shadow intact. Never edge-to-edge, at any screen size. */
   .note-canvas[data-kind='notepad'] .note-pad {
-    margin: 0;
+    margin: 12px 10px 0 68px;
     max-width: none;
-    border-radius: 0;
-    min-height: 100%;
-    box-shadow: none;
+    min-height: calc(100% - 12px);
   }
   .note-pad-badge {
     top: 4px;
@@ -5843,6 +5858,11 @@ body.note-col-resizing,
     height: 56px;
     font-size: 24px;
   }
+  .note-canvas[data-kind='notepad'] .note-pad-tray {
+    left: 8px;
+    top: auto;
+    bottom: 76px;
+  }
   .note-pad-body {
     padding: 0 24px 0 40px;
   }
@@ -5852,10 +5872,6 @@ body.note-col-resizing,
   .note-pad-foot {
     left: 40px;
     right: 16px;
-  }
-  .note-pad-tray {
-    top: auto;
-    bottom: 64px;
   }
   .note-lite-metarow {
     padding-left: 0;
@@ -6023,6 +6039,11 @@ body.note-col-resizing,
 .nsb-fixed,
 .nsb-bottom {
   flex: none;
+}
+/* Anchor for the All / Starred / Pinned popover — it opens BELOW this
+   strip and overlays the tree, so it never pushes the list down. */
+.nsb-fixed {
+  position: relative;
 }
 
 /* THE one scrollbar in the sidebar: the notes list. */
@@ -6234,6 +6255,10 @@ body.note-col-resizing,
   display: none;
 }
 .nsb-rail .nsb-row {
+  /* Full-width rows so every icon in the collapsed rail gets the SAME
+     hover pill as the app rows above it (Files, Search…) — not a tiny
+     highlight hugging the glyph itself. */
+  width: 100%;
   padding-left: 0;
   padding-right: 0;
   justify-content: center;
@@ -7144,4 +7169,226 @@ html.dark {
 }
 html.dark .notesn-hl {
   background: hsl(var(--brand) / 0.32);
+}
+
+/* ============================================================================
+   §24 — SIDEBAR VIEW MENU (All · Starred · Pinned)
+   The old inline block sat in the flow and pushed the whole note list
+   down whenever it opened. This popover anchors to the ".nsb-fixed"
+   strip (position: relative above) and overlays the tree — zero layout
+   shift, same tokens as the app menus, live counts per view, and the
+   current view carries the check.
+   ============================================================================ */
+.nsb-viewmenu {
+  position: absolute;
+  right: 4px;
+  top: 100%;
+  z-index: 60;
+  width: 176px;
+  margin-top: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border) / 0.8);
+  background: hsl(var(--card));
+  box-shadow:
+    0 12px 32px rgb(9 12 20 / 0.16),
+    0 2px 8px rgb(9 12 20 / 0.08);
+  animation: note-pop-in 120ms ease-out;
+}
+.nsb-viewitem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 30px;
+  white-space: nowrap;
+  color: hsl(var(--gray-strong));
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.nsb-viewitem > svg {
+  color: hsl(var(--ghost));
+  flex: none;
+}
+.nsb-viewitem:hover {
+  background-color: hsl(var(--hover-surface));
+  color: hsl(var(--ink));
+}
+.nsb-viewitem.is-current {
+  color: hsl(var(--ink));
+  font-weight: 500;
+}
+.nsb-viewitem.is-current > svg {
+  color: hsl(var(--primary));
+}
+.nsb-viewcount {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.nsb-viewcheck {
+  color: hsl(var(--primary));
+}
+
+/* ============================================================================
+   §25 — KIND SURFACES IN DARK MODE
+   The writer dock, the playful card + dock and the notepad's desk, paper
+   and tray were hard-coded light and stayed bright on the dark canvas.
+   Every kind now ships a dark counterpart: real surfaces via theme
+   tokens, washes as low-alpha tints so they read on any page tint.
+   ============================================================================ */
+/* Writer — the bottom dock (was a hard white pill). */
+html.dark .note-writer-dock > .note-writer-dock-bar {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border) / 0.9);
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 0.42),
+    0 2px 6px rgb(0 0 0 / 0.3);
+}
+html.dark .note-writer-dock button {
+  color: hsl(var(--foreground) / 0.85);
+}
+html.dark .note-writer-dock-split {
+  background: hsl(var(--border));
+}
+html.dark .note-writer-locks {
+  color: hsl(var(--success));
+}
+html.dark .note-kbd-esc {
+  background: hsl(var(--secondary));
+}
+
+/* Playful — the card, the badges and the round dock go night. */
+html.dark .note-canvas[data-kind='playful'] {
+  color: #e7eaf2;
+}
+html.dark .note-card {
+  background: hsl(var(--card));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--border) / 0.55),
+    0 24px 60px rgb(0 0 0 / 0.45);
+}
+html.dark .note-cover-badge {
+  background: hsl(var(--card));
+  color: #34d399;
+}
+html.dark .note-icon-badge {
+  border-color: hsl(var(--card));
+}
+html.dark .note-playful-dock > .note-playful-dock-bar {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border) / 0.9);
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 0.42),
+    0 2px 8px rgb(0 0 0 / 0.3);
+}
+html.dark .note-playful-dock button[data-tone='blue'] {
+  background: rgb(59 130 246 / 0.22);
+  color: #9db9f8;
+}
+html.dark .note-playful-dock button[data-tone='yellow'] {
+  background: rgb(250 204 21 / 0.2);
+  color: #fde68a;
+}
+html.dark .note-playful-dock button[data-tone='green'] {
+  background: rgb(16 185 129 / 0.2);
+  color: #6ee7b7;
+}
+html.dark .note-playful-dock button[data-tone='pink'] {
+  background: rgb(236 72 153 / 0.2);
+  color: #f9a8d4;
+}
+html.dark .note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n + 1) {
+  background: rgb(59 130 246 / 0.16);
+  color: #9db9f8;
+}
+html.dark .note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n + 2) {
+  background: rgb(236 72 153 / 0.16);
+  color: #f9a8d4;
+}
+html.dark .note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n) {
+  background: rgb(16 185 129 / 0.16);
+  color: #6ee7b7;
+}
+
+/* Notepad — warm night desk, dark paper, dark tray; the ruling grid and
+   the pink margin line keep their character at low luminance so the
+   handwritten sheet still reads as a pad, not a black rectangle. */
+html.dark .note-canvas[data-kind='notepad'] {
+  background: #272214;
+  color: #e9e3d3;
+}
+html.dark .note-pad {
+  --note-pad-paper: #232019;
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 0.4),
+    0 24px 56px rgb(0 0 0 / 0.5);
+}
+html.dark .note-pad-rings {
+  background-color: #2c281f;
+  background-image:
+    radial-gradient(circle 7px at 26px 18px, #16130d 98%, transparent),
+    radial-gradient(circle 4px at 26px 18px, #453f31 98%, transparent);
+  border-bottom: 1px solid #3a3428;
+}
+html.dark .note-pad-ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 35px,
+    #2e3a52 35px,
+    #2e3a52 36px
+  );
+}
+html.dark .note-pad-margin {
+  background: #59333d;
+}
+html.dark .note-pad-badge {
+  background: rgb(16 185 129 / 0.15);
+  color: #6ee7b7;
+}
+html.dark .note-pad-meta {
+  color: #a29c8b;
+}
+html.dark .note-pad-chip {
+  background: rgb(59 130 246 / 0.18);
+  color: #9db9f8;
+}
+html.dark .note-pad-foot {
+  color: #a29c8b;
+}
+html.dark .note-canvas[data-kind='notepad'] .note-prosemirror .note-code {
+  background: rgb(0 0 0 / 0.3);
+}
+html.dark
+  .note-canvas[data-kind='notepad']
+  .note-prosemirror
+  ul[data-type='taskList']
+  li[data-checked='true'] {
+  color: #948e7e;
+}
+html.dark .note-pad-tray {
+  background: #232019;
+  border-color: #3a3428;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+}
+html.dark .note-pad-tray button {
+  color: #cfc8b7;
+}
+html.dark .note-pad-tray button:hover {
+  background: #322e24;
+  color: #f4efe2;
+}
+html.dark .note-pad-tray button.is-active {
+  background: rgb(59 130 246 / 0.2);
+  color: #9db9f8;
+}
+html.dark .note-pad-tray-split {
+  background: #3a3428;
 }
