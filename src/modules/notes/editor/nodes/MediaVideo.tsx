@@ -34,6 +34,10 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
 
   const hasVideo = Boolean(src)
 
+  /* Same fixed behaviour as the image block: the picker opens ONCE, only
+     when the block was just inserted (node-selected on mount). Loading a
+     saved note with an empty video block shows the quiet “Add a video”
+     pill — never a popup. Escape removes the empty block. */
   const [pickerOpen, setPickerOpen] = useState(() => !hasVideo && Boolean(selected))
   const [pickerTab, setPickerTab] = useState<PickerTab>('upload')
   const [linkDraft, setLinkDraft] = useState('')

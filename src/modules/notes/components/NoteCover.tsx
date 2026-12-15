@@ -9,6 +9,19 @@ const PRESET_WIDTH: Record<string, number> = {
   hills: 700,
 }
 
+/** Uploaded covers travel as `custom:<data-url>`; the bytes live in the
+ *  note's pageStyle, so a custom cover renders on every device the note
+ *  syncs to without any extra storage. */
+const CUSTOM_PREFIX = 'custom:'
+
+export function isCustomCover(value: string): boolean {
+  return value.startsWith(CUSTOM_PREFIX)
+}
+
+export function customCoverSrc(value: string): string {
+  return value.slice(CUSTOM_PREFIX.length)
+}
+
 export function NoteCover({
   value,
   className,
@@ -18,6 +31,19 @@ export function NoteCover({
   className?: string
   style?: CSSProperties
 }) {
+  /* Custom upload — a plain image, full width, same height band as presets. */
+  if (isCustomCover(value)) {
+    return (
+      <img
+        src={customCoverSrc(value)}
+        alt=""
+        aria-hidden="true"
+        className={className ?? 'note-cover-art note-cover-custom'}
+        style={{ height: 160, ...style }}
+      />
+    )
+  }
+
   const preset = coverPresetById(value)
   if (!preset) {
     return (

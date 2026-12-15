@@ -60,14 +60,6 @@ export function SelectionBubble() {
      typed (the "toolbar link is broken" bug). */
   const openPopRef = useRef<'text' | 'link' | 'color' | 'align' | null>(null)
   openPopRef.current = openPop
-  /* Mobile: the floating bubble is disabled — every control lives in the
-     bottom accessory bar. */
-  const [floatingOk, setFloatingOk] = useState(true)
-  useEffect(() => {
-    setFloatingOk(
-      window.matchMedia('(pointer: fine)').matches && window.matchMedia('(hover: hover)').matches
-    )
-  }, [])
 
   const flags = useEditorState({
     editor,
@@ -145,19 +137,10 @@ export function SelectionBubble() {
         setAnchor(null)
         return
       }
-      // A selection spanning several top-level blocks is the block-range
-      // selection — the soft blue block overlay speaks for it.
-      let first = -1
-      let last = -1
-      state.doc.forEach((node, offset, index) => {
-        const end = offset + node.nodeSize
-        if (from >= offset && from < end) first = index
-        if (to > offset && to <= end) last = index
-      })
-      if (first !== -1 && last !== -1 && first !== last) {
-        setAnchor(null)
-        return
-      }
+      // ANY other text selection shows the bubble — single blocks, ranges
+      // spanning several blocks, and text inside table cells alike. The old
+      // code used to hide for multi-block ranges, which read as “the
+      // toolbar only works sometimes”.
       try {
         const start = view.coordsAtPos(from)
         const end = view.coordsAtPos(to, -1)
@@ -258,24 +241,24 @@ export function SelectionBubble() {
     if (w !== size.w || h !== size.h) setSize({ w, h })
   }, [anchor, size.w, size.h])
 
-  if (!editor || !flags || !anchor || !floatingOk) return null
+  if (!editor || !flags || !anchor) return null
 
-  // Keep the toolbar over the note page, not over the notes sidebar.
-  let canvas: HTMLElement | null = null
-  try {
-    canvas = editor.isDestroyed
-      ? null
-      : (editor.view.dom.closest('.note-canvas') as HTMLElement | null)
-  } catch {
-    canvas = null // view not mounted (editor recreating on note switch)
-  }
-  const bounds = canvas?.getBoundingClientRect()
-  const minLeft = bounds ? Math.max(8, bounds.left + 8) : 8
-  const maxLeft = bounds
-    ? Math.max(minLeft, bounds.right - size.w - 8)
-    : Math.max(8, window.innerWidth - size.w - 8)
-  const left = Math.min(Math.max(anchor.x - size.w / 2, minLeft), maxLeft)
-  const top = Math.max(8, anchor.y - size.h - 6)
+  /* Responsive placement: the toolbar must always sit fully inside the
+     VISIBLE area. On phones the canvas is nearly the whole screen anyway,
+     so the clamp is the viewport itself (the old canvas-only clamp pushed
+     the bubble off-screen on small widths). The bar wraps (see notes.css
+     .note-bubble media queries) and its real size is measured above, so
+     a two-row bar still lands above the selection. */
+  const viewportW = window.innerWidth || 0
+  const finalLeft = Math.min(
+    Math.max(anchor.x - size.w / 2, 8),
+    Math.max(8, viewportW - size.w - 8)
+  )
+  /* Prefer above the selection; when there is no room there (first line,
+     small screens) drop below it instead of covering the selected text. */
+  const aboveY = anchor.y - size.h - 6
+  const belowY = Math.min(anchor.y + 26, Math.max(8, window.innerHeight - size.h - 8))
+  const finalTop = aboveY >= 8 ? aboveY : belowY
 
   const applyLink = () => {
     const href = normalizeLinkHref(linkValue)
@@ -338,7 +321,7 @@ export function SelectionBubble() {
     <div
       ref={rootRef}
       className="note-bubble"
-      style={{ top, left }}
+      style={{ top: finalTop, left: finalLeft }}
       role="toolbar"
       aria-label="Formatting"
     >

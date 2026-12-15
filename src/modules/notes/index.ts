@@ -12,7 +12,7 @@ export type { NoteSearchHit } from './utils/searchNotes'
 
 /* Types for typed consumers (router guards, future share views, tests) */
 export type {
-  BurnAfter,
+  NoteKind,
   NoteRecord,
   NoteTemplate,
   NoteTint,

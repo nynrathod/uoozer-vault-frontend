@@ -2,7 +2,7 @@ import { Lock } from 'lucide-react'
 import { countWords } from '../../utils/document'
 import type { NoteRecord } from '../../types'
 
-const KINDS_WITH_OWN_FOOTER = new Set(['writer', 'safe', 'journal', 'capsule', 'notepad'])
+const KINDS_WITH_OWN_FOOTER = new Set(['writer', 'notepad'])
 
 export function NoteFooter({ note, focusMode }: { note: NoteRecord; focusMode: boolean }) {
   if (KINDS_WITH_OWN_FOOTER.has(note.pageStyle.kind) || note.pageStyle.kind === 'playful') {

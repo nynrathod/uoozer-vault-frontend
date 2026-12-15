@@ -84,9 +84,9 @@ export function NoteHeader({
             {saveStatus === 'saving' ? 'Saving…' : 'Not saved'}
           </span>
         )}
-        <button type="button" className="note-mobile-more" aria-label="More actions">
+        <NoteActionsMenu note={note} view={view} onOpenStyle={onOpenStyle} className="note-mobile-more" label="More actions">
           <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
-        </button>
+        </NoteActionsMenu>
       </header>
     )
   }

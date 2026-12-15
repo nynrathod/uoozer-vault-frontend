@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Copy } from 'lucide-react'
 import CodeBlock from '@tiptap/extension-code-block'
+import { TextSelection } from '@tiptap/pm/state'
 import {
   ReactNodeViewRenderer,
   NodeViewWrapper,
@@ -223,5 +224,35 @@ export const VaultCodeBlock = CodeBlock.extend({
 
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView)
+  },
+
+  /* Ctrl/Cmd+A inside the block selects ONLY the code (first press). The
+     default Mod-a maps to selectAll, which grabs the WHOLE note — so
+     “select all + delete” in a code block used to wipe the page. Here the
+     first press spans just this block's inner content (so Backspace deletes
+     exactly the code); a second press, or one pressed outside a block,
+     falls through to the editor-wide select-all. */
+  addKeyboardShortcuts() {
+    return {
+      'Mod-a': () => {
+        const editor = this.editor
+        if (editor.isDestroyed) return false
+        const { state, view } = editor
+        const { $from, from, to, empty } = state.selection
+        if (!empty && !(state.selection instanceof TextSelection)) return false
+        for (let depth = $from.depth; depth > 0; depth -= 1) {
+          const node = $from.node(depth)
+          if (node.type !== this.type) continue
+          const start = $from.start(depth)
+          const end = $from.end(depth)
+          if (from === start && to === end) return false // already all-code → document select-all
+          const selection = TextSelection.create(state.doc, start, end)
+          view.dispatch(state.tr.setSelection(selection))
+          view.focus()
+          return true
+        }
+        return false
+      },
+    }
   },
 })

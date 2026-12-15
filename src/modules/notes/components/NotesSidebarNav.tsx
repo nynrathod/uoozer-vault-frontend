@@ -13,7 +13,6 @@ import {
   Plus,
   RefreshCw,
   StickyNote,
-  Sun,
   Trash2,
   Type,
   Search,
@@ -39,7 +38,6 @@ const PINNED_PREVIEW = 3
 /** Fallback glyph per kind . */
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   writer: RefreshCw,
-  journal: Sun,
   notepad: StickyNote,
   playful: Lightbulb,
 }
@@ -95,6 +93,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
   const notes = useNotesStore((state) => state.notes)
   const activeNoteId = useNotesStore((state) => state.activeNoteId)
   const tagFilter = useNotesStore((state) => state.tagFilter)
+  const hydrated = useNotesStore((state) => state.hydrated)
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>(readExpanded)
   const [showMore, setShowMore] = useState<Record<string, boolean>>({})
@@ -698,35 +697,50 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
       </div>
 
       <div className="nsb-tree" role="tree" aria-label="Notes pages">
-        {filterHits
-          ? visibleTree.map((node) => renderRow(node))
-          : (showAllRoot ? visibleTree : visibleTree.slice(0, ROOT_PREVIEW)).map((node) =>
-              renderRow(node)
+        {!hydrated ? (
+          /* Loading skeleton — quiet shimmer rows, never mock notes: the
+             list stays empty until the real repository hydrates. */
+          <div className="nsb-skeleton" aria-label="Loading notes">
+            {[38, 72, 52, 88, 46, 66].map((width, index) => (
+              <span key={index} className="nsb-skeleton-row">
+                <span className="nsb-skeleton-dot" />
+                <span className="nsb-skeleton-bar" style={{ width }} />
+              </span>
+            ))}
+          </div>
+        ) : (
+          <>
+            {filterHits
+              ? visibleTree.map((node) => renderRow(node))
+              : (showAllRoot ? visibleTree : visibleTree.slice(0, ROOT_PREVIEW)).map((node) =>
+                  renderRow(node)
+                )}
+            {!filterHits && visibleTree.length > ROOT_PREVIEW && !showAllRoot && (
+              <button
+                type="button"
+                className="nsb-row nsb-more w-full text-left"
+                onClick={() => setShowAllRoot(true)}
+              >
+                View {visibleTree.length - ROOT_PREVIEW} more
+              </button>
             )}
-        {!filterHits && visibleTree.length > ROOT_PREVIEW && !showAllRoot && (
-          <button
-            type="button"
-            className="nsb-row nsb-more w-full text-left"
-            onClick={() => setShowAllRoot(true)}
-          >
-            View {visibleTree.length - ROOT_PREVIEW} more
-          </button>
+            {!filterHits && visibleTree.length > ROOT_PREVIEW && showAllRoot && (
+              <button
+                type="button"
+                className="nsb-row nsb-more w-full text-left"
+                onClick={() => setShowAllRoot(false)}
+              >
+                View less
+              </button>
+            )}
+            {visibleTree.length === 0 &&
+              (filterHits ? (
+                <p className="nsb-row nsb-more">No notes match “{filter.trim()}”</p>
+              ) : (
+                <p className="nsb-row nsb-more">No notes yet</p>
+              ))}
+          </>
         )}
-        {!filterHits && visibleTree.length > ROOT_PREVIEW && showAllRoot && (
-          <button
-            type="button"
-            className="nsb-row nsb-more w-full text-left"
-            onClick={() => setShowAllRoot(false)}
-          >
-            View less
-          </button>
-        )}
-        {visibleTree.length === 0 &&
-          (filterHits ? (
-            <p className="nsb-row nsb-more">No notes match “{filter.trim()}”</p>
-          ) : (
-            <p className="nsb-row nsb-more">No notes yet</p>
-          ))}
 
         {/*Tags — collapsed by default. */}
         {counts.tags.length > 0 && (

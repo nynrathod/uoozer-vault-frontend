@@ -1,35 +1,38 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Image as ImageIcon, Lock, Palette, Smile, Trash2, X } from 'lucide-react'
+import { Image as ImageIcon, Palette, RotateCcw, Smile, X } from 'lucide-react'
 import { cn } from '@lib/utils'
 import { useNotesStore } from '../../store/notesStore'
-import { NOTE_KIND_OPTIONS, PAGE_BACKGROUND_OPTIONS } from '../../data/pageStyles'
-import { COVER_PRESETS } from '../../data/covers'
-import { BURN_OPTIONS, PAGE_FONTS, PAGE_TEXT_SIZES } from '../../validation'
-import type { BurnAfter, NoteKind, PageBackground, PageFont, PageTextSize } from '../../types'
+import { kindLocksTypography, NOTE_KIND_OPTIONS, PAGE_BACKGROUND_OPTIONS } from '../../data/pageStyles'
+import { DEFAULT_PAGE_STYLE } from '../../types'
+import type { NoteKind, PageBackground } from '../../types'
+import { NoteCover } from '../NoteCover'
 
 /**
- * Page style — the one place a page changes its look.
+ * Page style — the ONE place a page changes its whole look. Opens only from
+ * the top-right note menu; cover hover buttons open the dedicated cover
+ * picker instead, never this sheet.
  *
- * Design: a quiet sheet with a header (title + close; Escape and outside
- * click close too), uppercase section labels, tinted kind cards, compact
- * rows and the module's familiar segments/switches. Every value lives in
- * notes.css (`.note-style-*` riding the §1 page tokens) — the component
- * carries no inline styles, so light/dark and future tweaks stay in one
- * place. Features are all here: kind, icon, cover, background, font, text
- * size, full width, lock, burn, delete.
+ * Redesigned for speed and calm: four compact mode cards, tight one-line
+ * rows, all controls in a single 300px column. Escape, the close button
+ * and an outside click dismiss it. Reset returns the page to the default
+ * style (Paper, no tint, sans, default size). Font and text size stay
+ * disabled for the modes whose design fixes them (Writer, Notepad, Playful).
  */
 export function NotePageStyleMenu({
   noteId,
   open,
   onClose,
   onPickIcon,
+  onOpenCover,
 }: {
   noteId: string
   open: boolean
   onClose: () => void
   /** Anchors the shared emoji picker on the Icon tile (replaces prompt). */
   onPickIcon?: (element: HTMLElement | null) => void
+  /** Opens the cover picker sheet (Change cover / upload / remove). */
+  onOpenCover?: () => void
 }) {
   const note = useNotesStore((state) => state.notes.find((item) => item.id === noteId) ?? null)
   const setPageStyle = useNotesStore((state) => state.setPageStyle)
@@ -56,21 +59,18 @@ export function NotePageStyleMenu({
 
   if (!open || !note) return null
   const style = note.pageStyle
+  const typeLocked = kindLocksTypography(style.kind)
 
-  /* PORTAL to document.body — the panel is a top-level sheet (fixed
-     placement in notes.css; a bottom sheet on phones). Rendering inside the
-     canvas used to inherit it as the positioning context, pushing "Change
-     cover" below the fold. */
   return createPortal(
     <div
       ref={rootRef}
-      className="note-pop note-style-panel"
+      className="note-style-panel"
       role="dialog"
       aria-label="Page style"
     >
       {/*── Header: title + close (Escape and outside click also close) ── */}
       <div className="note-style-head">
-        <Palette className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+        <Palette className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
         <span className="note-style-title">Page style</span>
         <button
           type="button"
@@ -84,9 +84,9 @@ export function NotePageStyleMenu({
       </div>
 
       <div className="note-style-body">
-        {/*── Kind: the six screens ── */}
-        <p className="note-style-label">Kind</p>
-        <div className="note-style-kind-grid">
+        {/*── Mode: the screens ── */}
+        <p className="note-style-label">Mode</p>
+        <div className="note-style-modes">
           {NOTE_KIND_OPTIONS.map((option) => (
             <button
               key={option.id}
@@ -94,23 +94,23 @@ export function NotePageStyleMenu({
               title={option.description}
               aria-pressed={style.kind === option.id}
               className={cn(
-                'note-style-kind',
-                `note-style-kind--${option.previewTint}`,
+                'note-style-mode',
+                `note-style-mode--${option.previewTint}`,
                 style.kind === option.id && 'is-active'
               )}
               onClick={() => setNoteKind(note.id, option.id as NoteKind)}
             >
-              <span className="note-style-kind-art" aria-hidden="true" />
-              <span className="note-style-kind-line is-title" aria-hidden="true" />
-              <span className="note-style-kind-line" aria-hidden="true" />
-              <span className="note-style-kind-line is-last" aria-hidden="true" />
-              <span className="note-style-kind-name">{option.label}</span>
+              <span className="note-style-mode-art" aria-hidden="true">
+                <span className="note-style-mode-line is-title" />
+                <span className="note-style-mode-line" />
+                <span className="note-style-mode-line is-last" />
+              </span>
+              <span className="note-style-mode-name">{option.label}</span>
             </button>
           ))}
         </div>
 
         {/*── Icon ── */}
-        <p className="note-style-label">Icon</p>
         <div className="note-style-row">
           <span
             ref={iconTileRef}
@@ -120,82 +120,59 @@ export function NotePageStyleMenu({
               if (onPickIcon) onPickIcon(event.currentTarget)
             }}
           >
-            {note.icon ?? <Smile className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />}
+            {note.icon ?? (
+              <Smile className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
+            )}
           </span>
-          <span className="flex-1">Page icon</span>
+          <span className="note-style-row-name">Icon</span>
           <button
             type="button"
-            className="note-style-action"
+            className="note-style-mini"
             onClick={() => iconTileRef.current?.click()}
           >
             Change
           </button>
           {note.icon && (
-            <button type="button" className="note-style-quiet" onClick={() => setIcon(note.id, null)}>
+            <button
+              type="button"
+              className="note-style-mini is-quiet"
+              onClick={() => setIcon(note.id, null)}
+            >
               Remove
             </button>
           )}
         </div>
 
-        {/*── Cover ── */}
-        <p className="note-style-label">Cover</p>
-        <div className="note-style-covers">
-          {COVER_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.label}
-              aria-label={`${preset.label} cover`}
-              aria-pressed={style.cover === preset.id}
-              className={cn('note-style-cover', style.cover === preset.id && 'is-active')}
-              onClick={() => setPageStyle(note.id, { cover: preset.id })}
-            >
-              <svg
-                viewBox={`0 0 ${preset.id === 'circles' ? 120 : 100} ${preset.height}`}
-                className="h-full w-full"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <rect width="120" height={preset.height} fill={preset.bg} />
-                {preset.shapes
-                  .slice(0, 2)
-                  .map((shape, index) =>
-                    shape.t === 'circle' ? (
-                      <circle
-                        key={index}
-                        cx={shape.cx / 10}
-                        cy={shape.cy / 2}
-                        r={shape.r / 4}
-                        fill={shape.fill}
-                      />
-                    ) : shape.t === 'rect' ? (
-                      <rect
-                        key={index}
-                        x={shape.x / 10}
-                        y={shape.y / 2}
-                        width={shape.w / 10}
-                        height={shape.h / 2}
-                        rx={shape.rx}
-                        fill={shape.fill}
-                        opacity={shape.o}
-                      />
-                    ) : (
-                      <path key={index} d={shape.d} fill={shape.fill} opacity={shape.o} />
-                    )
-                  )}
-              </svg>
-            </button>
-          ))}
+        {/*── Cover (change/remove both reachable; upload lives in the
+             cover sheet this opens — keep the style sheet short) ── */}
+        <div className="note-style-row">
+          <span className="note-style-tile is-cover" title="Cover">
+            {style.cover ? (
+              <NoteCover value={style.cover} className="note-style-cover-thumb" />
+            ) : (
+              <ImageIcon className="h-[15px] w-[15px]" strokeWidth={1.6} aria-hidden="true" />
+            )}
+          </span>
+          <span className="note-style-row-name">Cover</span>
           <button
             type="button"
-            title="Solid color band"
-            aria-label="Solid color cover"
-            aria-pressed={Boolean(style.cover?.startsWith('#'))}
-            className={cn('note-style-cover', style.cover?.startsWith('#') && 'is-active')}
-            onClick={() => setPageStyle(note.id, { cover: '#DCE8FB' })}
+            className="note-style-mini"
+            onClick={() => {
+              onClose()
+              onOpenCover?.()
+            }}
           >
-            <span className="note-style-cover-solid" aria-hidden="true" />
+            {style.cover ? 'Change' : 'Add'}
           </button>
+          {style.cover && (
+            <button
+              type="button"
+              className="note-style-mini is-quiet"
+              onClick={() => setPageStyle(note.id, { cover: null })}
+            >
+              Remove
+            </button>
+          )}
         </div>
 
         {/*── Background ── */}
@@ -219,108 +196,90 @@ export function NotePageStyleMenu({
           ))}
         </div>
 
-        {/*── Typography + layout rows ── */}
-        <p className="note-style-label">Type</p>
-        <div className="note-style-row">
-          <span className="flex-1">Font</span>
-          <div className="note-seg" role="radiogroup" aria-label="Page font">
-            {PAGE_FONTS.map((font) => (
+        {/*── Type ── */}
+        <p className="note-style-label">
+          Type
+          {typeLocked && <span className="note-style-fixed">Fixed by this mode</span>}
+        </p>
+        <div className={cn('note-style-row', typeLocked && 'is-locked')}>
+          <span className="note-style-row-name">Font</span>
+          <div className="note-style-seg" data-disabled={typeLocked ? 'true' : undefined}>
+            {(
+              [
+                ['sans', 'Sans'],
+                ['serif', 'Serif'],
+                ['mono', 'Mono'],
+              ] as const
+            ).map(([value, label]) => (
               <button
-                key={font}
+                key={value}
                 type="button"
                 role="radio"
-                aria-checked={style.font === font}
-                className={cn('note-seg-btn', style.font === font && 'is-active')}
-                onClick={() => setPageStyle(note.id, { font: font as PageFont })}
+                aria-checked={style.font === value}
+                disabled={typeLocked}
+                aria-disabled={typeLocked}
+                title={typeLocked ? 'This mode fixes its typography' : label}
+                className={cn('note-style-seg-btn', style.font === value && 'is-active')}
+                onClick={() => setPageStyle(note.id, { font: value })}
               >
-                {font.charAt(0).toUpperCase() + font.slice(1)}
+                {label}
               </button>
             ))}
           </div>
         </div>
-        <div className="note-style-row">
-          <span className="flex-1">Text size</span>
-          <div className="note-seg" role="radiogroup" aria-label="Text size">
-            {PAGE_TEXT_SIZES.map((size) => (
+        <div className={cn('note-style-row', typeLocked && 'is-locked')}>
+          <span className="note-style-row-name">Text size</span>
+          <div className="note-style-seg" data-disabled={typeLocked ? 'true' : undefined}>
+            {(
+              [
+                ['small', 'Small'],
+                ['default', 'Default'],
+                ['large', 'Large'],
+              ] as const
+            ).map(([value, label]) => (
               <button
-                key={size}
+                key={value}
                 type="button"
                 role="radio"
-                aria-checked={style.textSize === size}
-                className={cn('note-seg-btn', style.textSize === size && 'is-active')}
-                onClick={() => setPageStyle(note.id, { textSize: size as PageTextSize })}
+                aria-checked={style.textSize === value}
+                disabled={typeLocked}
+                aria-disabled={typeLocked}
+                title={typeLocked ? 'This mode fixes its typography' : label}
+                className={cn('note-style-seg-btn', style.textSize === value && 'is-active')}
+                onClick={() => setPageStyle(note.id, { textSize: value })}
               >
-                {size.charAt(0).toUpperCase() + size.slice(1)}
+                {label}
               </button>
             ))}
           </div>
         </div>
+
+        {/*── Full width ── */}
         <button
           type="button"
           className="note-style-row"
           aria-pressed={style.fullWidth}
           onClick={() => setPageStyle(note.id, { fullWidth: !style.fullWidth })}
         >
-          <span className="flex-1 text-left">Full width</span>
+          <span className="note-style-row-name">Full width</span>
           <span className={cn('note-switch', style.fullWidth && 'is-on')} aria-hidden="true">
             <span className="note-switch-knob" />
           </span>
         </button>
+      </div>
 
-        {/*── Privacy rows ── */}
-        <p className="note-style-label">Privacy</p>
+      {/*── Reset — one tap back to the default style ── */}
+      <div className="note-style-foot">
         <button
           type="button"
-          className="note-style-row"
-          aria-pressed={style.locked}
-          onClick={() => setPageStyle(note.id, { locked: !style.locked })}
+          className="note-style-reset"
+          onClick={() =>
+            setPageStyle(note.id, { ...DEFAULT_PAGE_STYLE, kind: 'paper' })
+          }
         >
-          <span className="flex-1 text-left">Lock this page</span>
-          <span className={cn('note-switch', style.locked && 'is-on')} aria-hidden="true">
-            <span className="note-switch-knob" />
-          </span>
+          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+          Reset to default
         </button>
-        <div className="note-style-row">
-          <span className="flex-1">Burn after</span>
-          <div className="note-seg" role="radiogroup" aria-label="Burn after">
-            {BURN_OPTIONS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={style.burnAfter === option}
-                className={cn('note-seg-btn', style.burnAfter === option && 'is-active')}
-                onClick={() => setPageStyle(note.id, { burnAfter: option as BurnAfter })}
-              >
-                {option === 'off' ? 'Off' : option}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/*── Hints + destructive ── */}
-        <p className="note-style-hint">
-          <Palette className="h-3 w-3 shrink-0" aria-hidden="true" />
-          One editor, many looks. A kind changes the chrome around your words — never the words.
-        </p>
-        {style.locked && (
-          <p className="note-style-hint">
-            <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-            This page will ask for your password once the notes backend lands.
-          </p>
-        )}
-        {(style.burnAfter !== 'off' || note.trashed) && (
-          <button
-            type="button"
-            className="note-pop-item note-pop-danger note-style-delete"
-            onClick={() => {
-              useNotesStore.getState().trashNote(note.id, 'all')
-              onClose()
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete this note now
-          </button>
-        )}
       </div>
     </div>,
     document.body

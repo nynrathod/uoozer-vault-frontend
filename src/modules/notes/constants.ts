@@ -41,10 +41,3 @@ export const NOTE_SECRET_AUTOHIDE_MS = 10_000
 
 /** Copy feedback for secret/code widgets (ms). */
 export const NOTE_COPY_FEEDBACK_MS = 1200
-
-/** Burn-after horizons in milliseconds, keyed by the stored label. */
-export const BURN_AFTER_MS = {
-  '24h': 24 * 60 * 60 * 1000,
-  '7d': 7 * 24 * 60 * 60 * 1000,
-  '30d': 30 * 24 * 60 * 60 * 1000,
-} as const

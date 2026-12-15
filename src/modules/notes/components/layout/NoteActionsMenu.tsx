@@ -1,16 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Maximize2, Palette, Pin, Trash2 } from 'lucide-react'
 import { useNotesStore } from '../../store/notesStore'
 import type { NoteRecord, NoteView } from '../../types'
 
+/**
+ * The top-right ⋯ dropdown. This is the ONE entry to the page-style sheet
+ * (per the module's navigation rule) on desktop AND mobile — the mobile
+ * edit header reuses it as its own ⋯ button.
+ */
 export function NoteActionsMenu({
   note,
   view,
   onOpenStyle,
+  className,
+  label = 'Note actions',
+  children,
 }: {
   note: NoteRecord
   view: NoteView
   onOpenStyle: () => void
+  /** Override the trigger's class (mobile header uses its own chip look). */
+  className?: string
+  /** Accessibility label for the trigger. */
+  label?: string
+  /** Custom trigger content (defaults to the ⋯ glyph). */
+  children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -38,13 +52,16 @@ export function NoteActionsMenu({
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg p-2 transition-colors duration-150"
-        aria-label="Note actions"
+        className={
+          className ??
+          'text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg p-2 transition-colors duration-150'
+        }
+        aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <MoreHorizontalIcon />
+        {children ?? <MoreHorizontalIcon />}
       </button>
 
       {open && (

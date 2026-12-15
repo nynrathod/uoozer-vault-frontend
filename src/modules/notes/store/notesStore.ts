@@ -15,7 +15,7 @@ import {
   type PageStyle,
   type SaveStatus,
 } from '../types'
-import { kindBaseStyle } from '../data/pageStyles'
+import { kindBaseStyle, kindLocksTypography } from '../data/pageStyles'
 
 /* ============================================================================
  * NOTES STORE — the module's single state tree.
@@ -368,8 +368,18 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     set(
       markDirty(state.notes, id, state.dirtyIds, (note) => ({
         ...note,
-        // Kind defaults fill the gaps; explicit user choices survive.
-        pageStyle: { ...kindBaseStyle(kind), ...note.pageStyle, kind },
+        // Kind defaults fill the gaps; explicit user choices survive —
+        // EXCEPT font/text size on modes whose design fixes them: those
+        // always land on the kind's own typography so a locked mode can
+        // never open with a stale Sans/Mono choice from the last mode.
+        pageStyle: {
+          ...kindBaseStyle(kind),
+          ...note.pageStyle,
+          kind,
+          ...(kindLocksTypography(kind)
+            ? { font: kindBaseStyle(kind).font, textSize: kindBaseStyle(kind).textSize }
+            : {}),
+        },
         updatedAt: new Date().toISOString(),
       }))
     )

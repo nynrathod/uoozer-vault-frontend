@@ -1338,17 +1338,6 @@ body.note-col-resizing,
    over-constrained boxes, so both were dragged to the screen's left edge).
    Anchored dropdowns that need left alignment set their own left / rely on
    their static position. */
-.note-pop.note-style-panel {
-  position: fixed;
-  top: 52px;
-  right: 16px;
-  z-index: 60;
-  width: 340px;
-  max-height: calc(100vh - 72px);
-  overflow-y: auto;
-  padding: 0;
-  border-radius: 14px;
-}
 .note-pop {
   position: absolute;
   top: calc(100% + 6px);
@@ -1362,11 +1351,28 @@ body.note-col-resizing,
   animation: scale-in 120ms ease-out;
 }
 
-/* ── Page style panel — minimal, clean, ONE source of truth ─────────────────
-   A quiet header with a close affordance, uppercase section labels, tinted
-   kind cards and the familiar rows / segments / switches. The component
-   carries no inline styles: every value lives here and rides the §1 page
-   tokens, so light and dark stay in sync automatically. */
+/* ── Page style panel v2 — minimal, fast, one calm column ─────────────────
+   A 300px sheet: four compact mode cards, tight one-line rows, dot
+   swatches, segments, a reset. Escape, the close button and an outside
+   click all dismiss it. The component carries no inline styles — every
+   value lives here and rides the §1 page tokens, so light and dark stay
+   in sync automatically. */
+.note-style-panel {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  z-index: 70;
+  width: 300px;
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 16px;
+  background: hsl(var(--popover));
+  box-shadow: var(--shadow-menu);
+  padding: 0;
+  animation: scale-in 120ms ease-out;
+}
 .note-style-head {
   position: sticky;
   top: 0;
@@ -1377,12 +1383,14 @@ body.note-col-resizing,
   padding: 12px 14px 10px;
   background: hsl(var(--popover));
   border-bottom: 1px solid hsl(var(--border) / 0.7);
-  border-radius: 14px 14px 0 0;
+  border-radius: 16px 16px 0 0;
+  color: hsl(var(--muted-foreground));
 }
 .note-style-title {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
 }
 .note-style-close {
   margin-left: auto;
@@ -1402,105 +1410,112 @@ body.note-col-resizing,
   color: hsl(var(--foreground));
 }
 .note-style-body {
-  padding: 2px 14px 14px;
+  padding: 2px 14px 12px;
 }
 .note-style-label {
-  margin: 10px 2px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 2px 6px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: hsl(var(--muted-foreground));
 }
-.note-style-kind-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.note-style-fixed {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: hsl(var(--muted-foreground) / 0.9);
 }
-.note-style-kind {
+
+/* Mode cards — one row of four mini pages. */
+.note-style-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.note-style-mode {
   border-radius: 10px;
-  padding: 7px;
+  padding: 6px;
   text-align: left;
   box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.08);
   transition:
     box-shadow var(--transition-fast),
     transform var(--transition-fast);
 }
-.note-style-kind:hover {
+.note-style-mode:hover {
   transform: translateY(1px);
-  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.22);
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.24);
 }
-.note-style-kind.is-active {
+.note-style-mode.is-active {
   box-shadow: 0 0 0 2px hsl(var(--brand));
 }
-/* Card tints come from the §1 page tokens — the same values the canvas
-   paints, light or dark. */
-.note-style-kind--default {
+.note-style-mode--default {
   background: var(--page-bg-default);
   color: var(--page-ink-default);
 }
-.note-style-kind--sand {
+.note-style-mode--sand {
   background: var(--page-bg-sand);
   color: var(--page-ink-sand);
 }
-.note-style-kind--mist {
+.note-style-mode--mist {
   background: var(--page-bg-mist);
   color: var(--page-ink-mist);
 }
-.note-style-kind--rose {
+.note-style-mode--rose {
   background: var(--page-bg-rose);
   color: var(--page-ink-rose);
 }
-.note-style-kind--mint {
+.note-style-mode--mint {
   background: var(--page-bg-mint);
   color: var(--page-ink-mint);
 }
-.note-style-kind--sky {
+.note-style-mode--sky {
   background: var(--page-bg-sky);
   color: var(--page-ink-sky);
 }
-.note-style-kind--lilac {
+.note-style-mode--lilac {
   background: var(--page-bg-lilac);
   color: var(--page-ink-lilac);
 }
-.note-style-kind--night {
+.note-style-mode--night {
   background: var(--page-bg-night);
   color: var(--page-ink-night);
 }
-.note-style-kind-art {
-  display: none;
+.note-style-mode-art {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 2px 0;
 }
-.note-style-kind--playful .note-style-kind-art,
-.note-style-kind--journal .note-style-kind-art {
-  display: block;
-  height: 12px;
-  border-radius: 4px;
-  margin-bottom: 6px;
-  background: rgb(17 24 39 / 0.12);
-}
-.note-style-kind-line {
-  display: block;
-  height: 6px;
+.note-style-mode-line {
+  height: 5px;
   border-radius: 3px;
-  margin-top: 6px;
-  width: 88%;
+  width: 84%;
   background: currentColor;
-  opacity: 0.7;
+  opacity: 0.28;
 }
-.note-style-kind-line.is-title {
-  width: 55%;
-  opacity: 0.85;
+.note-style-mode-line.is-title {
+  width: 52%;
+  opacity: 0.78;
 }
-.note-style-kind-line.is-last {
-  width: 62%;
-  opacity: 0.3;
+.note-style-mode-line.is-last {
+  width: 64%;
+  opacity: 0.18;
 }
-.note-style-kind-name {
+.note-style-mode-name {
   display: block;
-  margin-top: 7px;
-  font-size: 12px;
+  margin-top: 6px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 14px;
 }
+
+/* Rows — Icon, Cover, Font, Text size, Full width. */
 .note-style-row {
   display: flex;
   align-items: center;
@@ -1509,84 +1524,324 @@ body.note-col-resizing,
   width: 100%;
   text-align: left;
   font-size: 13.5px;
+  border-radius: 8px;
+  padding: 0 2px;
 }
-.note-style-row .lucide {
-  flex: none;
-  color: hsl(var(--muted-foreground));
+.note-style-row.is-locked {
+  opacity: 0.55;
+}
+.note-style-row-name {
+  flex: 1;
+  min-width: 0;
 }
 .note-style-tile {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
   flex: none;
   font-size: 16px;
   line-height: 1;
+  overflow: hidden;
 }
 .note-style-tile.is-icon {
   cursor: pointer;
 }
-.note-style-action {
-  font-size: 13px;
+.note-style-cover-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.note-style-mini {
+  font-size: 12.5px;
   font-weight: 500;
   color: hsl(var(--brand));
   border-radius: 6px;
-  padding: 3px 8px;
+  padding: 3px 7px;
   transition: background var(--transition-fast);
 }
-.note-style-action:hover {
+.note-style-mini:hover {
   background: hsl(var(--brand) / 0.1);
 }
-.note-style-quiet {
-  font-size: 13px;
+.note-style-mini.is-quiet {
   color: hsl(var(--muted-foreground));
-  border-radius: 6px;
-  padding: 3px 8px;
-  transition: color var(--transition-fast);
 }
-.note-style-quiet:hover {
+.note-style-mini.is-quiet:hover {
+  background: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
-.note-style-covers {
+.note-style-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: hsl(var(--secondary));
+  border-radius: 9px;
+  padding: 2px;
+}
+.note-style-seg[data-disabled='true'] {
+  opacity: 0.75;
+  pointer-events: none;
+}
+.note-style-seg-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-style-seg-btn.is-active {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.12);
+}
+
+/* Footer — the one-tap way back to the default style. */
+.note-style-foot {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 12px 12px;
+  background: hsl(var(--popover));
+  border-top: 1px solid hsl(var(--border) / 0.7);
+  border-radius: 0 0 16px 16px;
+}
+.note-style-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--secondary) / 0.7);
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-style-reset:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+/* ── Cover picker sheet — gallery, solids, upload, remove ──────────────────
+   Same visual language as the style panel: 296px, radius 16, quiet header.
+   This is what every cover button opens; the style sheet stays closed. */
+.note-cvr-panel {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  z-index: 75;
+  width: 296px;
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 16px;
+  background: hsl(var(--popover));
+  box-shadow: var(--shadow-menu);
+  padding: 0;
+  animation: scale-in 120ms ease-out;
+}
+.note-cvr-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  background: hsl(var(--popover));
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+  border-radius: 16px 16px 0 0;
+  color: hsl(var(--muted-foreground));
+}
+.note-cvr-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+}
+.note-cvr-close {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-cvr-close:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.note-cvr-body {
+  padding: 2px 14px 14px;
+}
+.note-cvr-label {
+  margin: 10px 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+.note-cvr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.note-cvr-tile {
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.1);
+  transition: box-shadow var(--transition-fast);
+}
+.note-cvr-tile:hover {
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.28);
+}
+.note-cvr-tile.is-active {
+  box-shadow: 0 0 0 2px hsl(var(--brand));
+}
+.note-cvr-tile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.note-cvr-solids {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.note-style-cover {
-  width: 46px;
-  height: 30px;
-  border-radius: 7px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.14);
-  transition: box-shadow var(--transition-fast);
+.note-cvr-solid {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border) / 0.8);
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
-.note-style-cover:hover {
-  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.3);
+.note-cvr-solid:hover {
+  transform: scale(1.12);
 }
-.note-style-cover.is-active {
-  box-shadow: 0 0 0 2px hsl(var(--brand));
+.note-cvr-solid.is-active {
+  box-shadow:
+    0 0 0 2px hsl(var(--popover)),
+    0 0 0 3.5px hsl(var(--brand));
 }
-.note-style-hint {
+.note-cvr-actions {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
+  margin-top: 14px;
+}
+.note-cvr-btn {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  background: hsl(var(--secondary));
+  transition: background var(--transition-fast);
+}
+.note-cvr-btn:hover {
+  background: hsl(var(--accent));
+}
+.note-cvr-btn.is-danger {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 0.08);
+}
+.note-cvr-btn.is-danger:hover {
+  background: hsl(var(--destructive) / 0.14);
+}
+.note-cvr-hint {
   margin-top: 10px;
   padding: 0 2px;
   font-size: 11.5px;
-  line-height: 17px;
+  line-height: 16px;
   color: hsl(var(--muted-foreground));
 }
-.note-style-hint .lucide {
-  margin-top: 1px;
-  flex: none;
+
+/* Sidebar loading skeleton — quiet shimmer rows while notes hydrate. */
+.nsb-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
 }
-.note-style-delete {
-  margin-top: 10px;
-  border-radius: 8px;
-  padding: 8px 10px;
+.nsb-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.nsb-skeleton-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: hsl(var(--secondary));
+  animation: nsb-shimmer 1.3s ease-in-out infinite;
+}
+.nsb-skeleton-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: hsl(var(--secondary));
+  animation: nsb-shimmer 1.3s ease-in-out infinite;
+}
+.nsb-skeleton-row:nth-child(2n) .nsb-skeleton-dot {
+  animation-delay: 0.15s;
+}
+.nsb-skeleton-row:nth-child(2n) .nsb-skeleton-bar {
+  animation-delay: 0.15s;
+}
+@keyframes nsb-shimmer {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Upload covers paint as a full-width image band (NoteCover custom:…). */
+.note-cover-custom {
+  width: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* The quiet "Remove banner" page action. */
+.note-page-action.is-quiet {
+  color: hsl(var(--muted-foreground));
+}
+.note-page-action.is-quiet:hover {
+  color: hsl(var(--destructive));
 }
 
 .note-pop-item {
@@ -1916,45 +2171,76 @@ body.note-col-resizing,
    (background · font · text size · full width) so components stay
    declarative — no class juggling, no duplicated tint classes.
    ============================================================================ */
+/* The tint is a VARIABLE (--note-surface), not a direct background: every
+   kind consumes it (writer canvas, playful canvas, the notepad's paper),
+   so the Background picker works on ALL modes — not just paper. */
 .note-canvas {
-  background: var(--page-bg-default);
+  --note-surface: var(--page-bg-default);
+  background: var(--note-surface);
   color: var(--page-ink-default);
   overflow-x: hidden;
 }
 
 .note-canvas[data-background='sand'] {
-  background: var(--page-bg-sand);
+  --note-surface: var(--page-bg-sand);
   color: var(--page-ink-sand);
 }
 
 .note-canvas[data-background='mist'] {
-  background: var(--page-bg-mist);
+  --note-surface: var(--page-bg-mist);
   color: var(--page-ink-mist);
 }
 
 .note-canvas[data-background='rose'] {
-  background: var(--page-bg-rose);
+  --note-surface: var(--page-bg-rose);
   color: var(--page-ink-rose);
 }
 
 .note-canvas[data-background='mint'] {
-  background: var(--page-bg-mint);
+  --note-surface: var(--page-bg-mint);
   color: var(--page-ink-mint);
 }
 
 .note-canvas[data-background='sky'] {
-  background: var(--page-bg-sky);
+  --note-surface: var(--page-bg-sky);
   color: var(--page-ink-sky);
 }
 
 .note-canvas[data-background='lilac'] {
-  background: var(--page-bg-lilac);
+  --note-surface: var(--page-bg-lilac);
   color: var(--page-ink-lilac);
 }
 
 .note-canvas[data-background='night'] {
-  background: var(--page-bg-night);
+  --note-surface: var(--page-bg-night);
   color: var(--page-ink-night);
+}
+
+/* The notepad's PAPER takes the tint too (the desk stays warm wood) so a
+   background choice shows on the writing surface itself. */
+.note-pad {
+  --note-pad-paper: #fffdf7;
+}
+.note-canvas[data-background='sand'] .note-pad {
+  --note-pad-paper: var(--page-bg-sand);
+}
+.note-canvas[data-background='mist'] .note-pad {
+  --note-pad-paper: var(--page-bg-mist);
+}
+.note-canvas[data-background='rose'] .note-pad {
+  --note-pad-paper: var(--page-bg-rose);
+}
+.note-canvas[data-background='mint'] .note-pad {
+  --note-pad-paper: var(--page-bg-mint);
+}
+.note-canvas[data-background='sky'] .note-pad {
+  --note-pad-paper: var(--page-bg-sky);
+}
+.note-canvas[data-background='lilac'] .note-pad {
+  --note-pad-paper: var(--page-bg-lilac);
+}
+.note-canvas[data-background='night'] .note-pad {
+  --note-pad-paper: var(--page-bg-night);
 }
 
 .note-page {
@@ -1985,9 +2271,21 @@ body.note-col-resizing,
   line-height: 1.8;
 }
 
-/* Full width — the column lets go of its max width. */
-.note-canvas[data-fullwidth='true'] .note-page {
+/* Full width — EVERY mode's column lets go of its max width (each kind's
+   column carries the shared .note-col hook class), and the pad / card
+   stretch to the canvas edges. Works while editing, on all modes. */
+.note-canvas[data-fullwidth='true'] .note-col {
   max-width: none;
+}
+.note-canvas[data-fullwidth='true'] .note-page,
+.note-canvas[data-fullwidth='true'] .note-writer-col {
+  padding-inline: 4vw;
+}
+.note-canvas[data-fullwidth='true'] .note-pad {
+  max-width: none;
+}
+.note-canvas[data-fullwidth='true'] .note-card {
+  margin-inline: 12px;
 }
 
 /* Page cover — a color band above the title (Page-Style sheet). */
@@ -2167,7 +2465,6 @@ body.note-col-resizing,
    not a text menu. The active alignment stays highlighted. */
 .note-bubble-pop.note-bubble-align {
   display: flex;
-  flex-direction: column;
   gap: 1px;
   padding: 3px;
 }
@@ -2199,6 +2496,32 @@ body.note-col-resizing,
 
 .note-swatch.is-default {
   background: linear-gradient(135deg, hsl(var(--card)) 45%, hsl(var(--secondary)));
+}
+
+/* Small screens: the bubble stays usable — it wraps, keeps inside the
+   viewport and its sub-palettes never exceed the screen width. */
+@media (max-width: 639px) {
+  .note-bubble {
+    max-width: calc(100vw - 16px);
+    border-radius: 12px;
+  }
+  .note-bubble-btn {
+    height: 30px;
+    width: 30px;
+  }
+  .note-bubble-text {
+    height: 30px;
+  }
+  .note-bubble-pop--text,
+  .note-bubble-pop--link,
+  .note-bubble-pop--color {
+    width: min(288px, calc(100vw - 24px));
+  }
+}
+@media (max-width: 380px) {
+  .note-bubble-pop--text {
+    width: calc(100vw - 24px);
+  }
 }
 
 /* Rendered marks: the stored attribute is the shade name, these paint it. */
@@ -2586,7 +2909,8 @@ body.note-col-resizing,
 
 /* Keyboard focus — the real input is invisible, so the box carries the ring. */
 .note-prosemirror
-  ul[data-type='taskList'] li[data-checked]
+  ul[data-type='taskList']
+  li[data-checked]
   > label:has(> input[type='checkbox']:focus-visible)::after {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
@@ -4287,18 +4611,18 @@ body.note-col-resizing,
 }
 
 /* ============================================================================
-   §17 NOTE KINDS — the six screens (Paper · Writer · Notepad · Safe · Playful
-   · Journal, the Note-A…G sheets). Per the Notes-Page-Style sheet the editor
-   itself never changes: a kind sets canvas chrome, cover, display font and
-   the floating toolbars around the same content. Every value below is
-   copied 1:1 from its sheet. (The Time-capsule kind was removed.)
+   §17 NOTE KINDS — the four screens (Paper · Writer · Notepad · Playful,
+   the Note-A…F sheets). Per the Notes-Page-Style sheet the editor itself
+   never changes: a kind sets canvas chrome, cover, display font and the
+   floating toolbars around the same content. Every value below is copied
+   1:1 from its sheet. (Journal, safe and capsule were removed.)
    ============================================================================ */
 
 /* ── Paper (Note-A) is the default canvas — no overrides. ────────────────── */
 
 /* ── Writer (Note-C) — focus column, date eyebrow, bottom dock ───────────── */
 .note-canvas[data-kind='writer'] {
-  background: #fbfcfe;
+  background: var(--note-surface);
   color: #111827;
 }
 .note-writer-top {
@@ -4318,15 +4642,38 @@ body.note-col-resizing,
 .note-writer-top .lucide {
   color: #047857;
 }
-.note-writer-exit {
+.note-writer-corner {
   position: absolute;
   right: 28px;
   top: 20px;
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+.note-writer-exit {
+  display: flex;
+  align-items: center;
   gap: 8px;
   font-size: 12.5px;
   color: #4b5563;
+}
+/* The writer's quiet palette button — the ONLY style entry in this mode
+   (the lite header is hidden in writer). Same visual weight as the exit. */
+.note-writer-stylebtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.note-writer-stylebtn:hover {
+  background: #f1f4f8;
+  color: #111827;
 }
 /* Key chip (header + ask-AI "esc" hints) — token-based twin of .note-kbd-esc. */
 .note-kbd {
@@ -4437,7 +4784,7 @@ body.note-col-resizing,
   max-width: 780px;
   min-height: calc(100% - 36px);
   border-radius: 12px 12px 0 0;
-  background: #fffdf7;
+  background: var(--note-pad-paper, #fffdf7);
   box-shadow:
     0 2px 0 #ddd6c7,
     0 24px 56px rgba(60, 50, 30, 0.2);
@@ -4490,6 +4837,14 @@ body.note-col-resizing,
 .note-pad-body {
   padding: 0 56px 0 108px;
 }
+
+/* Title line: the handwritten 72px input IS two ruling cells; the blue
+   squiggle under it is ABSOLUTELY positioned inside this box so it adds no
+   flow height — the meta row below still starts exactly on a rule. */
+.note-pad-title {
+  position: relative;
+  height: 72px;
+}
 .note-canvas[data-kind='notepad'] .note-title-input {
   font-family: 'Caveat', cursive;
   font-weight: 700;
@@ -4497,8 +4852,10 @@ body.note-col-resizing,
   line-height: 72px;
 }
 .note-pad-squiggle {
+  position: absolute;
+  left: 0;
+  bottom: 8px;
   display: block;
-  margin-top: -6px;
 }
 .note-pad-meta {
   height: 36px;
@@ -4512,6 +4869,75 @@ body.note-col-resizing,
   font-size: 17px;
   line-height: 36px;
 }
+
+/* ── The 36px ruling grid ────────────────────────────────────────────────
+   Every text module lands its lines EXACTLY on the ruled lines: line
+   heights are multiples of 36 and vertical margins are either 0 or a
+   whole ruling cell, so wrapped lines, list rows, tasks and quotes all
+   sit on the rules no matter how the note is styled or re-flowed. */
+.note-canvas[data-kind='notepad'] .note-surface {
+  padding-top: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror p {
+  margin: 0;
+  line-height: 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror h1 {
+  line-height: 72px;
+  margin: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror h2 {
+  line-height: 72px;
+  margin: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror h3 {
+  line-height: 36px;
+  margin: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror h4 {
+  line-height: 36px;
+  margin: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror ul,
+.note-canvas[data-kind='notepad'] .note-prosemirror ol {
+  margin: 0;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror li {
+  margin: 0;
+  line-height: 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror li > p {
+  margin: 0;
+  line-height: 36px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] {
+  margin: 0;
+}
+/* The base task rules paint the row with `line-height: inherit
+   !important` on the paragraph — the pad grid must match that importance
+   so every to-do row is exactly ONE 36px ruling cell. */
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] li[data-checked] {
+  line-height: 36px !important;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror ul[data-type='taskList'] li[data-checked] p {
+  padding: 0 !important;
+  line-height: 36px !important;
+}
+.note-canvas[data-kind='notepad']
+  .note-prosemirror
+  ul[data-type='taskList']
+  li[data-checked]
+  > label {
+  margin-top: 9px;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror blockquote {
+  margin: 0 0 36px;
+  line-height: 36px;
+  font-size: 1em;
+}
+.note-canvas[data-kind='notepad'] .note-prosemirror hr {
+  margin: 17px 0;
+}
 .note-pad-foot {
   position: absolute;
   left: 108px;
@@ -4523,7 +4949,7 @@ body.note-col-resizing,
   justify-content: space-between;
   font-size: 12px;
   color: #6b7280;
-  background: #fffdf7;
+  background: var(--note-pad-paper, #fffdf7);
   padding: 0 8px;
   border-radius: 6px;
 }
@@ -4571,141 +4997,9 @@ body.note-col-resizing,
   margin: 2px 0;
 }
 
-/* ── Safe mode (Note-E) — dark canvas, ribbon, veil ──────────────────────── */
-.note-canvas[data-kind='safe'] {
-  background: #0d1220;
-  color: #e6e9f2;
-}
-.note-safe-ribbon {
-  height: 56px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 20px;
-}
-.note-safe-shield {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #0e2a24;
-  color: #34d399;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.note-safe-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-.note-safe-split {
-  width: 1px;
-  height: 20px;
-  background: #26314a;
-  margin: 0 4px;
-}
-.note-safe-pill {
-  height: 28px;
-  border-radius: 999px;
-  background: #151d31;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: #b6becc;
-  white-space: nowrap;
-}
-.note-safe-on {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #34d399;
-}
-.note-safe-toggle {
-  width: 40px;
-  height: 22px;
-  border-radius: 999px;
-  background: #34d399;
-  position: relative;
-  display: block;
-  flex: none;
-}
-.note-safe-toggle::after {
-  content: '';
-  position: absolute;
-  right: 3px;
-  top: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #0d1220;
-}
-.note-canvas[data-kind='safe'] .note-title-input {
-  font-size: 38px;
-  line-height: 46px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: #f3f4f8;
-}
-.note-safe-burn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #2a1f0b;
-  color: #fbbf24;
-  border-radius: 999px;
-  padding: 3px 10px;
-  font-weight: 500;
-  font-size: 13px;
-}
-.note-canvas[data-kind='safe'] .note-prosemirror {
-  font-size: 18px;
-  line-height: 31px;
-  color: #f3f4f8;
-}
-.note-safe-veiled .note-prosemirror {
-  filter: blur(5px);
-  opacity: 0.8;
-  user-select: none;
-  transition: filter 160ms ease;
-}
-.note-safe-peek .note-prosemirror {
-  filter: none;
-  opacity: 1;
-}
-.note-safe-foot {
-  height: 44px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  font-size: 12px;
-  color: #9aa4b5;
-}
-.note-safe-foot-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  display: inline-block;
-  margin-right: 8px;
-}
-.note-safe-kbd {
-  background: #1a2236;
-  border-radius: 6px;
-  padding: 1px 7px;
-  color: #c4cbd8;
-  font-weight: 500;
-}
-
 /* ── Playful (Note-F) — cover, big icon, colored dock ────────────────────── */
 .note-canvas[data-kind='playful'] {
-  background: #f4f1ff;
+  background: var(--note-surface);
   color: #1f2937;
 }
 .note-card {
@@ -4716,9 +5010,6 @@ body.note-col-resizing,
   box-shadow: 0 24px 60px rgba(76, 56, 160, 0.14);
   overflow: hidden;
   min-height: calc(100% - 28px);
-}
-.note-canvas[data-kind='journal'] .note-card {
-  margin: 24px 24px 0;
 }
 .note-cover-art {
   position: relative;
@@ -4756,14 +5047,10 @@ body.note-col-resizing,
   z-index: 2;
 }
 /* Playful card body — mockup F: the writing column sits on 80px of air.
-   Journal (mockup G) is a tighter 64px. Centralized here so the components
-   never carry layout paddings inline. */
+   Centralized here so the components never carry layout paddings inline. */
 .note-card-body {
   position: relative;
   padding: 0 80px 28px;
-}
-.note-canvas[data-kind='journal'] .note-card-body {
-  padding: 0 64px 28px;
 }
 .note-canvas[data-kind='playful'] .note-title-input {
   font-family: 'Nunito', sans-serif;
@@ -4830,135 +5117,6 @@ body.note-col-resizing,
   color: #9d174d;
 }
 
-/* ── Journal (Note-G) — mood, prompt, release footer ─────────────────────── */
-.note-canvas[data-kind='journal'] {
-  background: #fff1e2;
-  color: #1f2937;
-}
-.note-canvas[data-kind='journal'] .note-title-input {
-  font-family: 'Nunito', sans-serif;
-  font-size: 42px;
-  line-height: 50px;
-  font-weight: 800;
-}
-.note-journal-meta {
-  margin-top: 4px;
-  font-size: 13px;
-  color: #6b7280;
-}
-.note-journal-mood {
-  margin-top: 22px;
-}
-.note-journal-mood-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #374151;
-}
-.note-journal-mood-row {
-  margin-top: 10px;
-  display: flex;
-  gap: 22px;
-}
-.note-journal-face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  color: #4b5563;
-  font-size: 12px;
-}
-.note-journal-face.is-on {
-  color: #1d4ed8;
-  font-weight: 600;
-}
-.note-journal-face.is-on svg {
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 3px #ffffff,
-    0 0 0 5px #2563eb;
-}
-.note-journal-prompt {
-  margin-top: 22px;
-  border-radius: 16px;
-  background: #fff4e5;
-  padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.note-journal-prompt-copy {
-  flex: 1;
-  min-width: 0;
-}
-.note-journal-prompt-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #92400e;
-}
-.note-journal-prompt-text {
-  margin-top: 4px;
-  font-family: 'Nunito', sans-serif;
-  font-size: 19px;
-  line-height: 26px;
-  font-weight: 700;
-  color: #3b2410;
-}
-.note-journal-new {
-  height: 32px;
-  border-radius: 8px;
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #92400e;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid #f3d3a8;
-  flex: none;
-}
-.note-journal-foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 68px;
-  border-top: 1px solid #f3e7d8;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 28px 0 64px;
-  font-size: 12.5px;
-  color: #6b7280;
-}
-.note-journal-release {
-  margin-left: auto;
-  font-size: 12.5px;
-  color: #6b7280;
-}
-.note-journal-letgo {
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid #e6e9ef;
-  padding: 0 14px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #374151;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.note-journal-keep {
-  height: 38px;
-  border-radius: 10px;
-  background: #2563eb;
-  padding: 0 18px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #ffffff;
-}
-
 /* ── Kind chrome on small screens — 100% responsive ─────────────────────
    Every screen keeps its character: titles step down, wide chrome wraps
    or scrolls, docks ride above the mobile accessory bar. */
@@ -4968,21 +5126,19 @@ body.note-col-resizing,
     font-size: 34px;
     line-height: 42px;
   }
-  .note-canvas[data-kind='safe'] .note-title-input {
-    font-size: 30px;
-    line-height: 38px;
-  }
   .note-canvas[data-kind='playful'] .note-title-input {
     font-size: 32px;
     line-height: 40px;
   }
-  .note-canvas[data-kind='journal'] .note-title-input {
-    font-size: 30px;
-    line-height: 38px;
-  }
+  /* The handwritten title keeps its TWO ruling cells (72px) at every
+     width — only the glyph size steps down, so the meta row below still
+     opens exactly on a rule. */
   .note-canvas[data-kind='notepad'] .note-title-input {
-    font-size: 44px;
-    line-height: 58px;
+    font-size: 40px;
+    line-height: 72px;
+  }
+  .note-pad-title {
+    height: 72px;
   }
 
   /* Card body — the 80px/64px of side air becomes 20px. */
@@ -4996,33 +5152,12 @@ body.note-col-resizing,
     top: 16px;
     font-size: 12px;
   }
-  .note-writer-exit {
+  .note-writer-corner {
     right: 12px;
     top: 14px;
   }
   .note-writer-words {
     display: none;
-  }
-
-  /* Safe — the ribbon scrolls its pills instead of overflowing, and
-     the foot wraps to two quiet lines. */
-  .note-safe-ribbon {
-    height: auto;
-    min-height: 56px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 8px 16px;
-  }
-  .note-safe-ribbon::-webkit-scrollbar {
-    display: none;
-  }
-  .note-safe-foot {
-    height: auto;
-    min-height: 44px;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-    padding: 8px 16px;
-    font-size: 11.5px;
   }
 
   /* Playful — the round dock keeps floating, above the accessory bar,
@@ -5037,37 +5172,6 @@ body.note-col-resizing,
   }
   .note-playful-dock > .note-playful-dock-bar::-webkit-scrollbar {
     display: none;
-  }
-
-  /* Journal — mood faces scroll, the prompt card stacks, the foot wraps
-     and the two actions split the row. */
-  .note-journal-mood-row {
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 4px;
-  }
-  .note-journal-mood-row::-webkit-scrollbar {
-    display: none;
-  }
-  .note-journal-prompt {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .note-journal-new {
-    align-self: flex-start;
-  }
-  .note-journal-foot {
-    height: auto;
-    min-height: 68px;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    padding: 12px 16px;
-  }
-  .note-journal-letgo,
-  .note-journal-keep {
-    flex: 1 1 auto;
-    justify-content: center;
   }
 
   /* Notepad — no desk on phones: the pad is the page, edge to edge.
@@ -5097,18 +5201,40 @@ body.note-col-resizing,
   }
 }
 
-/* The page-style panel becomes a bottom sheet on phones. */
+/* The page-style panel and the cover sheet become bottom sheets on
+   phones — thumb-reachable, never clipped by the notch. */
 @media (max-width: 767px) {
-  .note-pop.note-style-panel {
+  .note-style-panel,
+  .note-cvr-panel {
     top: auto;
     left: 12px;
     right: 12px;
     bottom: 12px;
     width: auto;
     max-height: min(74vh, 560px);
+    animation: sheet-up 180ms ease-out;
   }
-  .note-style-kind-grid {
+  .note-style-modes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .note-style-row {
+    min-height: 44px;
+  }
+  .note-cvr-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .note-cvr-btn {
+    height: 38px;
+  }
+}
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -5116,28 +5242,22 @@ body.note-col-resizing,
 .note-canvas[data-cover] .note-cover-holder {
   margin: 0 -80px;
 }
-/* Card kinds (Playful F / Journal G): the cover IS the card's cap — the
-   same width and side margins as the card itself, so the privacy badge
-   sits INSIDE the art exactly like the sheets, never clipped by the
-   canvas's overflow edge. The card's own top margin folds into the
-   cover's when one is set. */
-.note-canvas[data-kind='playful'][data-cover] .note-cover-holder,
-.note-canvas[data-kind='journal'][data-cover] .note-cover-holder {
+/* Card kinds (Playful F): the cover IS the card's cap — the same width
+   and side margins as the card itself, so the privacy badge sits INSIDE
+   the art exactly like the sheet, never clipped by the canvas's overflow
+   edge. The card's own top margin folds into the cover's when one is
+   set. */
+.note-canvas[data-kind='playful'][data-cover] .note-cover-holder {
   margin: 28px 24px 0;
 }
-.note-canvas[data-kind='journal'][data-cover] .note-cover-holder {
-  margin-top: 24px;
-}
-.note-canvas[data-kind='playful'][data-cover] .note-card,
-.note-canvas[data-kind='journal'][data-cover] .note-card {
+.note-canvas[data-kind='playful'][data-cover] .note-card {
   margin-top: 0;
 }
 @media (max-width: 900px) {
   .note-canvas[data-cover] .note-cover-holder {
     margin: 0 -24px;
   }
-  .note-canvas[data-kind='playful'][data-cover] .note-cover-holder,
-  .note-canvas[data-kind='journal'][data-cover] .note-cover-holder {
+  .note-canvas[data-kind='playful'][data-cover] .note-cover-holder {
     margin: 12px 0 0;
   }
 }
@@ -5338,7 +5458,11 @@ body.note-col-resizing,
   width: 100%;
   height: 3px;
   margin: 26px 0;
-  background-image: radial-gradient(circle, hsl(var(--muted-foreground) / 0.65) 1.1px, transparent 1.4px);
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--muted-foreground) / 0.65) 1.1px,
+    transparent 1.4px
+  );
   background-size: 9px 3px;
   background-repeat: repeat-x;
   background-position: center;
@@ -5551,8 +5675,7 @@ body.note-col-resizing,
   .note-lite-header {
     display: none;
   }
-  .note-card,
-  .note-canvas[data-kind='journal'] .note-card {
+  .note-card {
     margin: 12px 0 0;
     border-radius: 0;
   }
@@ -5578,9 +5701,6 @@ body.note-col-resizing,
   .note-pad-tray {
     top: auto;
     bottom: 64px;
-  }
-  .note-journal-foot {
-    padding: 0 16px;
   }
   .note-lite-metarow {
     padding-left: 0;

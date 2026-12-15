@@ -117,6 +117,11 @@ export function prepareNotesForStorage(notes: NoteRecord[]): NoteRecord[] {
 /**
  * BLOCK TYPES REMOVED FROM THE MODULE — they are dropped or degraded
  * when a stored document is loaded so old data can never crash the schema.
+ * · 2026-11 cut: mood check, journal prompt, gallery, backlinks, time
+ *   capsule (dropped wholesale)
+ * · 2026-12 cut: Ask AI + TOC (dropped — pure UI blocks); Equation and
+ *   Sticky note degrade to a paragraph with their text; the Sticky board
+ *   degrades to one paragraph per sticky so nothing written is lost.
  */
 const REMOVED_DROP_TYPES = new Set([
   'moodCheck',
@@ -137,10 +142,11 @@ function removedNodeAsParagraph(node: JSONContent): JSONContent | null {
   if (node.type === 'stickyBoard' && Array.isArray(attrs.items)) {
     // One paragraph per sticky: the wall's words survive as plain text.
     const texts = attrs.items
-      .map((item) =>
-        item && typeof item === 'object' && typeof (item as { text?: unknown }).text === 'string'
-          ? (item as { text: string }).text.trim()
-          : ''
+      .map(
+        (item) =>
+          item && typeof item === 'object' && typeof (item as { text?: unknown }).text === 'string'
+            ? (item as { text: string }).text.trim()
+            : ''
       )
       .filter((item) => item.length > 0)
     if (texts.length === 0) return null

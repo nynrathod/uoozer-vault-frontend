@@ -20,13 +20,12 @@ export type PageBackground =
 export type PageFont = 'sans' | 'serif' | 'mono'
 export type PageTextSize = 'small' | 'default' | 'large'
 
-export type NoteKind = 'paper' | 'writer' | 'notepad' | 'safe' | 'playful' | 'journal'
-
-/** Journal mood faces (Note-G). */
-export type JournalMood = 'rough' | 'low' | 'okay' | 'good' | 'great'
-
-/** Burn-afterREADING horizon for the whole note. `off` = keep forever. */
-export type BurnAfter = 'off' | '24h' | '7d' | '30d'
+/**
+ * Page modes. Journal, safe and capsule were removed; any stored record
+ * still carrying one of those kinds migrates back to `paper` on load
+ * (see coercePageStyle in validation.ts), so old notes keep opening.
+ */
+export type NoteKind = 'paper' | 'writer' | 'notepad' | 'playful'
 
 export interface PageStyle {
   /** Which note screen this page presents (paper is the default editor). */
@@ -36,16 +35,9 @@ export interface PageStyle {
   textSize: PageTextSize
   /** Let the writing column use the full canvas width. */
   fullWidth: boolean
-  /** Ask for the vault password before the note opens. */
-  locked: boolean
-  /** Auto-destroy the note after the horizon passes. */
-  burnAfter: BurnAfter
-  /** Cover above the title — a preset id (see data/covers.ts) or a hex band. */
+  /** Cover above the title — a preset id (data/covers.ts), a hex band, or
+   *  an uploaded image stored as `custom:<data-url>`. */
   cover: string | null
-  /** Journal only: the picked mood face (null = none picked). */
-  mood: JournalMood | null
-  /** Journal only: the active daily-prompt text (null = the first prompt). */
-  prompt: string | null
 }
 
 export const DEFAULT_PAGE_STYLE: PageStyle = {
@@ -54,11 +46,7 @@ export const DEFAULT_PAGE_STYLE: PageStyle = {
   font: 'sans',
   textSize: 'default',
   fullWidth: false,
-  locked: false,
-  burnAfter: 'off',
   cover: null,
-  mood: null,
-  prompt: null,
 }
 
 /**
@@ -98,7 +86,7 @@ export type LegacyNoteRecord = Partial<NoteRecord> & { tint?: unknown }
  * rest. `revision` increments on every persisted change and doubles as the
  * optimistic-concurrency token for the API adapter. `sealed` holds the
  * encrypted envelope once the notes cipher is active. `pageStyle` paints
- * the note canvas (tint · font · size · switches).
+ * the note canvas (kind · tint · font · size · width · cover).
  */
 export interface NoteRecord {
   id: string
@@ -122,12 +110,24 @@ export interface NoteRecord {
   pageStyle: PageStyle
 }
 
-/* ── Views and save states ───────────────────────────────────────────────── */
+/* ── Views, save states, assistant ────────────────────────────────────────── */
 
 export type NoteView = 'all' | 'starred' | 'pinned' | 'trash'
 export type SaveStatus = 'saved' | 'saving' | 'error'
+export type AssistantScope = 'note' | 'selection'
 
-/* ── Templates ──────────────────────────────────── */
+export interface AssistantState {
+  open: boolean
+  prompt: string
+  scope: AssistantScope
+  sourceText: string
+  bullets: string[] | null
+  error: string | null
+  status: 'idle' | 'running' | 'ready' | 'error'
+  spin: number
+}
+
+/* ── Templates (Notes-Home-Empty sheet) ──────────────────────────────────── */
 
 export interface NoteTemplate {
   id: string
@@ -136,5 +136,5 @@ export interface NoteTemplate {
   /** Page style the template starts from. */
   pageStyle: PageStyle
   /** First block written into the new note's document. */
-  starter: 'blank' | 'todo' | 'daily' | 'meeting' | 'project'
+  starter: 'blank' | 'todo' | 'meeting' | 'project'
 }

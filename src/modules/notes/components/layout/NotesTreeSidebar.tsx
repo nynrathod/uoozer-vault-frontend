@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Search,
   StickyNote,
-  Sun,
   Trash2,
   Type,
 } from 'lucide-react'
@@ -35,7 +34,6 @@ const EXPANDED_KEY = 'uoozer.notes.tree.expanded'
 /** Fallback glyph per kind (the sheet gives every note its own icon). */
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   writer: RefreshCw,
-  journal: Sun,
   notepad: StickyNote,
   playful: Lightbulb,
 }

@@ -37,7 +37,7 @@ export function NotesFirstRun({
         New note <kbd className="uv-kbd ml-1.5">⌘N</kbd>
       </button>
       <div className="mt-7 flex flex-wrap justify-center gap-2">
-        {NOTE_TEMPLATES.filter((template) => template.id !== 'private').map((template) => (
+        {NOTE_TEMPLATES.map((template) => (
           <button
             key={template.id}
             type="button"
@@ -66,7 +66,7 @@ export function NotesNoSelection({
   const live = sortNotesByDisplay(notes.filter((note) => !note.trashed))
   const recent = live.slice(0, 5)
   const starters = NOTE_TEMPLATES.filter((template) =>
-    ['journal', 'meeting', 'project', 'private'].includes(template.id)
+    ['meeting', 'todo', 'project', 'playful'].includes(template.id)
   )
 
   return (

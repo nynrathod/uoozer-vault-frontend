@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Image as ImageIcon, Lightbulb, Smile, Sun, X } from 'lucide-react'
+import { Image as ImageIcon, Lightbulb, Smile, Trash2, X } from 'lucide-react'
 import { ROUTES } from '@lib/constants'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/stores/uiStore'
@@ -11,7 +11,6 @@ import { useNoteKeyboard } from '../hooks/useNoteKeyboard'
 import { useNoteLifecycle } from '../hooks/useNoteLifecycle'
 import { useNotesView } from '../hooks/useNotesView'
 import { NoteEditorProvider, NoteEditorSurface } from '../editor/NoteEditorProvider'
-import { onUiEvent } from '../editor/uiEvents'
 import { useActiveNote } from '../store/selectors'
 import { useNotesStore } from '../store/notesStore'
 import { countWords } from '../utils/document'
@@ -23,33 +22,22 @@ import { MentionPicker } from './editor/MentionPicker'
 import { MobileFormatBar } from './editor/MobileFormatBar'
 import { SelectionBubble } from './editor/SelectionBubble'
 import { SlashMenu } from './editor/SlashMenu'
-import {
-  JournalFoot,
-  JournalMood,
-  JournalPrompt,
-  NotepadSquiggle,
-  NotepadTray,
-  PlayfulDock,
-  SafeFoot,
-  SafeRibbon,
-  useSafeVeil,
-  WriterDock,
-  WriterTopStrip,
-} from './kinds/NoteKindChrome'
+import { NotepadSquiggle, NotepadTray, PlayfulDock, WriterDock, WriterTopStrip } from './kinds/NoteKindChrome'
 import { NoteCover } from './NoteCover'
+import { NoteCoverPicker } from './NoteCoverPicker'
 import { NoteFooter } from './layout/NoteFooter'
 import { NoteHeader } from './layout/NoteHeader'
 import { NotePageStyleMenu } from './layout/NotePageStyleMenu'
 import { NoteTagRow } from './layout/NoteTagRow'
 import { TrashDialog } from './TrashDialog'
 import { NotesFirstRun, NotesNoSelection, NotesViewEmpty } from './states/NotesEmptyStates'
-import type { NoteKind, NoteRecord } from '../types'
+import type { NoteRecord } from '../types'
 
-const COVER_KINDS_BADGE: NoteKind[] = ['playful', 'journal']
+/** Kinds that frame the title inside a cover-style card. */
+const CARD_KINDS = ['playful'] as const
 
-const KIND_FALLBACK_ICON: Partial<Record<NoteKind, typeof Lightbulb>> = {
+const KIND_FALLBACK_ICON: Partial<Record<string, typeof Lightbulb>> = {
   playful: Lightbulb,
-  journal: Sun,
 }
 
 export function NotesWorkspace() {
@@ -70,21 +58,13 @@ export function NotesWorkspace() {
   const sidebarOpen = useUIStore((state) => state.sidebarOpen)
 
   const [styleOpen, setStyleOpen] = useState(false)
+  const [coverOpen, setCoverOpen] = useState(false)
 
   useEffect(() => {
     if (view !== 'trash') return
     useNotesStore.getState().setTrashOpen(true)
     navigate(ROUTES.NOTES, { replace: true })
   }, [view, navigate])
-
-  // /burn and /lock slash commands open the page-style panel.
-  useEffect(
-    () =>
-      onUiEvent((event) => {
-        if (event.type === 'style.open') setStyleOpen(true)
-      }),
-    []
-  )
 
   const create = () => {
     useNotesStore.getState().createNote()
@@ -96,9 +76,8 @@ export function NotesWorkspace() {
     navigate(ROUTES.NOTES)
   }
 
-  // While the server list is loading there is exactly one screen: the app
-  // loader. No old tree, no empty state, no dots — the workspace arrives in
-  // a single clean paint instead of flickering between two screens.
+  // While the store hydrates there is exactly one screen: the app loader.
+  // No seed notes exist anymore, so nothing else could flicker in first.
   if (!hydrated) {
     return (
       <div className="note-boot">
@@ -119,6 +98,8 @@ export function NotesWorkspace() {
             isMobile={isMobile}
             styleOpen={styleOpen}
             setStyleOpen={setStyleOpen}
+            coverOpen={coverOpen}
+            setCoverOpen={setCoverOpen}
             onExpandSidebar={
               !isMobile && !sidebarOpen
                 ? () => useUIStore.getState().setSidebarOpen(true)
@@ -172,6 +153,8 @@ function NoteScreen({
   isMobile,
   styleOpen,
   setStyleOpen,
+  coverOpen,
+  setCoverOpen,
   onExpandSidebar,
   onExitMobileEditor,
   onWriterExit,
@@ -183,6 +166,8 @@ function NoteScreen({
   isMobile: boolean
   styleOpen: boolean
   setStyleOpen: (open: boolean) => void
+  coverOpen: boolean
+  setCoverOpen: (open: boolean) => void
   onExpandSidebar?: () => void
   onExitMobileEditor: () => void
   onWriterExit: () => void
@@ -190,12 +175,11 @@ function NoteScreen({
   children?: ReactNode
 }) {
   const kind = note.pageStyle.kind
-  const veil = useSafeVeil(kind === 'safe')
-  /* The lite header owns FOCUS MODE too: in focus it becomes the exit bar
-     (“‹ Exit focus · esc” — Escape works as well), on every kind, so
-     fullscreen always has a visible way out. */
-  const showLiteHeader =
-    focusMode || (kind !== 'writer' && kind !== 'safe' && !isMobile)
+  const isCardKind = (CARD_KINDS as readonly string[]).includes(kind)
+  /* The header owns the exit bar for focus mode, the MOBILE edit header
+     (‹ Notes · Saved · ⋯ — the E-Mobile sheet) and the desktop lite bar;
+     only the writer kind replaces it with its own strip on desktop. */
+  const showLiteHeader = focusMode || isMobile || kind !== 'writer'
   const FallbackIcon = KIND_FALLBACK_ICON[kind] ?? null
 
   /* Emoji icon picking (page icon) — one shared popover, anchored to the
@@ -208,20 +192,12 @@ function NoteScreen({
   }
   const setIcon = (icon: string | null) => useNotesStore.getState().setIcon(note.id, icon)
 
-  /* Cover actions — "Add cover" APPLIES a preset right away (the button can
-     never feel dead) and opens the style menu to change it; a set cover
-     shows Notion's Change cover / Remove pair on hover. The row exists for
-     EVERY editable kind (it was paper-only before, which made "Add cover"
-     look broken on the other screens). */
-  const applyDefaultCover = () => {
-    useNotesStore.getState().setPageStyle(note.id, { cover: 'sunrise' })
-    setStyleOpen(true)
-  }
   const removeCover = () => useNotesStore.getState().setPageStyle(note.id, { cover: null })
 
-  /* Notion's quiet "Add icon · Add cover" row — shown above the title on
-     every kind that renders a page body (not focus mode). */
-  const showPageActions = !focusMode && kind !== 'writer' && kind !== 'safe' && kind !== 'notepad'
+  /* Notion's quiet "Add icon · Add cover" row above the title. A set cover
+     ALSO gets an always-visible "Remove banner" here — the hover pair only
+     appears under a pointer, and touch needed a way to remove. */
+  const showPageActions = !focusMode && kind !== 'writer' && kind !== 'notepad'
   const pageActions = showPageActions ? (
     <div className="note-page-actions">
       {!note.icon && (
@@ -234,54 +210,62 @@ function NoteScreen({
           Add icon
         </button>
       )}
-      {!note.pageStyle.cover && (
-        <button type="button" className="note-page-action" onClick={applyDefaultCover}>
+      {!note.pageStyle.cover ? (
+        <button
+          type="button"
+          className="note-page-action"
+          onClick={() => setCoverOpen(true)}
+        >
           <ImageIcon className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
           Add cover
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="note-page-action is-quiet"
+          onClick={removeCover}
+        >
+          <Trash2 className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+          Remove banner
         </button>
       )}
     </div>
   ) : null
 
-  const titleBlock = (
-    <>
-      {/*Kinds with covers use the round badge; paper uses the 44px tile. */}
-      {COVER_KINDS_BADGE.includes(kind) ? (
-        <div
-          className="note-icon-badge"
-          role="button"
-          tabIndex={0}
-          title="Change icon"
-          onClick={(event) => pickIcon(event.currentTarget)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') pickIcon(event.currentTarget)
-          }}
-        >
-          {note.icon ??
-            (FallbackIcon ? (
-              <FallbackIcon className="h-[26px] w-[26px]" strokeWidth={1.6} aria-hidden="true" />
-            ) : null)}
-        </div>
-      ) : (
-        <span
-          className="note-lite-icontile"
-          role="button"
-          tabIndex={0}
-          title="Change icon"
-          onClick={(event) => pickIcon(event.currentTarget)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') pickIcon(event.currentTarget)
-          }}
-        >
-          {note.icon ??
-            (FallbackIcon ? (
-              <FallbackIcon className="h-6 w-6" strokeWidth={1.6} aria-hidden="true" />
-            ) : (
-              '•'
-            ))}
-        </span>
-      )}
-    </>
+  const titleBlock = isCardKind ? (
+    <div
+      className="note-icon-badge"
+      role="button"
+      tabIndex={0}
+      title="Change icon"
+      onClick={(event) => pickIcon(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') pickIcon(event.currentTarget)
+      }}
+    >
+      {note.icon ??
+        (FallbackIcon ? (
+          <FallbackIcon className="h-[26px] w-[26px]" strokeWidth={1.6} aria-hidden="true" />
+        ) : null)}
+    </div>
+  ) : (
+    <span
+      className="note-lite-icontile"
+      role="button"
+      tabIndex={0}
+      title="Change icon"
+      onClick={(event) => pickIcon(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') pickIcon(event.currentTarget)
+      }}
+    >
+      {note.icon ??
+        (FallbackIcon ? (
+          <FallbackIcon className="h-6 w-6" strokeWidth={1.6} aria-hidden="true" />
+        ) : (
+          '•'
+        ))}
+    </span>
   )
 
   const canvasAttrs = {
@@ -293,20 +277,23 @@ function NoteScreen({
     ...(note.pageStyle.cover ? { 'data-cover': note.pageStyle.cover } : {}),
   }
 
+  /* Every kind's writing column carries the same `note-col` hook class so
+     the full-width switch (data-fullwidth) can widen them all. */
   const columnClass =
     kind === 'writer'
-      ? 'mx-auto w-full max-w-[640px] px-6 pt-24 sm:px-10'
-      : kind === 'safe'
-        ? 'mx-auto w-full max-w-[700px] px-6 pt-16 sm:px-10'
-        : COVER_KINDS_BADGE.includes(kind)
-          ? 'mx-auto w-full max-w-[720px] px-8 sm:px-16'
-          : kind === 'notepad'
-            ? 'note-pad-body'
-            : 'note-page mx-auto w-full max-w-[700px] px-6 pt-7 sm:px-10 sm:pt-7'
+      ? 'note-col note-writer-col mx-auto w-full max-w-[640px] px-6 pt-24 sm:px-10'
+      : isCardKind
+        ? 'note-col note-card-body'
+        : kind === 'notepad'
+          ? 'note-col note-pad-body'
+          : 'note-col note-page mx-auto w-full max-w-[700px] px-6 pt-7 sm:px-10 sm:pt-7'
 
   const metaRow = (
     <>
-      {!focusMode && (
+      {/* The notepad's ruled grid has no room for the tag row — tags stay
+          in the sidebar for that mode so every line keeps landing on a
+          rule. Every other kind shows them. */}
+      {!focusMode && kind !== 'notepad' && (
         <NoteTagRow
           tags={note.tags}
           onChange={(tags) => useNotesStore.getState().setTags(note.id, tags)}
@@ -316,14 +303,14 @@ function NoteScreen({
     </>
   )
 
-  /* Cover — for EVERY kind once it is set (this is what made "Add cover"
-     look broken before: only four kinds ever rendered it). Hover shows
-     Notion's Change cover · Remove controls. */
+  /* Cover — for EVERY kind once it is set. Hover shows Change cover ·
+     Remove; Change opens the DEDICATED cover picker (never the style
+     sheet, which is reachable only from the top-right menu). */
   const coverBlock = note.pageStyle.cover ? (
     <div className="note-cover-holder">
       <div className="note-cover-frame">
         <NoteCover value={note.pageStyle.cover} />
-        {COVER_KINDS_BADGE.includes(kind) && (
+        {isCardKind && (
           <span className="note-cover-badge">
             <svg
               width="14"
@@ -343,7 +330,11 @@ function NoteScreen({
           </span>
         )}
         <div className="note-cover-actions">
-          <button type="button" className="note-cover-action" onClick={() => setStyleOpen(true)}>
+          <button
+            type="button"
+            className="note-cover-action"
+            onClick={() => setCoverOpen(true)}
+          >
             Change cover
           </button>
           <button type="button" className="note-cover-action" onClick={removeCover}>
@@ -373,27 +364,18 @@ function NoteScreen({
         content={note.content}
         onChange={(id, content) => useNotesStore.getState().setContent(id, content)}
       >
-        <div
-          className={`note-canvas min-h-0 flex-1 overflow-y-auto ${veil.veiled && !veil.peeking ? 'note-safe-veiled' : ''} ${veil.peeking ? 'note-safe-peek' : ''}`}
-          {...canvasAttrs}
-        >
-          {kind === 'safe' && <SafeRibbon />}
-          {kind === 'writer' && !focusMode && <WriterTopStrip onExit={onWriterExit} />}
+        <div className="note-canvas min-h-0 flex-1 overflow-y-auto" {...canvasAttrs}>
+          {kind === 'writer' && !focusMode && (
+            <WriterTopStrip onExit={onWriterExit} onOpenStyle={() => setStyleOpen(true)} />
+          )}
 
           {coverBlock}
 
-          {COVER_KINDS_BADGE.includes(kind) ? (
+          {isCardKind ? (
             <div className="note-card">
-              <div className="note-card-body">
+              <div className={columnClass}>
                 {titleBlock}
                 <TitleInput note={note} />
-                {kind === 'journal' && (
-                  <>
-                    <p className="note-journal-meta">Journal · {formatDate(note.updatedAt)}</p>
-                    <JournalMood note={note} />
-                    <JournalPrompt note={note} />
-                  </>
-                )}
                 {metaRow}
                 {pageActions}
                 <NoteEditorSurface />
@@ -422,8 +404,10 @@ function NoteScreen({
                   Only you can read this
                 </span>
                 <div className={columnClass}>
-                  <TitleInput note={note} />
-                  <NotepadSquiggle />
+                  <div className="note-pad-title">
+                    <TitleInput note={note} />
+                    <NotepadSquiggle />
+                  </div>
                   <p className="note-pad-meta">{formatDate(note.updatedAt)}</p>
                   {metaRow}
                   <NoteEditorSurface />
@@ -441,7 +425,7 @@ function NoteScreen({
             </div>
           ) : (
             <div className={columnClass}>
-              {kind !== 'writer' && kind !== 'safe' && (
+              {kind !== 'writer' && (
                 <div className="note-lite-titleblock">
                   {titleBlock}
                   <TitleInput note={note} />
@@ -450,29 +434,7 @@ function NoteScreen({
               {kind === 'writer' && (
                 <p className="note-writer-date">{formatDate(note.updatedAt)}</p>
               )}
-              {(kind === 'writer' || kind === 'safe') && <TitleInput note={note} />}
-              {kind === 'safe' && (
-                <div className="mt-3 flex items-center gap-2">
-                  {note.pageStyle.burnAfter !== 'off' && (
-                    <span className="note-safe-burn">
-                      <svg
-                        className="h-[13px] w-[13px]"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={1.75}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <circle cx="12" cy="13" r="8" />
-                        <path d="M12 9v4l2 2M9 2h6" />
-                      </svg>
-                      Burns in {note.pageStyle.burnAfter}
-                    </span>
-                  )}
-                </div>
-              )}
+              {kind === 'writer' && <TitleInput note={note} />}
               {metaRow}
               {pageActions}
               <NoteEditorSurface />
@@ -488,11 +450,22 @@ function NoteScreen({
           {kind === 'notepad' && <NotepadTray />}
           {kind === 'writer' && <WriterDock note={note} />}
           {kind === 'playful' && <PlayfulDock />}
+
+          {/* Page style — ONLY from the top-right menu (top bar dropdown) or
+              the writer's top-corner palette button; the cover sheet is
+              separate and opens from every cover control. */}
           <NotePageStyleMenu
             noteId={note.id}
             open={styleOpen}
             onClose={() => setStyleOpen(false)}
             onPickIcon={(element) => pickIcon(element)}
+            onOpenCover={() => setCoverOpen(true)}
+          />
+          {/*Cover sheet — Add cover / Change cover / upload / remove. */}
+          <NoteCoverPicker
+            noteId={note.id}
+            open={coverOpen}
+            onClose={() => setCoverOpen(false)}
           />
           <EmojiPopover
             open={iconPicker}
@@ -504,8 +477,6 @@ function NoteScreen({
           />
         </div>
 
-        {kind === 'safe' && <SafeFoot />}
-        {kind === 'journal' && <JournalFoot note={note} />}
         {kind === 'paper' && <NoteFooter note={note} focusMode={focusMode} />}
 
         {isMobile && !focusMode && <MobileFormatBar />}
@@ -522,7 +493,7 @@ function TitleInput({ note }: { note: NoteRecord }) {
       placeholder="Untitled"
       onChange={(event) => useNotesStore.getState().setTitle(note.id, event.target.value)}
       className={`placeholder:text-muted-foreground/40 ${
-        COVER_KINDS_BADGE.includes(note.pageStyle.kind) || note.pageStyle.kind === 'notepad'
+        note.pageStyle.kind === 'playful' || note.pageStyle.kind === 'notepad'
           ? 'note-title-input mt-3 block w-full bg-transparent outline-none'
           : 'note-lite-title-input note-title-input'
       }`}

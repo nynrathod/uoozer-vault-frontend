@@ -477,20 +477,6 @@ export function fitColumnsToWidth(editor: Editor, pos: number, containerWidth: n
  * The node view
  * ==========================================================================*/
 
-type MenuState =
-  | { kind: 'table'; x?: number; y?: number }
-  | { kind: 'row'; index: number; x?: number; y?: number }
-  | { kind: 'col'; index: number; x?: number; y?: number }
-  | { kind: 'color'; scope: 'table' | { row: number } | { col: number }; x?: number; y?: number }
-  | null
-
-interface MenuItem {
-  key: string
-  label: string
-  icon: React.ReactNode
-  run: () => void
-  danger?: boolean
-  toggle?: boolean
-  sub?: boolean
-  disabled?: boolean
-}
+/* MenuState / MenuItem were folded into the component below (round 9):
+   the duplicated top-level declarations were never referenced and tripped
+   strict unused-locals builds. */
