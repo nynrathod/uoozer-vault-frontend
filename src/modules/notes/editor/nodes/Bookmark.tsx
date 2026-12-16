@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { mergeAttributes, Node as TiptapNode } from '@tiptap/core'
 import { Bookmark as BookmarkIcon, MoreHorizontal, PencilLine, Trash2 } from 'lucide-react'
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
@@ -132,9 +133,13 @@ function BookmarkView({ node, updateAttributes, deleteNode, editor, getPos }: No
   const formRef = useRef<HTMLDivElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const moreRef = useRef<HTMLButtonElement | null>(null)
-  /* Viewport coords for the ⋯ dropdown — it floats OUTSIDE the card
-     (fixed positioning), so the card's overflow:hidden (which rounds
-     off the thumbnail) can never clip it, unlike an in-card absolute. */
+  /* Viewport coords for the ⋯ dropdown. It renders in a PORTAL to
+     document.body (see below): inside the node view the same fixed
+     layer could be captured by an ancestor's containing block — or left
+     stranded when a resize re-flows the centered column with no scroll —
+     which is how it came to float far from its ⋯ button. At body level
+     `fixed` means the viewport, so nothing in the editor or the app
+     shell can clip, capture or re-anchor it. */
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
 
   /* Close the popup / ⋯ menu on outside interaction. Outside click just
@@ -164,18 +169,22 @@ function BookmarkView({ node, updateAttributes, deleteNode, editor, getPos }: No
         if (!url && !draftUrl.trim()) deleteNode()
       }
     }
-    /* The dropdown is viewport-fixed: scrolling the page under it would
-       leave it stranded at stale coords, so any scroll closes it. */
-    const onScroll = () => {
+    /* The dropdown is a viewport-fixed layer: scrolling the page under
+       it would leave it stranded at stale coords, and so would resizing
+       the window (the centered column re-flows without any scroll
+       event) — any scroll or resize closes it instead. */
+    const onShift = () => {
       if (menuOpen) setMenuOpen(false)
     }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('scroll', onShift, true)
+    window.addEventListener('resize', onShift)
     return () => {
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('scroll', onShift, true)
+      window.removeEventListener('resize', onShift)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draftUrl read on key events only
   }, [formOpen, menuOpen, url, draftUrl])
@@ -280,9 +289,10 @@ function BookmarkView({ node, updateAttributes, deleteNode, editor, getPos }: No
     }
   }
 
-  /* Opens the ⋯ dropdown anchored to its button — fully OUTSIDE the
-     module, clamped to the viewport; the layout pass below trues up the
-     clamp against the menu's real rendered size. */
+  /* Opens the ⋯ dropdown anchored to its button — a body-level fixed
+     layer (the portal below puts it outside every ancestor), clamped to
+     the viewport; the layout pass below trues up the clamp against the
+     menu's real rendered size. */
   const toggleMenu = () => {
     if (menuOpen) {
       setMenuOpen(false)
@@ -429,22 +439,25 @@ function BookmarkView({ node, updateAttributes, deleteNode, editor, getPos }: No
           </button>
         </div>
       </div>
-      {menuOpen && menuPos && (
-        <div
-          className="note-bookmark-menu"
-          ref={menuRef}
-          role="menu"
-          aria-label="Bookmark actions"
-          style={{ top: menuPos.top, left: menuPos.left }}
-        >
-          <button type="button" role="menuitem" onClick={openForm}>
-            <PencilLine className="h-3.5 w-3.5" strokeWidth={1.6} /> Edit URL
-          </button>
-          <button type="button" role="menuitem" className="is-danger" onClick={() => deleteNode()}>
-            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} /> Remove
-          </button>
-        </div>
-      )}
+      {menuOpen &&
+        menuPos &&
+        createPortal(
+          <div
+            className="note-bookmark-menu"
+            ref={menuRef}
+            role="menu"
+            aria-label="Bookmark actions"
+            style={{ top: menuPos.top, left: menuPos.left }}
+          >
+            <button type="button" role="menuitem" onClick={openForm}>
+              <PencilLine className="h-3.5 w-3.5" strokeWidth={1.6} /> Edit URL
+            </button>
+            <button type="button" role="menuitem" className="is-danger" onClick={() => deleteNode()}>
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} /> Remove
+            </button>
+          </div>,
+          document.body,
+        )}
     </NodeViewWrapper>
   )
 }

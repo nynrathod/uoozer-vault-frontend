@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Copy } from 'lucide-react'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { common, createLowlight } from 'lowlight'
@@ -68,11 +69,25 @@ function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setLangOpen(false)
     }
+    /* The popover is a viewport-fixed layer anchored to the language
+       button: a scroll under it (or a window resize, which re-flows the
+       centered column with no scroll event) would detach it from the
+       button, so both close it. Scrolls that start INSIDE the popover's
+       own list are ignored — wheeling the language list is normal use. */
+    const onShift = (event: Event) => {
+      const target = event.target
+      if (target instanceof Node && popRef.current?.contains(target)) return
+      setLangOpen(false)
+    }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onShift, true)
+    window.addEventListener('resize', onShift)
     return () => {
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onShift, true)
+      window.removeEventListener('resize', onShift)
     }
   }, [langOpen])
 
@@ -115,6 +130,9 @@ function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
     }
   }
 
+  /* Viewport coords from the language button, clamped to the viewport
+     (the pop is 200px wide, ~264px tall at most). Re-measured on every
+     render — each filter keystroke re-anchors it to the button. */
   const anchor = langBtnRef.current?.getBoundingClientRect()
   const popLeft = anchor ? Math.max(8, Math.min(anchor.left, window.innerWidth - 216)) : 8
   const popTop = anchor ? Math.min(anchor.bottom + 6, Math.max(8, window.innerHeight - 300)) : 8
@@ -149,66 +167,68 @@ function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
       <pre>
         <NodeViewContent<'code'> as="code" />
       </pre>
-      {langOpen && (
-        <div
-          className="note-code-langpop"
-          ref={popRef}
-          role="listbox"
-          aria-label="Code language"
-          contentEditable={false}
-          style={{ left: popLeft, top: popTop }}
-        >
-          <input
-            ref={searchRef}
-            className="note-code-langpop-search"
-            value={langQuery}
-            onChange={(event) => setLangQuery(event.target.value)}
-            onKeyDown={(event) => {
-              event.stopPropagation()
-              if (event.key === 'ArrowDown') {
-                event.preventDefault()
-                setLangIndex((index) => Math.min(index + 1, matches.length - 1))
-              } else if (event.key === 'ArrowUp') {
-                event.preventDefault()
-                setLangIndex((index) => Math.max(index - 1, 0))
-              } else if (event.key === 'Enter') {
-                event.preventDefault()
-                const pickItem = matches[Math.min(langIndex, matches.length - 1)]
-                if (pickItem) pick(pickItem)
-              } else if (event.key === 'Tab') {
-                event.preventDefault()
-                const pickItem = matches[Math.min(langIndex, matches.length - 1)]
-                if (pickItem) pick(pickItem)
-              }
-            }}
-            placeholder="Filter languages…"
-            aria-label="Filter languages"
-            spellCheck={false}
-          />
-          <div className="note-code-langpop-list">
-            {matches.map((item, index) => (
-              <button
-                key={item}
-                type="button"
-                role="option"
-                aria-selected={item === language}
-                className={`note-code-langpop-item${item === language ? 'is-active' : ''}${index === Math.min(langIndex, matches.length - 1) ? 'is-pointed' : ''}`}
-                onMouseEnter={() => setLangIndex(index)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => pick(item)}
-              >
-                {item}
-                {item === language && (
-                  <Check className="note-code-langpop-check" strokeWidth={2.2} />
-                )}
-              </button>
-            ))}
-            {matches.length === 0 && (
-              <p className="note-code-langpop-empty">No language matches “{langQuery}”.</p>
-            )}
-          </div>
-        </div>
-      )}
+      {langOpen &&
+        createPortal(
+          <div
+            className="note-code-langpop"
+            ref={popRef}
+            role="listbox"
+            aria-label="Code language"
+            contentEditable={false}
+            style={{ left: popLeft, top: popTop }}
+          >
+            <input
+              ref={searchRef}
+              className="note-code-langpop-search"
+              value={langQuery}
+              onChange={(event) => setLangQuery(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation()
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setLangIndex((index) => Math.min(index + 1, matches.length - 1))
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  setLangIndex((index) => Math.max(index - 1, 0))
+                } else if (event.key === 'Enter') {
+                  event.preventDefault()
+                  const pickItem = matches[Math.min(langIndex, matches.length - 1)]
+                  if (pickItem) pick(pickItem)
+                } else if (event.key === 'Tab') {
+                  event.preventDefault()
+                  const pickItem = matches[Math.min(langIndex, matches.length - 1)]
+                  if (pickItem) pick(pickItem)
+                }
+              }}
+              placeholder="Filter languages…"
+              aria-label="Filter languages"
+              spellCheck={false}
+            />
+            <div className="note-code-langpop-list">
+              {matches.map((item, index) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="option"
+                  aria-selected={item === language}
+                  className={`note-code-langpop-item${item === language ? 'is-active' : ''}${index === Math.min(langIndex, matches.length - 1) ? 'is-pointed' : ''}`}
+                  onMouseEnter={() => setLangIndex(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pick(item)}
+                >
+                  {item}
+                  {item === language && (
+                    <Check className="note-code-langpop-check" strokeWidth={2.2} />
+                  )}
+                </button>
+              ))}
+              {matches.length === 0 && (
+                <p className="note-code-langpop-empty">No language matches “{langQuery}”.</p>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </NodeViewWrapper>
   )
 }

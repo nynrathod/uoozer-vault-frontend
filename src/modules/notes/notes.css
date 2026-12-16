@@ -3757,7 +3757,11 @@ body.note-col-resizing,
 }
 
 /* Language popover — same surface as the table menus, with a filter
-   field on top and a check on the current language. */
+   field on top and a check on the current language. Portaled to
+   document.body by the code node view (viewport coords from the
+   language button): at body level no ancestor can clip or capture
+   the fixed layer, and a scroll or window resize closes it instead
+   of detaching it from its button. */
 .note-code-langpop {
   position: fixed;
   z-index: 90;
@@ -4198,10 +4202,15 @@ body.note-col-resizing,
   padding: 0;
 }
 .note-bookmark-menu {
-  /* Viewport-anchored from the ⋯ button (coords come from the node
-     view): the card's overflow:hidden — which rounds off the
-     thumbnail — can never clip the dropdown, so it floats fully
-     OUTSIDE the module like every other editor menu. */
+  /* Rendered by the node view in a PORTAL to document.body, positioned
+     at the ⋯ button's viewport coords: inside the editor the same fixed
+     layer could be captured by an ancestor's containing block or
+     stranded when a resize re-flows the column without scrolling (it
+     floated far from its button). At body level `fixed` means the
+     viewport — nothing in the editor or the app shell can clip,
+     capture or re-anchor it — and it floats fully OUTSIDE the module
+     like every other editor menu. z-40 rides the .note-pop dropdown
+     elevation, the same layer as every other body-level menu. */
   position: fixed;
   min-width: 132px;
   border-radius: 10px;
@@ -4210,7 +4219,7 @@ body.note-col-resizing,
     0 12px 32px rgba(17, 24, 39, 0.16),
     0 0 0 1px hsl(var(--border));
   padding: 4px;
-  z-index: 30;
+  z-index: 40;
 }
 .note-bookmark-menu button {
   display: flex;
