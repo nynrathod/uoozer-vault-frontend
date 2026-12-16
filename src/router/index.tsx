@@ -193,6 +193,20 @@ const router = createBrowserRouter([
             ),
           },
           {
+            /* Deep links to a single note ride in the path, Notion-style:
+               /notes/<32-hex> and /notes/<view>/<32-hex>. The static view
+               routes above still win for their exact paths; anything else
+               under /notes renders the same NotesPage and the notes module
+               reconciles the id with its store
+               (modules/notes/hooks/useNotesView). */
+            path: '/notes/*',
+            element: (
+              <Suspense fallback={<SuspenseFallback />}>
+                <NotesPage />
+              </Suspense>
+            ),
+          },
+          {
             path: ROUTES.SETTINGS,
             element: (
               <Suspense fallback={<SuspenseFallback />}>

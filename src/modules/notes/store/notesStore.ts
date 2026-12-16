@@ -159,15 +159,34 @@ export async function flushNotes(): Promise<void> {
     })
   } catch (error) {
     if (error instanceof SealedSyncConflictError) {
-      // Another device is ahead: the server list wins. Drop the stale
-      // local queue and reload instead of retrying into the same wall.
-      useNotesStore.setState({ dirtyIds: [], pendingDeletes: [] })
+      /* Another device is ahead. The authoritative list is reloaded, and
+         then the failed batch is REBASED on top of it: every record keeps
+         its local content (title, tags, body — the user just typed it) but
+         takes the server's revision + 1, and the batch is requeued. The
+         old path dropped the queue and let the reload overwrite it, which
+         silently reverted whatever was typed seconds before the conflict
+         — a tag that "sometimes doesn't stick". Notes the server no
+         longer has re-INSERT on the next push (unknown ids are upserted
+         server-side). */
+      useNotesStore.setState({ dirtyIds: [] })
       await useNotesStore.getState().rehydrate()
-      useNotesStore.setState({
-        saveStatus: 'saved',
-        saveError: null,
-        lastSavedAt: new Date().toISOString(),
+      const fresh = useNotesStore.getState()
+      const serverRevision = new Map(fresh.notes.map((note) => [note.id, note.revision]))
+      const rebased = changed.map((note) => {
+        const server = serverRevision.get(note.id)
+        return server === undefined ? note : { ...note, revision: server + 1 }
       })
+      const rebasedById = new Map(rebased.map((note) => [note.id, note]))
+      const known = new Set(fresh.notes.map((note) => note.id))
+      const carried = rebased.filter((note) => !known.has(note.id))
+      useNotesStore.setState({
+        notes: [...fresh.notes.map((note) => rebasedById.get(note.id) ?? note), ...carried],
+        dirtyIds: [...new Set([...rebased.map((note) => note.id), ...fresh.dirtyIds])],
+        pendingDeletes: [...new Set([...removed, ...fresh.pendingDeletes])],
+        saveStatus: 'saving',
+        saveError: null,
+      })
+      schedulePersist()
       return
     }
     const quota = error instanceof DOMException && error.name === 'QuotaExceededError'

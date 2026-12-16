@@ -29,12 +29,15 @@ export interface SealedSyncConfig {
 
 /** Thrown when the server rejects a push because another device is ahead. */
 export class SealedSyncConflictError extends Error {
-  constructor(
-    public readonly resourcePath: string,
-    message = 'The server has newer data for this account.'
-  ) {
+  readonly resourcePath: string
+
+  constructor(resourcePath: string, message = 'The server has newer data for this account.') {
     super(message)
     this.name = 'SealedSyncConflictError'
+    // Plain field assignment (NOT a constructor parameter property): the
+    // project compiles with `erasableSyntaxOnly`, where TypeScript-only
+    // parameter properties are rejected (TS1294).
+    this.resourcePath = resourcePath
   }
 }
 

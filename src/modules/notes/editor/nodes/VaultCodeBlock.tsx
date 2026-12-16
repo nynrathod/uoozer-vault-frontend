@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Copy } from 'lucide-react'
-import CodeBlock from '@tiptap/extension-code-block'
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
+import { common, createLowlight } from 'lowlight'
 import { TextSelection } from '@tiptap/pm/state'
 import {
   ReactNodeViewRenderer,
@@ -9,6 +10,15 @@ import {
   type NodeViewProps,
 } from '@tiptap/react'
 import { NOTE_COPY_FEEDBACK_MS } from '../../constants'
+
+/* One lowlight instance for the whole notes module: the `common` preset
+   (37 grammars) covers every language the picker offers, and the jsx/tsx
+   names alias onto the javascript/typescript grammars so those picks light
+   up too. Tokens arrive as hljs-* decoration classes — §27 of notes.css
+   paints ONLY their colors (no background ever changes). */
+const lowlight = createLowlight(common)
+lowlight.registerAlias('javascript', ['jsx'])
+lowlight.registerAlias('typescript', ['tsx'])
 
 const LANGUAGES = [
   'typescript',
@@ -203,14 +213,10 @@ function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
   )
 }
 
-export const VaultCodeBlock = CodeBlock.extend({
+export const VaultCodeBlock = CodeBlockLowlight.extend({
   addOptions() {
-    // Escapable like tiptap's defaults: ↓ at the last line, ↑ at the first
-    // line and a triple-↵ all exit to a paragraph. The previous config had
-    // EVERY exit turned off (arrows + Enter) with a caret that rendered
-    // outside the block — the block was a trap you could not type into or
-    // leave.
     return {
+      lowlight,
       languageClassPrefix: 'language-',
       exitOnTripleEnter: true,
       exitOnArrowDown: true,

@@ -1,12 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Image as ImageIcon, Palette, RotateCcw, Smile, X } from 'lucide-react'
+import { Smile, X } from 'lucide-react'
 import { cn } from '@lib/utils'
 import { useNotesStore } from '../../store/notesStore'
 import { kindLocksTypography, NOTE_KIND_OPTIONS, PAGE_BACKGROUND_OPTIONS } from '../../data/pageStyles'
 import { DEFAULT_PAGE_STYLE } from '../../types'
 import type { NoteKind, PageBackground } from '../../types'
-import { NoteCover } from '../NoteCover'
 
 /**
  * Page style — the ONE place a page changes its whole look. Opens only from
@@ -39,7 +38,6 @@ export function NotePageStyleMenu({
   const setNoteKind = useNotesStore((state) => state.setNoteKind)
   const setIcon = useNotesStore((state) => state.setIcon)
   const rootRef = useRef<HTMLDivElement>(null)
-  const iconTileRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -68,9 +66,9 @@ export function NotePageStyleMenu({
       role="dialog"
       aria-label="Page style"
     >
-      {/*── Header: title + close (Escape and outside click also close) ── */}
+      {/*── Header: bold title + close (per the Notes-Pickers sheet — no
+          glyph in front of the title; Escape and outside click also close) ── */}
       <div className="note-style-head">
-        <Palette className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
         <span className="note-style-title">Page style</span>
         <button
           type="button"
@@ -110,25 +108,19 @@ export function NotePageStyleMenu({
           ))}
         </div>
 
-        {/*── Icon ── */}
-        <div className="note-style-row">
-          <span
-            ref={iconTileRef}
-            className="note-style-tile is-icon"
-            title="Change icon"
-            onClick={(event) => {
-              if (onPickIcon) onPickIcon(event.currentTarget)
-            }}
-          >
-            {note.icon ?? (
-              <Smile className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
-            )}
-          </span>
+        {/*── Icon — the current emoji inline at 18px, Change opens the
+             shared picker (per the sheet; no tile behind it) ── */}
+        <div className="note-style-row is-section">
           <span className="note-style-row-name">Icon</span>
+          <span className="note-style-icon" aria-hidden="true">
+            {note.icon ?? <Smile className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />}
+          </span>
           <button
             type="button"
             className="note-style-mini"
-            onClick={() => iconTileRef.current?.click()}
+            onClick={(event) => {
+              if (onPickIcon) onPickIcon(event.currentTarget)
+            }}
           >
             Change
           </button>
@@ -145,14 +137,7 @@ export function NotePageStyleMenu({
 
         {/*── Cover (change/remove both reachable; upload lives in the
              cover sheet this opens — keep the style sheet short) ── */}
-        <div className="note-style-row">
-          <span className="note-style-tile is-cover" title="Cover">
-            {style.cover ? (
-              <NoteCover value={style.cover} className="note-style-cover-thumb" />
-            ) : (
-              <ImageIcon className="h-[15px] w-[15px]" strokeWidth={1.6} aria-hidden="true" />
-            )}
-          </span>
+        <div className="note-style-row is-section">
           <span className="note-style-row-name">Cover</span>
           <button
             type="button"
@@ -268,7 +253,8 @@ export function NotePageStyleMenu({
         </button>
       </div>
 
-      {/*── Reset — one tap back to the default style ── */}
+      {/*── Reset — one tap back to the default style (text-only, per the
+          sheet: no glyph) ── */}
       <div className="note-style-foot">
         <button
           type="button"
@@ -277,7 +263,6 @@ export function NotePageStyleMenu({
             setPageStyle(note.id, { ...DEFAULT_PAGE_STYLE, kind: 'paper' })
           }
         >
-          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
           Reset to default
         </button>
       </div>

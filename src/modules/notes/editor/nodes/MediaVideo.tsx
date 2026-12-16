@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { mergeAttributes, Node as TiptapNode } from '@tiptap/core'
-import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2, X } from 'lucide-react'
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
+import {
+  isVaultUploadReady,
+  resolveNoteAssetUrl,
+  seedNoteAssetUrl,
+  takePendingNoteFile,
+  uploadNoteAsset,
+} from '../../services/notesMedia'
+import { noteUiBus } from '../../bus'
 
 type PickerTab = 'upload' | 'link'
 
@@ -31,13 +39,12 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const caption = String(node.attrs.caption ?? '')
   const align = String(node.attrs.align ?? 'left')
   const storedWidth = typeof node.attrs.width === 'number' ? (node.attrs.width as number) : null
+  const vaultFileId = typeof node.attrs.vaultFileId === 'string' ? (node.attrs.vaultFileId as string) : null
+  const vaultVersionId =
+    typeof node.attrs.vaultVersionId === 'string' ? (node.attrs.vaultVersionId as string) : null
 
-  const hasVideo = Boolean(src)
+  const hasVideo = Boolean(src) || Boolean(vaultFileId)
 
-  /* Same fixed behaviour as the image block: the picker opens ONCE, only
-     when the block was just inserted (node-selected on mount). Loading a
-     saved note with an empty video block shows the quiet “Add a video”
-     pill — never a popup. Escape removes the empty block. */
   const [pickerOpen, setPickerOpen] = useState(() => !hasVideo && Boolean(selected))
   const [pickerTab, setPickerTab] = useState<PickerTab>('upload')
   const [linkDraft, setLinkDraft] = useState('')
@@ -45,8 +52,11 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const [captionDraft, setCaptionDraft] = useState(caption)
   const [duration, setDuration] = useState(String(node.attrs.duration ?? ''))
   const [liveWidth, setLiveWidth] = useState<number | null>(null)
+  const [upload, setUpload] = useState<{ name: string; progress: number; status?: string } | null>(null)
+  const [assetUrl, setAssetUrl] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const pickerRef = useRef<HTMLDivElement | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const dragRef = useRef<{
     startWidth: number
     startX: number
@@ -54,13 +64,19 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
     moved: boolean
   } | null>(null)
 
-  /* Close the picker on outside interaction; Escape REMOVES the empty
-     video block (nothing is mandatory). */
+  const displaySrc = src || assetUrl
+
+  /* Notion behaviour: a video block inserted WITHOUT a source opens its
+     picker once, on insert. From there the picker behaves EXACTLY like the
+     image picker: an outside click or Escape simply closes it — nothing
+     forces an upload — and Escape on an empty block removes the block. The
+     quiet “Add a video” pill remains if it was dismissed. */
+
+  /* Close the picker on outside interaction. */
   useEffect(() => {
     if (!pickerOpen) return
     const onDown = (event: MouseEvent) => {
-      const target = event.target as globalThis.Node | null
-      if (!target) return
+      const target = event.target as globalThis.Node
       if (pickerRef.current && !pickerRef.current.contains(target)) setPickerOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
@@ -80,10 +96,89 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   /* Keep the caption draft in sync when attrs change externally. */
   useEffect(() => setCaptionDraft(caption), [caption])
 
+  /** One file through the vault's zero-knowledge engine; signed-out
+   *  sessions keep the old session object URL so previewing still works. */
+  const ingestFile = async (file: File) => {
+    setPickerOpen(false)
+    setUpload({ name: file.name, progress: 0 })
+    const controller = new AbortController()
+    abortRef.current = controller
+    try {
+      if (isVaultUploadReady()) {
+        const handle = await uploadNoteAsset(file, {
+          signal: controller.signal,
+          onProgress: (fraction) => {
+            setUpload((current) =>
+              current
+                ? { name: current.name, progress: Math.max(2, Math.round(fraction * 100)) }
+                : current
+            )
+          },
+        })
+        if (handle) {
+          seedNoteAssetUrl(handle.fileId, handle.versionId, URL.createObjectURL(file))
+          setAssetUrl(null)
+          updateAttributes({
+            vaultFileId: handle.fileId,
+            vaultVersionId: handle.versionId,
+            pendingUploadId: null,
+            title: String(node.attrs.title ?? '') || file.name,
+          })
+          setUpload(null)
+          abortRef.current = null
+          return
+        }
+      }
+      // Signed out: session-only object URL (as before).
+      applySource(URL.createObjectURL(file), file.name)
+      setUpload(null)
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        noteUiBus.emit({
+          type: 'notify',
+          tone: 'error',
+          message: error instanceof Error ? error.message : 'That video could not be uploaded.',
+        })
+      }
+      setUpload(null)
+      if (!hasVideo) deleteNode()
+    } finally {
+      abortRef.current = null
+    }
+  }
+
+  /* Claim a pending file left by the insert command (picker/drop). */
+  useEffect(() => {
+    const pendingId = typeof node.attrs.pendingUploadId === 'string' ? node.attrs.pendingUploadId : null
+    if (!pendingId || upload) return
+    const file = takePendingNoteFile(pendingId)
+    if (file) void ingestFile(file)
+    else {
+      try {
+        updateAttributes({ pendingUploadId: null })
+      } catch {
+        /* node view gone (note switched) */
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot claim on mount
+  }, [])
+
+  /* Vault-backed src: decrypt once, render. */
+  useEffect(() => {
+    if (src || !vaultFileId || assetUrl) return
+    let alive = true
+    void resolveNoteAssetUrl(vaultFileId, vaultVersionId).then((url) => {
+      if (alive) setAssetUrl(url)
+    })
+    return () => {
+      alive = false
+    }
+  }, [src, vaultFileId, vaultVersionId, assetUrl])
+
   /* Duration read live from the metadata, persisted once. */
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !src) return
+    if (!video || !displaySrc) return
     const onMeta = () => {
       const seconds = Math.round(video.duration)
       if (Number.isFinite(seconds) && seconds > 0) {
@@ -95,10 +190,17 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
     video.addEventListener('loadedmetadata', onMeta)
     return () => video.removeEventListener('loadedmetadata', onMeta)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- write-once commit
-  }, [src])
+  }, [displaySrc])
 
   const applySource = (next: string, title?: string) => {
-    updateAttributes({ src: next, title: title ?? String(node.attrs.title ?? ''), caption })
+    updateAttributes({
+      src: next,
+      vaultFileId: null,
+      vaultVersionId: null,
+      title: title ?? String(node.attrs.title ?? ''),
+      caption,
+    })
+    setAssetUrl(null)
     setPickerOpen(false)
     setLinkDraft('')
     setLinkError(false)
@@ -111,7 +213,7 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
     input.onchange = () => {
       const file = input.files?.[0]
       if (!file || !file.type.startsWith('video/')) return
-      applySource(URL.createObjectURL(file), file.name)
+      void ingestFile(file)
     }
     input.click()
   }
@@ -126,8 +228,9 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   }
 
   const downloadVideo = () => {
+    if (!displaySrc) return
     const link = document.createElement('a')
-    link.href = src
+    link.href = displaySrc
     link.download = String(node.attrs.title || 'video') || 'video'
     link.click()
   }
@@ -179,19 +282,128 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
     if (captionDraft !== caption) updateAttributes({ caption: captionDraft })
   }
 
+  /* The SAME picker sheet renders for the empty pill AND for Replace —
+     one definition, two anchors (below the block either way). */
+  const picker = pickerOpen && (
+        <div
+          className="note-media-picker"
+          ref={pickerRef}
+          role="dialog"
+          aria-label="Add a video"
+        >
+          <div className="note-media-picker-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pickerTab === 'upload'}
+              className={`note-media-picker-tab${pickerTab === 'upload' ? 'is-active' : ''}`}
+              onClick={() => {
+                setPickerTab('upload')
+                setLinkError(false)
+              }}
+            >
+              Upload
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pickerTab === 'link'}
+              className={`note-media-picker-tab${pickerTab === 'link' ? 'is-active' : ''}`}
+              onClick={() => {
+                setPickerTab('link')
+                setLinkError(false)
+              }}
+            >
+              Link
+            </button>
+          </div>
+
+          {pickerTab === 'upload' && (
+            <div className="note-media-picker-body">
+              <button type="button" className="note-media-picker-primary" onClick={pickFile}>
+                Upload file
+              </button>
+            </div>
+          )}
+
+          {pickerTab === 'link' && (
+            <div className="note-media-picker-body">
+              <input
+                className="note-media-picker-input"
+                value={linkDraft}
+                onChange={(event) => {
+                  setLinkDraft(event.target.value)
+                  setLinkError(false)
+                }}
+                onKeyDown={(event) => {
+                  event.stopPropagation()
+                  if (event.key === 'Enter') insertLink()
+                }}
+                placeholder="Paste a video link…"
+                aria-label="Video URL"
+                spellCheck={false}
+                autoFocus
+              />
+              <button type="button" className="note-media-picker-primary" onClick={insertLink}>
+                Create embed
+              </button>
+            </div>
+          )}
+
+          {linkError && (
+            <p className="note-media-picker-error">
+              That does not look like a link — try https://…
+            </p>
+          )}
+        </div>
+  )
+
+  /* Uploading — the same engine bar as images (Notes-Pickers sheet). */
+  if (upload) {
+    return (
+      <NodeViewWrapper className="note-media" contentEditable={false} data-drag-handle>
+        <div className="note-media-upload" data-selected={selected ? 'true' : 'false'}>
+          <VideoGlyph />
+          <span className="note-media-upload-name">{upload.name}</span>
+          <span className="note-media-upload-status">{upload.status ?? 'Encrypting and uploading'}</span>
+          <button
+            type="button"
+            className="note-media-upload-cancel"
+            aria-label="Cancel upload"
+            title="Cancel upload"
+            onClick={() => abortRef.current?.abort()}
+          >
+            <X className="h-4 w-4" strokeWidth={2} />
+          </button>
+          <i
+            className="note-media-upload-bar"
+            aria-hidden="true"
+            style={{ width: `${Math.max(4, upload.progress)}%` }}
+          />
+        </div>
+      </NodeViewWrapper>
+    )
+  }
+
   return (
     <NodeViewWrapper className="note-media" data-drag-handle>
       {hasVideo ? (
-        <>
+        <div className="note-media-shell">
           <div className={`note-media-frame ${alignClass} ${selected ? 'is-selected' : ''}`}>
-            <video
-              ref={videoRef}
-              src={src}
-              controls
-              className="note-media-video"
-              style={width !== null ? { width: `${width}px` } : undefined}
-              draggable={false}
-            />
+          {displaySrc ? (
+              <video
+                ref={videoRef}
+                src={displaySrc}
+                controls
+                className="note-media-video"
+                style={width !== null ? { width: `${width}px` } : undefined}
+                draggable={false}
+              />
+            ) : (
+              <span className="note-media-resolving is-video" role="img" aria-label="Decrypting video">
+                <VideoGlyph />
+              </span>
+            )}
             {duration && <span className="note-video-time">{duration}</span>}
             <i
               className="note-media-edge is-left"
@@ -292,7 +504,8 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
               }
             }}
           />
-        </>
+          {picker}
+        </div>
       ) : (
         <div className="note-media-empty" contentEditable={false}>
           <button
@@ -307,79 +520,7 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
             Add a video
           </button>
 
-          {pickerOpen && (
-            <div
-              className="note-media-picker"
-              ref={pickerRef}
-              role="dialog"
-              aria-label="Add a video"
-            >
-              <div className="note-media-picker-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={pickerTab === 'upload'}
-                  className={`note-media-picker-tab${pickerTab === 'upload' ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setPickerTab('upload')
-                    setLinkError(false)
-                  }}
-                >
-                  Upload
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={pickerTab === 'link'}
-                  className={`note-media-picker-tab${pickerTab === 'link' ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setPickerTab('link')
-                    setLinkError(false)
-                  }}
-                >
-                  Link
-                </button>
-              </div>
-
-              {pickerTab === 'upload' && (
-                <div className="note-media-picker-body">
-                  <button type="button" className="note-media-picker-primary" onClick={pickFile}>
-                    Upload file
-                  </button>
-                </div>
-              )}
-
-              {pickerTab === 'link' && (
-                <div className="note-media-picker-body">
-                  <input
-                    className="note-media-picker-input"
-                    value={linkDraft}
-                    onChange={(event) => {
-                      setLinkDraft(event.target.value)
-                      setLinkError(false)
-                    }}
-                    onKeyDown={(event) => {
-                      event.stopPropagation()
-                      if (event.key === 'Enter') insertLink()
-                    }}
-                    placeholder="Paste a video link…"
-                    aria-label="Video URL"
-                    spellCheck={false}
-                    autoFocus
-                  />
-                  <button type="button" className="note-media-picker-primary" onClick={insertLink}>
-                    Create embed
-                  </button>
-                </div>
-              )}
-
-              {linkError && (
-                <p className="note-media-picker-error">
-                  That does not look like a link — try https://…
-                </p>
-              )}
-            </div>
-          )}
+          {picker}
         </div>
       )}
     </NodeViewWrapper>
@@ -399,6 +540,8 @@ export const MediaVideo = TiptapNode.create({
       caption: { default: '' },
       align: { default: 'left' },
       vaultFileId: { default: null },
+      vaultVersionId: { default: null },
+      pendingUploadId: { default: null },
       width: {
         default: null,
         rendered: false,

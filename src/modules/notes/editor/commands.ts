@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { formatBytes } from '@lib/utils'
 import { NOTE_IMAGE_BYTE_LIMIT } from '../constants'
+import { isVaultUploadReady, registerPendingNoteFile } from '../services/notesMedia'
 import { noteUiBus } from '../bus'
 import type { DividerVariant } from './nodes/DividerBlock'
 
@@ -54,29 +55,33 @@ export function insertImageFile(editor: Editor, file: File) {
     noteUiBus.emit({ type: 'notify', tone: 'error', message: 'Choose an image file.' })
     return
   }
-  if (file.size > NOTE_IMAGE_BYTE_LIMIT) {
+  // Vault unlocked → the real engine takes any size; device-only notes
+  // keep the small inline cap (the node view enforces it on fallback).
+  if (!isVaultUploadReady() && file.size > NOTE_IMAGE_BYTE_LIMIT) {
     noteUiBus.emit({
       type: 'notify',
       tone: 'error',
-      message: 'Images over 1.5 MB are skipped locally. Vault sync can take larger files later.',
+      message:
+        'Images over 1.5 MB need the vault unlocked — they sync as encrypted files once you sign in.',
     })
     return
   }
-  const reader = new FileReader()
-  reader.onerror = () => {
-    noteUiBus.emit({ type: 'notify', tone: 'error', message: 'That image could not be read.' })
-  }
-  reader.onload = () => {
-    editor
-      .chain()
-      .focus()
-      .insertContent({
-        type: 'mediaImage',
-        attrs: { src: String(reader.result ?? ''), caption: '', alt: file.name, vaultFileId: null },
-      })
-      .run()
-  }
-  reader.readAsDataURL(file)
+  const pendingUploadId = registerPendingNoteFile(file)
+  editor
+    .chain()
+    .focus()
+    .insertContent({
+      type: 'mediaImage',
+      attrs: {
+        src: '',
+        caption: '',
+        alt: file.name,
+        vaultFileId: null,
+        vaultVersionId: null,
+        pendingUploadId,
+      },
+    })
+    .run()
 }
 
 export function chooseImage(editor: Editor) {
@@ -117,6 +122,7 @@ export function chooseAudio(editor: Editor) {
       noteUiBus.emit({ type: 'notify', tone: 'error', message: 'Choose an audio file.' })
       return
     }
+    const pendingUploadId = registerPendingNoteFile(file)
     const probe = document.createElement('audio')
     probe.preload = 'metadata'
     probe.onloadedmetadata = () => {
@@ -128,8 +134,10 @@ export function chooseAudio(editor: Editor) {
           attrs: {
             title: file.name,
             duration: formatDuration(probe.duration),
-            src: URL.createObjectURL(file),
+            src: '',
             vaultFileId: null,
+            vaultVersionId: null,
+            pendingUploadId,
           },
         })
         .run()
@@ -140,7 +148,14 @@ export function chooseAudio(editor: Editor) {
         .focus()
         .insertContent({
           type: 'audioBlock',
-          attrs: { title: file.name, duration: '', src: '', vaultFileId: null },
+          attrs: {
+            title: file.name,
+            duration: '',
+            src: '',
+            vaultFileId: null,
+            vaultVersionId: null,
+            pendingUploadId,
+          },
         })
         .run()
     }
@@ -150,32 +165,26 @@ export function chooseAudio(editor: Editor) {
 
 export function chooseFile(editor: Editor) {
   pickFile('*/*', (file) => {
-    const isSmall = file.size <= NOTE_IMAGE_BYTE_LIMIT
-    const insert = (href: string | null) => {
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: 'fileBlock',
-          attrs: {
-            fileName: file.name,
-            sizeLabel: formatBytes(file.size),
-            mime: file.type,
-            href,
-          },
-        })
-        .run()
-    }
-    // Small files ride along as data URLs so Download works offline; larger
-    // ones insert as reference-only cards until vault sync exists.
-    if (!isSmall) {
-      insert(null)
-      return
-    }
-    const reader = new FileReader()
-    reader.onerror = () => insert(null)
-    reader.onload = () => insert(String(reader.result ?? ''))
-    reader.readAsDataURL(file)
+    // Real attachments ride the vault engine: the block claims the file
+    // and uploads it as an encrypted vault file (see FileBlock). The old
+    // inline data-URL shortcut is gone — no duplicated pipeline.
+    const pendingUploadId = registerPendingNoteFile(file)
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: 'fileBlock',
+        attrs: {
+          fileName: file.name,
+          sizeLabel: formatBytes(file.size),
+          mime: file.type,
+          href: null,
+          vaultFileId: null,
+          vaultVersionId: null,
+          pendingUploadId,
+        },
+      })
+      .run()
   })
 }
 

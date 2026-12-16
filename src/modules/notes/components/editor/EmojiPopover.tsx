@@ -1,18 +1,58 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { EMOJI_GROUPS } from './emojiData'
 
-const CARD_WIDTH = 312
-const CARD_MAX_HEIGHT = 296
+const CARD_WIDTH = 336
+const CARD_MAX_HEIGHT = 340
 const EDGE = 8
 
+/* Recently picked emojis (per device, plaintext — an emoji reveals nothing).
+ * Surfaces as the picker's first row, Notion-style. */
+const RECENT_EMOJI_KEY = 'uoozer.notes.recentEmoji.v1'
+const RECENT_EMOJI_MAX = 8
+
+function readRecentEmojis(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_EMOJI_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is string => typeof item === 'string').slice(0, RECENT_EMOJI_MAX)
+  } catch {
+    return []
+  }
+}
+
+function rememberEmoji(char: string): void {
+  try {
+    const next = [char, ...readRecentEmojis().filter((item) => item !== char)].slice(0, RECENT_EMOJI_MAX)
+    localStorage.setItem(RECENT_EMOJI_KEY, JSON.stringify(next))
+  } catch {
+    /* the mirror is an optimization and must never surface errors */
+  }
+}
+
+/* The skin-tone flyout: 6 variants (default + 5 tones) × 32px + padding. */
+const VARIANTS_WIDTH = 6 * 32 + 5 * 2 + 2 * 5 + 2
+const VARIANTS_HEIGHT = 32 + 2 * 5 + 2
+
+/* Hover opens the flyout ONLY through the little caret in the corner — the
+   Notion pattern: the emoji body always inserts, the caret is the “I want a
+   different tone” affordance, so tones appear exactly when someone wants
+   them. Once open, the flyout follows with a short grace so the pointer can
+   travel up into it. On touch there is no caret: press-and-hold owns the
+   tone variants instead. */
+const HOVER_GRACE_MS = 180
+const HOLD_MS = 420
+
 /* ============================================================================
- * SKIN TONES — Notion/Apple-style tone variants, no package needed.
+ * SKIN TONES — Notion-style, per emoji.
  *
  * Most "people" emojis accept a Fitzpatrick skin-tone modifier
- * (U+1F3FB light … U+1F3FF dark). The picker stores the chosen tone
- * (localStorage, so it sticks between sessions) and every pick applies it
- * to the emoji automatically. Emojis that cannot take a tone (hearts,
+ * (U+1F3FB light … U+1F3FF dark). Hovering (desktop) or press-and-holding
+ * (touch) such an emoji opens a small flyout with the emoji in all six
+ * tones — exactly the pattern Notion uses. A tiny corner dot on the emoji
+ * hints that variants exist. Emojis that cannot take a tone (hearts,
  * animals, objects…) pass through unchanged.
  * ==========================================================================*/
 
@@ -92,29 +132,19 @@ export function applySkinTone(char: string, tone: number): string {
   return out
 }
 
-const TONE_STORAGE_KEY = 'uoozer.notes.emoji-tone'
-const TONE_OPTIONS = [
-  { tone: 0, label: 'Default tone', chip: null as string | null },
-  { tone: 1, label: 'Light tone', chip: '\u{1F590}\u{FE0F}\u{1F3FB}' },
-  { tone: 2, label: 'Medium-light tone', chip: '\u{1F590}\u{FE0F}\u{1F3FC}' },
-  { tone: 3, label: 'Medium tone', chip: '\u{1F590}\u{FE0F}\u{1F3FD}' },
-  { tone: 4, label: 'Medium-dark tone', chip: '\u{1F590}\u{FE0F}\u{1F3FE}' },
-  { tone: 5, label: 'Dark tone', chip: '\u{1F590}\u{FE0F}\u{1F3FF}' },
-]
+/** The six variants a tone-capable emoji offers: base + 5 Fitzpatrick tones. */
+const TONE_LABELS = ['Default', 'Light', 'Medium light', 'Medium', 'Medium dark', 'Dark']
 
-function readStoredTone(): number {
-  try {
-    const stored = Number.parseInt(window.localStorage.getItem(TONE_STORAGE_KEY) ?? '0', 10)
-    return Number.isFinite(stored) && stored >= 0 && stored <= 5 ? stored : 0
-  } catch {
-    return 0
-  }
+interface VariantAnchor {
+  char: string
+  x: number
+  y: number
 }
 
 export interface EmojiPopoverProps {
   open: boolean
   onClose: () => void
-  /** Receives the picked emoji character (tone already applied). */
+  /** Receives the picked emoji character (tone applied when a variant was used). */
   onSelect: (char: string) => void
   /** Offered when set (e.g. "Remove icon"). */
   onRemove?: () => void
@@ -133,42 +163,106 @@ export function EmojiPopover({
   label = 'Emoji picker',
 }: EmojiPopoverProps) {
   const rootRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const [tone, setTone] = useState<number>(readStoredTone)
   /* The full grid is heavy (hundreds of buttons). The shell paints on the
      first frame, the grid lands on the next — the panel opens instantly
      instead of freezing the press. */
   const [ready, setReady] = useState(false)
+  /* The recent row re-reads on every open so two open pickers never show
+     stale copies. */
+  const [recent, setRecent] = useState<string[]>([])
   useEffect(() => {
     if (!open) {
       setReady(false)
       return
     }
+    setRecent(readRecentEmojis())
     const frame = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(frame)
   }, [open])
 
-  const chooseTone = (next: number) => {
-    setTone(next)
-    try {
-      window.localStorage.setItem(TONE_STORAGE_KEY, String(next))
-    } catch {
-      /* storage blocked — the choice still holds for this session */
-    }
+  /* ---- skin-tone flyout state ------------------------------------------ */
+  const [flyout, setFlyout] = useState<VariantAnchor | null>(null)
+  const flyoutRef = useRef<VariantAnchor | null>(null)
+  flyoutRef.current = flyout
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /* A long-press that opened the flyout swallows the click that follows it. */
+  const suppressClickRef = useRef(false)
+  /* Hover flyouts are a fine-pointer feature. On touch, synthetic
+     mouseenter/leave pairs would open the flyout and instantly snap it
+     shut — there, press-and-hold owns the tone variants instead. */
+  const canHover = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+    []
+  )
+
+  const clearTimers = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current)
+    closeTimerRef.current = null
+    touchTimerRef.current = null
   }
 
+  const closeFlyout = () => {
+    clearTimers()
+    setFlyout(null)
+  }
+
+  const openFlyout = (char: string, button: HTMLElement) => {
+    const rootRect = rootRef.current?.getBoundingClientRect()
+    const rect = button.getBoundingClientRect()
+    if (!rootRect || !rect) return
+    let x = rect.left - rootRect.left + rect.width / 2 - VARIANTS_WIDTH / 2
+    const rootInnerWidth = rootRect.width - 4
+    x = Math.max(2, Math.min(x, rootInnerWidth - VARIANTS_WIDTH))
+    const aboveY = rect.top - rootRect.top - VARIANTS_HEIGHT - 4
+    const y = aboveY >= 2 ? aboveY : rect.bottom - rootRect.top + 4
+    clearTimers()
+    setFlyout({ char, x, y })
+  }
+
+  const hoverEmoji = (char: string, button: HTMLElement) => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = null
+    // Hovering the caret of another tone-capable emoji while a flyout is
+    // open just moves it — the user is clearly shopping for tones.
+    if (flyoutRef.current) openFlyout(char, button)
+  }
+
+  const leaveEmoji = () => {
+    if (!flyoutRef.current) return
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null
+      setFlyout(null)
+    }, HOVER_GRACE_MS)
+  }
+
+  // A new search rebuilds the grid: any open flyout points at a dead button.
+  useEffect(() => {
+    closeFlyout()
+  }, [query])
+
+  /* Multi-word search: every word must match somewhere in the emoji's
+     name ("heart eyes" finds 😍). No query → the full catalog. */
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return EMOJI_GROUPS
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    if (!tokens.length) return EMOJI_GROUPS
     return EMOJI_GROUPS.map((group) => ({
       name: group.name,
-      emojis: group.emojis.filter(([, name]) => name.includes(q)),
+      emojis: group.emojis.filter(([, name]) => tokens.every((token) => name.includes(token))),
     })).filter((group) => group.emojis.length > 0)
   }, [query])
 
   useEffect(() => {
     if (!open) {
       setQuery('')
+      clearTimers()
+      setFlyout(null)
       return
     }
     const onDocDown = (event: MouseEvent) => {
@@ -176,10 +270,13 @@ export function EmojiPopover({
       if (!rootRef.current?.contains(target) && !anchorEl?.contains(target)) onClose()
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      if (flyoutRef.current) {
+        closeFlyout() // first Escape dismisses the tone flyout only
+        return
       }
+      onClose()
     }
     document.addEventListener('mousedown', onDocDown)
     window.addEventListener('keydown', onKey, true)
@@ -206,6 +303,12 @@ export function EmojiPopover({
     top = openUp ? Math.max(EDGE, rect.top - CARD_MAX_HEIGHT - 10) : rect.bottom + 8
   }
 
+  const pick = (char: string) => {
+    rememberEmoji(char)
+    onSelect(char)
+    onClose()
+  }
+
   return (
     <div
       ref={rootRef}
@@ -213,75 +316,24 @@ export function EmojiPopover({
       style={{ top, left, maxHeight: CARD_MAX_HEIGHT }}
       role="dialog"
       aria-label={label}
+      /* stopPropagation (NOT preventDefault — that would swallow the
+         search field's click-to-focus): keeps the outside-press listener
+         from misfiring while everything inside stays clickable. */
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <div className="note-emoji-search">
-        <Search className="text-muted-foreground h-3.5 w-3.5" />
-        <input
-          autoFocus
-          value={query}
-          placeholder="Search emoji…"
-          aria-label="Search emoji"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      <div className="note-emoji-groups">
-        {!ready && <p className="text-muted-foreground px-1 py-6 text-center text-[12px]">…</p>}
-        {ready && filtered.length === 0 && (
-          <p className="text-muted-foreground px-1 py-6 text-center text-[12px]">
-            No matching emoji
-          </p>
-        )}
-        {ready &&
-          filtered.map((group) => (
-            <div key={group.name} className="note-emoji-group">
-              <p className="note-emoji-group-title">{group.name}</p>
-              <div className="note-emoji-grid">
-                {group.emojis.map(([char, name]) => (
-                  <button
-                    key={`${group.name}-${name}`}
-                    type="button"
-                    title={name}
-                    aria-label={name}
-                    className="note-emoji-item"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      onSelect(applySkinTone(char, tone))
-                      onClose()
-                    }}
-                  >
-                    {char}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-      </div>
-      <div className="note-emoji-foot">
-        <div className="note-emoji-tones" role="radiogroup" aria-label="Emoji skin tone">
-          {TONE_OPTIONS.map((option) => (
-            <button
-              key={option.tone}
-              type="button"
-              role="radio"
-              aria-checked={tone === option.tone}
-              title={option.label}
-              aria-label={option.label}
-              className={`note-emoji-tone${tone === option.tone ? ' is-active' : ''}`}
-              onClick={() => chooseTone(option.tone)}
-            >
-              {option.chip ? (
-                option.chip
-              ) : (
-                <span className="note-emoji-tone-dot" aria-hidden="true" />
-              )}
-            </button>
-          ))}
-        </div>
+      {/* Tabs — Emoji active on the left, Remove right-aligned (per the
+          Notes-Pickers sheet). The Remove button used to be a footer row. */}
+      <div className="note-emoji-tabs" role="tablist" aria-label="Icon picker">
+        <button type="button" role="tab" aria-selected="true" className="note-emoji-tab is-active">
+          Emoji
+        </button>
+        <span className="flex-1" aria-hidden="true" />
         {onRemove && (
           <button
             type="button"
-            className="note-emoji-remove"
+            role="tab"
+            aria-selected="false"
+            className="note-emoji-tab is-remove"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               onRemove()
@@ -292,6 +344,203 @@ export function EmojiPopover({
           </button>
         )}
       </div>
+      <div className="note-emoji-search">
+        <Search className="text-muted-foreground h-4 w-4" />
+        <input
+          ref={inputRef}
+          autoFocus
+          value={query}
+          placeholder="Search emoji…"
+          aria-label="Search emoji"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            className="note-emoji-clear"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery('')
+              inputRef.current?.focus()
+            }}
+          >
+            <X className="h-3 w-3" strokeWidth={2.2} />
+          </button>
+        )}
+      </div>
+      <div
+        className="note-emoji-groups"
+        onScroll={closeFlyout}
+        /* Tapping empty grid space (touch) dismisses an open flyout; the
+           buttons' own clicks handle themselves first. */
+        onClick={() => {
+          if (flyoutRef.current) closeFlyout()
+        }}
+      >
+        {!ready && <p className="text-muted-foreground px-1 py-6 text-center text-[12px]">…</p>}
+        {ready && filtered.length === 0 && !recent.length && (
+          <p className="text-muted-foreground px-1 py-6 text-center text-[12px]">
+            No matching emoji
+          </p>
+        )}
+        {ready && !query.trim() && recent.length > 0 && (
+          <div className="note-emoji-group">
+            <p className="note-emoji-group-title">Recent</p>
+            <div className="note-emoji-grid">
+              {recent.map((char) => (
+                <button
+                  key={`recent-${char}`}
+                  type="button"
+                  title="Recent"
+                  aria-label="Recent emoji"
+                  className="note-emoji-item"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pick(char)}
+                >
+                  {char}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {ready &&
+          filtered.map((group) => (
+            <div key={group.name} className="note-emoji-group">
+              <p className="note-emoji-group-title">{group.name}</p>
+              <div className="note-emoji-grid">
+                {group.emojis.map(([char, name]) => {
+                  const capable = supportsSkinTone(char)
+                  return (
+                    <button
+                      key={`${group.name}-${name}`}
+                      type="button"
+                      title={name}
+                      aria-label={capable ? `${name} — hold for skin tones` : name}
+                      aria-haspopup={capable ? 'dialog' : undefined}
+                      className={`note-emoji-item${capable ? ' has-tone' : ''}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseLeave={capable && canHover ? leaveEmoji : undefined}
+                      onTouchStart={
+                        capable
+                          ? (event) => {
+                              const button = event.currentTarget
+                              if (touchTimerRef.current) clearTimeout(touchTimerRef.current)
+                              touchTimerRef.current = setTimeout(() => {
+                                touchTimerRef.current = null
+                                suppressClickRef.current = true
+                                openFlyout(char, button)
+                              }, HOLD_MS)
+                            }
+                          : undefined
+                      }
+                      onTouchMove={() => {
+                        if (touchTimerRef.current) {
+                          clearTimeout(touchTimerRef.current)
+                          touchTimerRef.current = null
+                        }
+                      }}
+                      onTouchEnd={() => {
+                        if (touchTimerRef.current) {
+                          clearTimeout(touchTimerRef.current)
+                          touchTimerRef.current = null
+                        }
+                      }}
+                      onContextMenu={
+                        capable
+                          ? (event) => {
+                              // Long-press on touch also raises the browser's
+                              // callout menu — ours is the only one wanted.
+                              if (suppressClickRef.current) event.preventDefault()
+                            }
+                          : undefined
+                      }
+                      onClick={(event) => {
+                        if (suppressClickRef.current) {
+                          // the tap that ended a press-and-hold: keep the
+                          // flyout open, eat the click
+                          suppressClickRef.current = false
+                          event.stopPropagation()
+                          return
+                        }
+                        closeFlyout()
+                        pick(char)
+                      }}
+                    >
+                      {char}
+                      {capable && canHover && (
+                        /* The tone caret — Notion's tiny corner affordance.
+                           The emoji body inserts on click; only the caret
+                           opens the tone flyout. */
+                        <span
+                          className="note-tone-caret"
+                          role="button"
+                          aria-label={`${name} — skin tones`}
+                          onMouseDown={(event) => {
+                            event.preventDefault()
+                            event.stopPropagation()
+                          }}
+                          onMouseEnter={(event) => hoverEmoji(char, event.currentTarget)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            openFlyout(char, event.currentTarget)
+                          }}
+                        >
+                          <svg
+                            width="7"
+                            height="7"
+                            viewBox="0 0 10 6"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M1.5 1.5 5 4.5 8.5 1.5" />
+                          </svg>
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+      </div>
+      {flyout && (
+        <div
+          className="note-emoji-variants"
+          role="group"
+          aria-label={`Skin tones for ${flyout.char}`}
+          style={{ left: flyout.x, top: flyout.y }}
+          onMouseEnter={() => {
+            if (closeTimerRef.current) {
+              clearTimeout(closeTimerRef.current)
+              closeTimerRef.current = null
+            }
+          }}
+          onMouseLeave={closeFlyout}
+        >
+          {[0, 1, 2, 3, 4, 5].map((tone) => {
+            const variant = tone === 0 ? flyout.char : applySkinTone(flyout.char, tone)
+            return (
+              <button
+                key={tone}
+                type="button"
+                title={TONE_LABELS[tone]}
+                aria-label={`${TONE_LABELS[tone]} tone`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  suppressClickRef.current = false
+                  pick(variant)
+                }}
+              >
+                {variant}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

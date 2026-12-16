@@ -97,11 +97,16 @@ export function noteCounts(notes: NoteRecord[]) {
   }
 }
 
-/** Route pathname → view. Routes live in @lib/constants. */
+/** Route pathname → view. Routes live in @lib/constants.
+ *  Segment-based so a trailing note id can ride in the path:
+ *  /notes, /notes/<id>, /notes/starred, /notes/starred/<id> … all parse.
+ *  (A 32-hex id can never collide with a view name.) */
 export function viewFromPath(pathname: string): NoteView {
-  if (pathname.endsWith('/trash')) return 'trash'
-  if (pathname.endsWith('/starred')) return 'starred'
-  if (pathname.endsWith('/pinned')) return 'pinned'
+  for (const segment of pathname.split('/')) {
+    if (segment === 'trash') return 'trash'
+    if (segment === 'starred') return 'starred'
+    if (segment === 'pinned') return 'pinned'
+  }
   return 'all'
 }
 

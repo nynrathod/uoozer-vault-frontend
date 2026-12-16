@@ -440,13 +440,17 @@ function NoteScreen({
                   <TitleInput note={note} />
                 </div>
               )}
-              {kind === 'writer' && (
-                <p className="note-writer-date">{formatDate(note.updatedAt)}</p>
-              )}
+              {kind === 'writer' && <p className="note-writer-date">{formatDate(note.updatedAt)}</p>}
               {kind === 'writer' && <TitleInput note={note} />}
               {metaRow}
               {pageActions}
               <NoteEditorSurface />
+              {/* The dock + word count sit IN FLOW at the end of the
+                  writer column (desktop): they overlay nothing — the old
+                  window-pinned absolutes covered the last lines and the
+                  app's bottom bar, and the content could never scroll
+                  clear of them. */}
+              {kind === 'writer' && !isMobile && <WriterDock note={note} />}
             </div>
           )}
 
@@ -458,9 +462,10 @@ function NoteScreen({
           <BlockSelection />
           {/* Kind docks are DESKTOP chrome — on phones the one bottom bar
               is the default accessory bar (MobileFormatBar); a floating
-              dock on top of it only ever collided with it. */}
+              dock on top of it only ever collided with it. The writer's
+              dock moved INTO its column (see above); the pad tray and the
+              playful dock stay floating as designed. */}
           {kind === 'notepad' && !isMobile && <NotepadTray note={note} />}
-          {kind === 'writer' && !isMobile && <WriterDock note={note} />}
           {kind === 'playful' && !isMobile && <PlayfulDock />}
 
           {/* Page style — ONLY from the top-right menu (top bar dropdown) or

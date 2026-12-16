@@ -758,8 +758,12 @@ export function BlockHandle() {
           finishDrag(false)
           return
         }
-        // Ctrl/Cmd+A — never steal it from native fields (the bookmark /
-        // embed / picker inputs need their own select-all).
+        // Ctrl/Cmd+A — the module-first rules are EDITOR gestures: the
+        // key must land on the editor's own surface. A press anywhere
+        // else (emoji search, pickers, dialogs, page chrome) and any
+        // native field — even one living INSIDE a node view, like the
+        // bookmark URL form or a media link input — keeps the browser's
+        // own select-all of the text it belongs to.
         if (
           (event.metaKey || event.ctrlKey) &&
           event.key.toLowerCase() === 'a' &&
@@ -767,8 +771,8 @@ export function BlockHandle() {
           !event.altKey
         ) {
           const target = event.target as HTMLElement | null
+          if (!target || !prose.contains(target)) return
           if (
-            target &&
             target !== editor.view.dom &&
             (target.tagName === 'INPUT' ||
               target.tagName === 'TEXTAREA' ||
@@ -1035,8 +1039,9 @@ export function BlockHandle() {
         </div>
       )}
 
-      {/* ── The ⠿ block menu: delete · duplicate · clear · turn into · color ·
-             move up/down. Fully working, styles in notes.css §20. ── */}
+      {/* ── The ⠿ block menu: delete · duplicate · clear · turn into (only
+             where it applies — image/video and other widgets never show it) ·
+             color · move up/down. Fully working, styles in notes.css §20. ── */}
       {menu && (
         <div
           ref={menuRef}
@@ -1083,23 +1088,24 @@ export function BlockHandle() {
           >
             <Eraser className="h-3.5 w-3.5" strokeWidth={1.6} /> Clear contents
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            aria-haspopup="true"
-            aria-expanded={subMenu === 'turnInto'}
-            className={`note-block-menu-item${canTurnInto ? '' : 'is-disabled'}`}
-            onClick={(event) => {
-              if (!canTurnInto) return
-              const rect = event.currentTarget.getBoundingClientRect()
-              setSubMenu(subMenu === 'turnInto' ? null : 'turnInto')
-              setSubMenuPos({ x: rect.right - 2, y: rect.top })
-            }}
-          >
-            <Type className="h-3.5 w-3.5" strokeWidth={1.6} />
-            <span className="min-w-0 flex-1">Turn into</span>
-            <ChevronRight className="h-3 w-3" strokeWidth={1.75} />
-          </button>
+          {canTurnInto && (
+            <button
+              type="button"
+              role="menuitem"
+              aria-haspopup="true"
+              aria-expanded={subMenu === 'turnInto'}
+              className="note-block-menu-item"
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                setSubMenu(subMenu === 'turnInto' ? null : 'turnInto')
+                setSubMenuPos({ x: rect.right - 2, y: rect.top })
+              }}
+            >
+              <Type className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <span className="min-w-0 flex-1">Turn into</span>
+              <ChevronRight className="h-3 w-3" strokeWidth={1.75} />
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -1141,7 +1147,7 @@ export function BlockHandle() {
             <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.6} /> Move down
           </button>
 
-          {subMenu === 'turnInto' && (
+          {subMenu === 'turnInto' && canTurnInto && (
             <div
               className="note-block-menu is-sub"
               role="menu"

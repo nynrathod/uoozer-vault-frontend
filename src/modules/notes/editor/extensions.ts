@@ -7,6 +7,9 @@ import Typography from '@tiptap/extension-typography'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 import TaskItem from '@tiptap/extension-task-item'
+import { Extension } from '@tiptap/core'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import {
   Bookmark as BookmarkIcon,
   ChevronRight,
@@ -35,6 +38,7 @@ import {
   Video,
 } from 'lucide-react'
 import { emitUiEvent } from './uiEvents'
+import { cancelNoteAssetDelete, scheduleNoteAssetDelete } from '../services/notesMedia'
 import {
   chooseAudio,
   chooseFile,
@@ -73,6 +77,52 @@ import {
 } from './nodes/SimpleTable'
 
 let ready = false
+
+/* ── Vault asset lifecycle — one watcher for EVERY removal path ──────────
+ *
+ * Backspace, the media toolbar's trash button, Replace, cut, select-all +
+ * delete, undo and redo all end in the same place: a transaction whose diff
+ * shows a vault file id LEAVING the document. This plugin is the single
+ * source that notices — ids that left are scheduled for the engine's
+ * end-to-end purge (a short grace first, so undo simply cancels it), ids
+ * that CAME BACK (undo, redo, re-paste) cancel the purge. No block ships
+ * its own delete logic; they just deleteNode() and this catches it — which
+ * is why delete, replace and undo/redo behave identically for every media
+ * kind. The grace-time re-check also guards DEDUP: a file referenced by
+ * another note is never purged from under it. */
+const VAULT_ASSET_NODES = new Set(['mediaImage', 'mediaVideo', 'audioBlock', 'fileBlock'])
+
+function collectVaultIds(doc: PMNode): Set<string> {
+  const ids = new Set<string>()
+  doc.descendants((node) => {
+    if (VAULT_ASSET_NODES.has(node.type.name)) {
+      const id = node.attrs.vaultFileId
+      if (typeof id === 'string' && id) ids.add(id)
+    }
+    return true
+  })
+  return ids
+}
+
+const VaultAssetWatch = Extension.create({
+  name: 'vaultAssetWatch',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('vaultAssetWatch'),
+        appendTransaction: (transactions, oldState, newState) => {
+          if (!transactions.some((tr) => tr.docChanged)) return null
+          const before = collectVaultIds(oldState.doc)
+          const after = collectVaultIds(newState.doc)
+          if (before.size === 0 && after.size === 0) return null
+          for (const id of before) if (!after.has(id)) scheduleNoteAssetDelete(id)
+          for (const id of after) if (!before.has(id)) cancelNoteAssetDelete(id)
+          return null
+        },
+      }),
+    ]
+  },
+})
 
 function registerModules() {
   /* ── Core: schema basics + writing structure ─────────────────────────── */
@@ -290,7 +340,7 @@ function registerModules() {
   /* ── Media: image · video · audio · file · bookmark · embed ──────────── */
   registerEditorModule({
     id: 'media',
-    extensions: [MediaImage, MediaVideo, AudioBlock, FileBlock, Bookmark, Embed],
+    extensions: [VaultAssetWatch, MediaImage, MediaVideo, AudioBlock, FileBlock, Bookmark, Embed],
     commands: [
       {
         id: 'image',

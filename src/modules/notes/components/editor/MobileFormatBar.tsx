@@ -41,7 +41,10 @@ export function MobileFormatBar() {
     selector: ({ editor: current }) =>
       current
         ? {
-            docVersion: current.state.doc.version,
+            // ProseMirror's Node has no `version` field (TS2339). The doc's
+            // content size changes with every edit, so it is an equivalent
+            // — and cheap — change signal for the reorder edge checks.
+            docSize: current.state.doc.content.size,
             from: current.state.selection.from,
             childCount: current.state.doc.childCount,
           }

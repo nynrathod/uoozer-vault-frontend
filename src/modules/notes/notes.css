@@ -1297,6 +1297,13 @@ body.note-col-resizing,
   background: var(--page-bg-default, hsl(var(--background)));
   animation: fade-in 120ms ease-out;
 }
+/* The scroll fix: a column-flex item refuses to shrink below its content
+   (min-height:auto), so without this the section grew to the document's
+   full height inside the fixed overlay — the canvas never scrolled and
+   everything below the fold was unreachable. */
+.note-focus > .note-lite-main {
+  min-height: 0;
+}
 
 /* Toolbar buttons EVERYWHERE (media · columns · code · table menus):
    each icon sits in a fixed, flex-centered box with line-height 1 — no
@@ -1361,8 +1368,10 @@ body.note-col-resizing,
   position: fixed;
   top: 52px;
   right: 16px;
-  z-index: 70;
-  width: 300px;
+  /* Above the focus-mode overlay (z 80): the palette button on the focus
+     bar opens this sheet directly, so it must render over fullscreen. */
+  z-index: 90;
+  width: 296px;
   max-height: calc(100vh - 72px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1379,12 +1388,13 @@ body.note-col-resizing,
   z-index: 1;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px 10px;
+  padding: 12px 16px 10px;
   background: hsl(var(--popover));
-  border-bottom: 1px solid hsl(var(--border) / 0.7);
+  border-bottom: 0;
   border-radius: 16px 16px 0 0;
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--foreground));
 }
 .note-style-title {
   font-size: 13px;
@@ -1410,17 +1420,19 @@ body.note-col-resizing,
   color: hsl(var(--foreground));
 }
 .note-style-body {
-  padding: 2px 14px 12px;
+  padding: 0;
 }
+/* Section headers (Notes-Pickers sheet `.h`): 12px / 500 / muted, each
+   starting its own ruled section. */
 .note-style-label {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 12px 2px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  margin: 0;
+  padding: 8px 16px 6px;
+  border-top: 1px solid hsl(var(--border) / 0.55);
+  font-size: 12px;
+  font-weight: 500;
   color: hsl(var(--muted-foreground));
 }
 .note-style-fixed {
@@ -1432,100 +1444,128 @@ body.note-col-resizing,
   color: hsl(var(--muted-foreground) / 0.9);
 }
 
-/* Mode cards — one row of four mini pages. */
+/* Mode cards — one row of four mini pages (44px previews, per the sheet). */
 .note-style-modes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
+  padding: 12px 16px 4px;
 }
 .note-style-mode {
-  border-radius: 10px;
-  padding: 6px;
-  text-align: left;
-  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.08);
-  transition:
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
+  border-radius: 8px;
+  padding: 0;
+  text-align: center;
+  background: transparent;
 }
-.note-style-mode:hover {
-  transform: translateY(1px);
-  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.24);
-}
-.note-style-mode.is-active {
-  box-shadow: 0 0 0 2px hsl(var(--brand));
-}
-.note-style-mode--default {
-  background: var(--page-bg-default);
-  color: var(--page-ink-default);
-}
-.note-style-mode--sand {
-  background: var(--page-bg-sand);
-  color: var(--page-ink-sand);
-}
-.note-style-mode--mist {
-  background: var(--page-bg-mist);
-  color: var(--page-ink-mist);
-}
-.note-style-mode--rose {
-  background: var(--page-bg-rose);
-  color: var(--page-ink-rose);
-}
-.note-style-mode--mint {
-  background: var(--page-bg-mint);
-  color: var(--page-ink-mint);
-}
-.note-style-mode--sky {
-  background: var(--page-bg-sky);
-  color: var(--page-ink-sky);
-}
-.note-style-mode--lilac {
-  background: var(--page-bg-lilac);
-  color: var(--page-ink-lilac);
-}
-.note-style-mode--night {
-  background: var(--page-bg-night);
-  color: var(--page-ink-night);
-}
-.note-style-mode-art {
+.note-style-mode .note-style-mode-art {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 2px 2px 0;
+  height: 44px;
+  border-radius: 8px;
+  padding: 10px 10px 0;
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.09);
+  transition: box-shadow var(--transition-fast);
+}
+.note-style-mode:hover .note-style-mode-art {
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.24);
+}
+.note-style-mode.is-active .note-style-mode-art {
+  box-shadow: 0 0 0 1.5px hsl(var(--brand));
+}
+.note-style-mode--default {
+  color: var(--page-ink-default);
+}
+.note-style-mode--default .note-style-mode-art {
+  background: var(--page-bg-default);
+}
+.note-style-mode--sand {
+  color: var(--page-ink-sand);
+}
+.note-style-mode--sand .note-style-mode-art {
+  background: var(--page-bg-sand);
+}
+.note-style-mode--mist {
+  color: var(--page-ink-mist);
+}
+.note-style-mode--mist .note-style-mode-art {
+  background: var(--page-bg-mist);
+}
+.note-style-mode--rose {
+  color: var(--page-ink-rose);
+}
+.note-style-mode--rose .note-style-mode-art {
+  background: var(--page-bg-rose);
+}
+.note-style-mode--mint {
+  color: var(--page-ink-mint);
+}
+.note-style-mode--mint .note-style-mode-art {
+  background: var(--page-bg-mint);
+}
+.note-style-mode--sky {
+  color: var(--page-ink-sky);
+}
+.note-style-mode--sky .note-style-mode-art {
+  background: var(--page-bg-sky);
+}
+.note-style-mode--lilac {
+  color: var(--page-ink-lilac);
+}
+.note-style-mode--lilac .note-style-mode-art {
+  background: var(--page-bg-lilac);
+}
+.note-style-mode--night {
+  color: var(--page-ink-night);
+}
+.note-style-mode--night .note-style-mode-art {
+  background: var(--page-bg-night);
 }
 .note-style-mode-line {
-  height: 5px;
-  border-radius: 3px;
+  height: 3px;
+  border-radius: 2px;
   width: 84%;
   background: currentColor;
-  opacity: 0.28;
+  opacity: 0.22;
 }
 .note-style-mode-line.is-title {
   width: 52%;
-  opacity: 0.78;
+  opacity: 0.85;
 }
 .note-style-mode-line.is-last {
   width: 64%;
-  opacity: 0.18;
+  opacity: 0.22;
 }
 .note-style-mode-name {
   display: block;
   margin-top: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 14px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: hsl(var(--muted-foreground));
+}
+.note-style-mode.is-active .note-style-mode-name {
+  font-weight: 500;
+  color: hsl(var(--foreground));
 }
 
-/* Rows — Icon, Cover, Font, Text size, Full width. */
+/* Rows — Icon, Cover, Font, Text size, Full width. `is-section` marks the
+   rows that open a new ruled section (Icon/Cover follow the mode cards). */
 .note-style-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 34px;
   width: 100%;
   text-align: left;
-  font-size: 13.5px;
-  border-radius: 8px;
-  padding: 0 2px;
+  font-size: 13px;
+  border-radius: 0;
+  padding: 4px 16px;
+}
+.note-style-row.is-section {
+  border-top: 1px solid hsl(var(--border) / 0.55);
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 .note-style-row.is-locked {
   opacity: 0.55;
@@ -1534,39 +1574,26 @@ body.note-col-resizing,
   flex: 1;
   min-width: 0;
 }
-.note-style-tile {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: hsl(var(--secondary));
-  color: hsl(var(--muted-foreground));
-  flex: none;
-  font-size: 16px;
+/* The current page icon, inline at 18px (per the sheet — no tile). */
+.note-style-icon {
+  font-size: 18px;
   line-height: 1;
-  overflow: hidden;
-}
-.note-style-tile.is-icon {
-  cursor: pointer;
-}
-.note-style-cover-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+  display: inline-flex;
+  align-items: center;
 }
 .note-style-mini {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: hsl(var(--brand));
+  font-size: 13px;
+  font-weight: 400;
+  color: hsl(var(--muted-foreground));
   border-radius: 6px;
-  padding: 3px 7px;
-  transition: background var(--transition-fast);
+  padding: 2px 7px;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
 }
 .note-style-mini:hover {
-  background: hsl(var(--brand) / 0.1);
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
 }
 .note-style-mini.is-quiet {
   color: hsl(var(--muted-foreground));
@@ -1579,8 +1606,9 @@ body.note-col-resizing,
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  height: 28px;
+  border-radius: 8px;
   background: hsl(var(--secondary));
-  border-radius: 9px;
   padding: 2px;
 }
 .note-style-seg[data-disabled='true'] {
@@ -1590,9 +1618,9 @@ body.note-col-resizing,
 .note-style-seg-btn {
   height: 24px;
   padding: 0 9px;
-  border-radius: 7px;
+  border-radius: 6px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
   transition:
@@ -1602,16 +1630,31 @@ body.note-col-resizing,
 .note-style-seg-btn.is-active {
   background: hsl(var(--card));
   color: hsl(var(--foreground));
-  box-shadow: 0 1px 2px rgb(17 24 39 / 0.12);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.1);
+}
+/* The style panel's own switch sizing (30×18, 14px knob — per the sheet). */
+.note-style-panel .note-switch {
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+}
+.note-style-panel .note-switch-knob {
+  width: 14px;
+  height: 14px;
+  left: 2px;
+}
+.note-style-panel .note-switch.is-on .note-switch-knob {
+  transform: translateX(12px);
 }
 
-/* Footer — the one-tap way back to the default style. */
+/* Footer — the one-tap way back to the default style (text-only row). */
 .note-style-foot {
   position: sticky;
   bottom: 0;
-  padding: 10px 12px 12px;
+  padding: 6px 16px 8px;
   background: hsl(var(--popover));
-  border-top: 1px solid hsl(var(--border) / 0.7);
+  border-top: 1px solid hsl(var(--border) / 0.55);
   border-radius: 0 0 16px 16px;
 }
 .note-style-reset {
@@ -1620,12 +1663,12 @@ body.note-col-resizing,
   justify-content: center;
   gap: 7px;
   width: 100%;
-  height: 34px;
-  border-radius: 10px;
-  font-size: 12.5px;
-  font-weight: 600;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 400;
   color: hsl(var(--muted-foreground));
-  background: hsl(var(--secondary) / 0.7);
+  background: transparent;
   transition:
     background var(--transition-fast),
     color var(--transition-fast);
@@ -1642,7 +1685,8 @@ body.note-col-resizing,
   position: fixed;
   top: 52px;
   right: 16px;
-  z-index: 75;
+  /* Focus parity: the cover sheet can open while fullscreen is on. */
+  z-index: 90;
   width: 296px;
   max-height: calc(100vh - 72px);
   overflow-y: auto;
@@ -1896,19 +1940,21 @@ body.note-col-resizing,
 }
 
 /* ============================================================================
-   §5 SLASH MENU v2 — one quiet column, no preview pane, no borders
-   (Notes-Slash-Menu sheet · 300 wide · items 32 · radius 6 · label 14 ·
-    mono shortcut on the right so people learn to skip the menu)
+   §5 SLASH MENU v3 — one quiet column, no preview pane, no borders
+   (Notes-Bookmark-Slash sheet · 260 wide · radius 10 · items 32 · radius 6 ·
+    label 13.5 · hint 12 on the right so people learn to skip the menu)
    ============================================================================ */
 .note-slash {
   position: fixed;
   z-index: 60;
-  width: 300px;
+  width: 260px;
   border: 0;
   border-radius: 10px;
-  padding: 6px;
+  padding: 4px;
   background: hsl(var(--popover));
-  box-shadow: var(--shadow-menu);
+  box-shadow:
+    0 8px 24px rgb(17 24 39 / 0.1),
+    0 0 0 1px rgb(17 24 39 / 0.07);
   animation: scale-in 120ms ease-out;
 }
 
@@ -1921,7 +1967,7 @@ body.note-col-resizing,
 }
 
 .note-slash-group {
-  padding: 10px 8px 4px;
+  padding: 6px 8px 4px;
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
@@ -1936,7 +1982,7 @@ body.note-col-resizing,
   border-radius: 6px;
   padding: 0 8px;
   width: 100%;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 400;
   color: hsl(var(--foreground));
   transition:
@@ -1966,12 +2012,16 @@ body.note-col-resizing,
   margin-left: auto;
   flex-shrink: 0;
   color: hsl(var(--muted-foreground));
-  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .note-slash-footer {
-  padding: 8px 8px 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px 6px 4px;
+  border-top: 1px solid hsl(var(--border) / 0.55);
   color: hsl(var(--muted-foreground));
   font-size: 12px;
   line-height: 16px;
@@ -2334,19 +2384,20 @@ body.note-col-resizing,
   margin-bottom: 20px;
 }
 
-/* Page-style swatches in the style panel (28 · circle · brand ring). */
+/* Page-style swatches in the style panel (24px circles · brand ring on the
+   active one — per the Notes-Pickers sheet). */
 .note-style-swatch {
-  height: 28px;
-  width: 28px;
+  height: 24px;
+  width: 24px;
   border-radius: 999px;
-  border: 1px solid hsl(var(--border) / 0.6);
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.12);
   transition:
     transform var(--transition-fast),
     box-shadow var(--transition-fast);
 }
 
 .note-style-swatch:hover {
-  transform: scale(1.1);
+  transform: scale(1.08);
 }
 
 .note-style-swatch.is-active {
@@ -2389,11 +2440,12 @@ body.note-col-resizing,
   box-shadow: inset 0 0 0 1px hsl(var(--border) / 0.8);
 }
 
-/* The swatch strip (background tints) — same rhythm as the cover strip. */
+/* The swatch strip (background tints) — eight dots spread edge to edge. */
 .note-style-swatches {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: space-between;
+  padding: 4px 16px 10px;
+  gap: 4px;
 }
 
 /* The “solid color band” cover chip. */
@@ -3201,14 +3253,15 @@ body.note-col-resizing,
 .note-prosemirror .note-media-frame {
   position: relative;
 }
-.note-prosemirror .note-media-frame.is-selected::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: rgb(35 131 226 / 0.14);
-  pointer-events: none;
-  z-index: 1;
+.note-prosemirror .note-media-frame.is-selected .note-media-image,
+.note-prosemirror .note-media-frame.is-selected .note-media-video,
+.note-prosemirror .note-media-frame.is-selected .note-media-resolving {
+  /* A hairline BRAND RING only — never a fill — and it hugs the MEDIA
+     itself, not the frame: a resized image / video never wears a border
+     over the empty space beside it (the old frame-wide ring did). The
+     ring still marks the selection without touching a single pixel of
+     the media. */
+  box-shadow: 0 0 0 2px hsl(var(--brand) / 0.85);
 }
 
 /* Floating toolbar (above the frame, right-aligned — Notion). */
@@ -3266,42 +3319,56 @@ body.note-col-resizing,
   background: hsl(var(--border));
 }
 
-/* Edge resize: drag either side of the image / video. */
+/* Edge resize — Notion's two floating pills: a short brand-colored grip
+   with a white halo, centered on each side, fading in on frame hover so it
+   reads over ANY image. The strip itself is the hit target (wide enough
+   for touch); the pill is pure chrome. */
 .note-prosemirror .note-media-edge {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 12px;
+  width: 16px;
   cursor: ew-resize;
-  opacity: 0;
-  transition: opacity var(--transition-fast);
-  touch-action: none;
   z-index: 2;
-}
-.note-prosemirror .note-media-frame:hover .note-media-edge {
-  opacity: 1;
+  touch-action: none;
 }
 .note-prosemirror .note-media-edge.is-left {
-  left: -7px;
+  left: -8px;
 }
 .note-prosemirror .note-media-edge.is-right {
-  right: -7px;
+  right: -8px;
 }
 .note-prosemirror .note-media-edge::after {
   content: '';
   position: absolute;
-  top: 15%;
-  bottom: 15%;
+  top: 50%;
   left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
-  border-radius: 1px;
+  width: 4px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
   background: hsl(var(--brand));
+  box-shadow: 0 0 0 2px hsl(var(--card));
   opacity: 0;
-  transition: opacity var(--transition-fast);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+}
+.note-prosemirror .note-media-frame:hover .note-media-edge::after {
+  opacity: 1;
 }
 .note-prosemirror .note-media-edge:hover::after {
-  opacity: 1;
+  transform: translate(-50%, -50%) scaleY(1.18);
+}
+
+/* The shell wraps a filled media block and owns the ABSOLUTE anchoring of
+   its picker, so Replace opens the SAME sheet directly below the image /
+   video instead of floating off the block. */
+.note-prosemirror .note-media-shell {
+  position: relative;
+}
+.note-prosemirror .note-media-shell .note-media-picker {
+  top: calc(100% + 6px);
 }
 
 /* Caption — Notion's quiet line under the media. */
@@ -3337,67 +3404,160 @@ body.note-col-resizing,
 .note-prosemirror .note-media-empty {
   position: relative;
 }
+/* The add bar (Notes-Pickers sheet): 46px tall, quiet fill, 18px glyph —
+   and its drag-over flip: brand wash, ring, “Drop to add image”. */
 .note-prosemirror .note-media-add {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 12px;
-  border-radius: 6px;
-  background: rgb(55 53 47 / 0.055);
-  color: #757575;
+  gap: 10px;
+  width: 100%;
+  max-width: 468px;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.55);
+  color: hsl(var(--muted-foreground));
   font-size: 14px;
   cursor: pointer;
   transition:
     background var(--transition-fast),
-    color var(--transition-fast);
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 .note-prosemirror .note-media-add:hover {
-  background: rgb(55 53 47 / 0.1);
-  color: #575757;
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
 }
 .note-prosemirror .note-media-add:active {
-  background: rgb(55 53 47 / 0.14);
+  background: hsl(var(--secondary) / 0.9);
+}
+.note-prosemirror .note-media-add.is-dragover {
+  background: hsl(var(--brand) / 0.12);
+  box-shadow: inset 0 0 0 1.5px hsl(var(--brand));
+  color: hsl(var(--brand));
+  font-weight: 500;
 }
 
-/* The picker — compact: narrow card, tight tabs, 32px controls. */
+/* Upload in progress — quiet bar: glyph · name · status · cancel, with
+   the 2px brand progress line pinned to the bottom edge. */
+.note-prosemirror .note-media-upload {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 468px;
+  height: 46px;
+  padding: 0 8px 0 14px;
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.55);
+  color: hsl(var(--foreground) / 0.9);
+  font-size: 13.5px;
+  overflow: hidden;
+}
+.note-prosemirror .note-media-upload[data-selected='true'] {
+  box-shadow: inset 0 0 0 1.5px hsl(var(--brand));
+}
+.note-prosemirror .note-media-upload-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-prosemirror .note-media-upload-status {
+  flex: none;
+  font-size: 12.5px;
+  color: hsl(var(--muted-foreground));
+}
+.note-prosemirror .note-media-upload-cancel {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-prosemirror .note-media-upload-cancel:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.note-prosemirror .note-media-upload-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: hsl(var(--brand));
+  transition: width 160ms linear;
+}
+
+/* Vault asset still decrypting — the frame keeps its air so the note
+   never jumps when the bytes land. */
+.note-prosemirror .note-media-resolving {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 240px;
+  max-width: 100%;
+  height: 120px;
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.45);
+  color: hsl(var(--muted-foreground) / 0.8);
+}
+.note-prosemirror .note-media-resolving.is-video {
+  width: 360px;
+  height: 180px;
+}
+
+/* The picker — 36px tabs with the underline, 34px controls, 12px body
+   paddings (Notes-Pickers sheet). */
 .note-prosemirror .note-media-picker {
   position: absolute;
   top: calc(100% + 4px);
   left: 12px;
   z-index: 40;
   width: min(100%, 292px);
-  border-radius: 9px;
+  border-radius: 12px;
   background: hsl(var(--card));
   box-shadow:
-    0 10px 28px rgb(17 24 39 / 0.16),
-    0 0 0 1px rgb(17 24 39 / 0.06);
-  padding: 5px;
+    0 12px 32px rgb(17 24 39 / 0.1),
+    0 0 0 1px rgb(17 24 39 / 0.07);
+  padding: 0;
   animation: note-pop-in 120ms ease;
 }
 .note-prosemirror .note-media-picker-tabs {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 2px 8px 0;
+  gap: 16px;
+  padding: 0 12px;
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
 }
 .note-prosemirror .note-media-picker-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 5px 1px 6px;
-  font-size: 12.5px;
-  color: #787774;
+  height: 36px;
+  padding: 0 1px;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
   cursor: pointer;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   transition: color var(--transition-fast);
 }
 .note-prosemirror .note-media-picker-tab:hover {
-  color: #37352f;
+  color: hsl(var(--foreground));
 }
 .note-prosemirror .note-media-picker-tab.is-active {
-  color: #37352f;
+  color: hsl(var(--foreground));
   font-weight: 500;
-  border-bottom-color: #37352f;
+  border-bottom-color: hsl(var(--foreground));
 }
 .note-prosemirror .note-media-picker-tab:focus-visible {
   outline: 2px solid hsl(var(--brand));
@@ -3412,46 +3572,67 @@ body.note-col-resizing,
 .note-prosemirror .note-media-picker-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 8px 7px;
+  gap: 8px;
+  padding: 12px;
 }
 .note-prosemirror .note-media-picker-primary {
-  height: 32px;
-  border-radius: 6px;
+  height: 34px;
+  border-radius: 8px;
   background: hsl(var(--card));
-  color: #37352f;
-  font-size: 13px;
+  color: hsl(var(--foreground));
+  font-size: 13.5px;
   font-weight: 500;
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.14);
   transition:
     background var(--transition-fast),
     box-shadow var(--transition-fast);
 }
 .note-prosemirror .note-media-picker-primary:hover {
-  background: rgb(55 53 47 / 0.05);
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.18);
+  background: hsl(var(--accent));
+  box-shadow: inset 0 0 0 1px rgb(15 15 15 / 0.18);
 }
 .note-prosemirror .note-media-picker-primary:active {
-  background: rgb(55 53 47 / 0.09);
+  background: hsl(var(--accent) / 0.8);
+}
+/* The CTA twin (Embed image / Create embed): brand fill, centered. */
+.note-prosemirror .note-media-picker-primary.is-cta {
+  width: 220px;
+  height: 32px;
+  margin: 0 auto;
+  background: hsl(var(--brand));
+  color: #ffffff;
+  box-shadow: none;
+}
+.note-prosemirror .note-media-picker-primary.is-cta:hover {
+  filter: brightness(1.06);
 }
 .note-prosemirror .note-media-picker-input {
-  height: 32px;
-  border-radius: 6px;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
-  padding: 0 9px;
-  font-size: 12.5px;
-  color: hsl(var(--ink));
+  height: 34px;
+  border-radius: 8px;
+  border: 0;
+  background: hsl(var(--secondary) / 0.6);
+  padding: 0 10px;
+  font-size: 13.5px;
+  color: hsl(var(--foreground));
   outline: none;
+  transition:
+    background var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 .note-prosemirror .note-media-picker-input:focus {
-  border-color: hsl(var(--brand));
-  box-shadow: 0 0 0 2px hsl(var(--brand) / 0.18);
+  background: hsl(var(--card));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--brand)),
+    0 0 0 3px hsl(var(--brand) / 0.16);
 }
 .note-prosemirror .note-media-picker-hint {
   color: hsl(var(--muted-foreground));
   font-size: 12px;
   padding: 2px;
+  text-align: left;
+}
+.note-prosemirror .note-media-picker-hint.is-center {
+  text-align: center;
 }
 .note-prosemirror .note-media-picker-error {
   color: #e03e3e;
@@ -3753,16 +3934,18 @@ body.note-col-resizing,
 .note-bookmark {
   margin: 1rem 0;
 }
-/* Empty state: the same minimal pill as the image-upload UI — small,
-   quiet, clean. */
+/* Empty state — the 46px add bar (Notes-Bookmark-Slash sheet · 2). */
 .note-bookmark-add {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 12px;
+  gap: 10px;
+  width: 100%;
+  max-width: 468px;
+  height: 46px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 6px;
-  background: hsl(var(--secondary));
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.55);
   color: hsl(var(--muted-foreground));
   font-size: 14px;
   cursor: pointer;
@@ -3771,36 +3954,37 @@ body.note-col-resizing,
     color var(--transition-fast);
 }
 .note-bookmark-add:hover {
-  background: hsl(var(--hover-surface));
+  background: hsl(var(--secondary));
   color: hsl(var(--foreground));
 }
 .note-bookmark-add:active {
   background: hsl(var(--secondary) / 0.9);
 }
-/* The create popup: ONE quiet URL field — Notion's bookmark model. */
+/* The create popup (sheet · 2): ONE quiet URL field + the blue Create
+   button — nothing else. */
 .note-bookmark-pop {
-  border-radius: 9px;
+  width: min(100%, 440px);
+  border-radius: 10px;
   background: hsl(var(--card));
   box-shadow:
-    0 12px 32px rgba(17, 24, 39, 0.16),
-    0 0 0 1px hsl(var(--border));
-  padding: 5px;
+    0 8px 24px rgb(17 24 39 / 0.1),
+    0 0 0 1px rgb(17 24 39 / 0.07);
+  padding: 6px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  max-width: 440px;
+  gap: 6px;
   animation: note-pop-in 120ms ease-out;
 }
 .note-bookmark-pop-input {
   flex: 1;
   min-width: 0;
-  width: 260px;
+  height: 32px;
   border: 0;
-  border-radius: 7px;
-  background: hsl(var(--secondary) / 0.4);
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.6);
   color: hsl(var(--foreground));
-  padding: 6px 9px;
-  font-size: 12.5px;
+  padding: 0 10px;
+  font-size: 13.5px;
   outline: none;
   transition:
     background var(--transition-fast),
@@ -3808,37 +3992,24 @@ body.note-col-resizing,
 }
 .note-bookmark-pop-input:focus {
   background: hsl(var(--card));
-  box-shadow: 0 0 0 2px hsl(var(--brand) / 0.35);
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--brand)),
+    0 0 0 3px hsl(var(--brand) / 0.16);
 }
 .note-bookmark-pop-input::placeholder {
   color: hsl(var(--muted-foreground) / 0.7);
-}
-.note-bookmark-spin {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-left: 8px;
-  vertical-align: -1px;
-  color: hsl(var(--muted-foreground));
-  animation: note-bookmark-rotate 900ms linear infinite;
-}
-@keyframes note-bookmark-rotate {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .note-bookmark-create {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  width: 28px;
+  height: 32px;
   flex: none;
+  padding: 0 14px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: hsl(var(--brand));
   color: #ffffff;
-  padding: 0;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -3852,106 +4023,186 @@ body.note-col-resizing,
 .note-bookmark-create:active {
   transform: scale(0.98);
 }
-/* The card: gray row — title, two-line description, host — plus the 72px
-   thumbnail tile on the right. */
+/* The fetching skeleton (sheet · 3): three quiet bars + a blank tile. */
+.note-bookmark-card.is-fetching {
+  display: flex;
+  align-items: stretch;
+  min-height: 96px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.1);
+  overflow: hidden;
+}
+.note-bookmark-skel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+}
+.note-bookmark-skel i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: hsl(var(--secondary));
+  animation: note-bookmark-skel 1.1s ease-in-out infinite;
+}
+.note-bookmark-skel i:nth-child(2) {
+  animation-delay: 140ms;
+}
+.note-bookmark-skel i:nth-child(3) {
+  animation-delay: 280ms;
+}
+@keyframes note-bookmark-skel {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+/* The card (sheet · 4/5): title · one-line description · host row, with
+   the 150px thumbnail tile on the right; hover paints #FAFAFB and raises
+   the three quiet actions. */
 .note-bookmark-card {
   position: relative;
   display: flex;
   align-items: stretch;
-  gap: 12px;
+  min-height: 96px;
   border-radius: 10px;
-  background: hsl(var(--secondary) / 0.55);
-  padding: 12px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.1);
+  overflow: hidden;
   transition:
     background var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
+    box-shadow var(--transition-fast);
 }
 .note-bookmark-card:hover {
-  background: hsl(var(--hover-surface));
-  box-shadow: var(--shadow-md);
+  background: hsl(var(--accent) / 0.4);
 }
 .note-bookmark-main {
   display: flex;
   min-width: 0;
   flex: 1;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 16px;
   text-decoration: none;
 }
 .note-bookmark-text {
   display: flex;
   min-width: 0;
-  flex: 1;
   flex-direction: column;
+  gap: 4px;
 }
 .note-bookmark-title {
-  display: -webkit-box;
+  display: block;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
   color: hsl(var(--foreground));
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .note-bookmark-desc {
-  display: -webkit-box;
+  display: block;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  margin-top: 4px;
   color: hsl(var(--muted-foreground));
   font-size: 12.5px;
   line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .note-bookmark-host {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
-  color: hsl(var(--muted-foreground));
+  margin-top: 4px;
+  color: hsl(var(--foreground) / 0.8);
   font-size: 12px;
 }
 .note-bookmark-host-dot {
+  display: flex;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--card));
+  font-size: 8px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1;
+}
+.note-bookmark-thumb {
+  display: flex;
+  width: 150px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground) / 0.7);
+}
+.note-bookmark-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: hsl(var(--brand));
 }
 .note-bookmark-tools {
   position: absolute;
-  right: 6px;
-  top: 6px;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: hsl(var(--card));
+  box-shadow: 0 4px 12px rgb(17 24 39 / 0.14);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+}
+.note-bookmark-card:hover .note-bookmark-tools,
+.note-bookmark-tools:focus-within {
+  opacity: 1;
+  transform: none;
 }
 .note-bookmark-tool {
   display: flex;
   height: 26px;
-  width: 26px;
+  padding: 0 8px;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  background: hsl(var(--card));
-  color: hsl(var(--muted-foreground));
-  opacity: 0;
-  box-shadow: 0 0 0 1px hsl(var(--border));
+  border-radius: 6px;
+  color: hsl(var(--foreground) / 0.75);
+  font-size: 12px;
   transition:
-    opacity var(--transition-fast),
     background var(--transition-fast),
     color var(--transition-fast);
-}
-.note-bookmark-card:hover .note-bookmark-tool {
-  opacity: 1;
 }
 .note-bookmark-tool:hover {
   background: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
+.note-bookmark-tool.is-more {
+  width: 26px;
+  padding: 0;
+}
 .note-bookmark-menu {
-  position: absolute;
-  right: 0;
-  top: 30px;
+  /* Viewport-anchored from the ⋯ button (coords come from the node
+     view): the card's overflow:hidden — which rounds off the
+     thumbnail — can never clip the dropdown, so it floats fully
+     OUTSIDE the module like every other editor menu. */
+  position: fixed;
   min-width: 132px;
   border-radius: 10px;
   background: hsl(var(--card));
@@ -4327,6 +4578,7 @@ body.note-col-resizing,
   font-size: 15px;
   font-weight: 500;
   color: hsl(var(--foreground));
+  cursor: pointer; /* it opens a page — the hand must say so */
   transition: background var(--transition-fast);
 }
 .note-childpage:hover {
@@ -4402,31 +4654,71 @@ body.note-col-resizing,
    ============================================================================ */
 .note-emoji {
   position: fixed;
-  z-index: 42;
-  width: 312px;
+  z-index: 92;
+  width: 336px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: hsl(var(--card));
   box-shadow: var(--shadow-menu);
+  /* Base (mention picker) keeps its inner air; the icon-picker variant
+     zeroes it because its tabs + search own their own insets. */
   padding: 8px;
   animation: fade-in 120ms ease-out;
 }
-.note-emoji-search {
-  /* Field-shaped: Active fill, radius 10, no border. Focus is expressed
-     ONLY by the deeper fill — no ring, no outline (the ring read as noise
-     around an always-focused input; the popover opening is signal enough). */
+/* Tabs — “Emoji” active at left, “Remove” right-aligned (Notes-Pickers
+   sheet). Replaces the old footer Remove button. */
+.note-emoji-tabs {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 16px;
+  padding: 0 12px;
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+}
+.note-emoji-tab {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color var(--transition-fast);
+}
+.note-emoji-tab:hover {
+  color: hsl(var(--foreground));
+}
+.note-emoji-tab.is-active {
+  color: hsl(var(--foreground));
+  font-weight: 500;
+  border-bottom-color: hsl(var(--foreground));
+}
+.note-emoji-tab.is-remove {
+  margin-left: auto;
+  border-bottom-color: transparent;
+}
+.note-emoji-tab.is-remove:hover {
+  color: #b91c1c;
+}
+.note-emoji-search {
+  /* Field-shaped: quiet fill, no border. Focus is expressed ONLY by the
+     deeper fill — no ring, no outline (the ring read as noise around an
+     always-focused input; the popover opening is signal enough). */
+  display: flex;
+  align-items: center;
+  gap: 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: hsl(var(--active-surface));
-  padding: 0 14px;
+  padding: 0 10px;
   margin-bottom: 8px;
   transition: background-color var(--transition-fast);
 }
+.note-emoji.is-card .note-emoji-search {
+  height: 34px;
+  margin: 10px 12px 4px;
+}
 .note-emoji-search:focus-within {
-  background: hsl(var(--popover));
+  background: hsl(var(--active-surface) / 1.35);
 }
 .note-emoji-search input {
   width: 100%;
@@ -4434,8 +4726,11 @@ body.note-col-resizing,
   outline: none;
   background: transparent;
   color: hsl(var(--ink));
-  font-size: 14px;
-  padding: 10px 0;
+  font-size: 13.5px;
+  padding: 8px 0;
+}
+.note-emoji.is-card .note-emoji-search input {
+  padding: 0;
 }
 .note-emoji-search input::placeholder {
   color: hsl(var(--placeholder));
@@ -4453,13 +4748,13 @@ body.note-col-resizing,
 }
 .note-emoji-group-title {
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 600;
-  padding: 6px 2px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 2px 4px;
 }
 .note-emoji-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   gap: 2px;
 }
 .note-emoji-item {
@@ -4468,62 +4763,128 @@ body.note-col-resizing,
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
   transition: background-color var(--transition-fast);
+  /* Long-press (skin-tone flyout) must not trip the text-selection callout. */
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .note-emoji-item:hover {
   background: hsl(var(--accent));
 }
 
-/* Footer: the skin-tone strip (left) and Remove (right). The chosen tone
-   persists and every pick applies it — Notion/Apple-style tone variants. */
-.note-emoji-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid hsl(var(--border));
-  margin-top: 6px;
-  padding-top: 6px;
+/* Skin tones, Notion-style: on DESKTOP a tiny caret appears in the corner
+   on hover — clicking it opens the tone flyout (the emoji body itself always
+   inserts). On TOUCH there is no hover: the corner dot hints that
+   press-and-hold opens the tones. No global strip, no extra footer. */
+.note-emoji-item.has-tone {
+  position: relative;
 }
-.note-emoji-tones {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.note-emoji-tone {
-  display: flex;
-  width: 26px;
-  height: 26px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  font-size: 14px;
-  line-height: 1;
+.note-emoji-item.has-tone::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: hsl(var(--muted-foreground) / 0.45);
   transition: background-color var(--transition-fast);
 }
-.note-emoji-tone:hover {
-  background: hsl(var(--accent));
+.note-emoji-item.has-tone:hover::after {
+  background: hsl(var(--primary) / 0.75);
 }
-.note-emoji-tone.is-active {
-  background: hsl(var(--accent));
-  box-shadow: inset 0 0 0 1px hsl(var(--ring) / 0.55);
+
+/* The tone caret (desktop): a 16px hit area that stays out of the emoji's
+   way until hover, then fades in like Notion's corner arrow. */
+.note-tone-caret {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
-/* Default-tone chip: a neutral circle instead of a 7th hand glyph. */
-.note-emoji-tone-dot {
-  width: 13px;
-  height: 13px;
-  border-radius: 999px;
+.note-emoji-item.has-tone:hover .note-tone-caret {
+  opacity: 1;
+}
+.note-tone-caret:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--ink));
+}
+@media (hover: hover) and (pointer: fine) {
+  /* The hover-only caret replaces the touch hint dot on desktop. */
+  .note-emoji-item.has-tone::after {
+    display: none;
+  }
+}
+
+/* The tone flyout — floats above the hovered emoji, clamped inside the
+   card, above the scrolling grid. */
+.note-emoji-variants {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 10px;
+  background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  background: linear-gradient(
-    135deg,
-    #f6c99f 0%,
-    #d5a06b 33%,
-    #a5713d 66%,
-    #6b4226 100%
-  );
+  box-shadow: var(--shadow-menu);
+  animation: note-emoji-variants-in 120ms ease-out;
+}
+.note-emoji-variants button {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 6px;
+  transition: background-color var(--transition-fast);
+}
+.note-emoji-variants button:hover {
+  background: hsl(var(--accent));
+}
+@keyframes note-emoji-variants-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Clear (×) inside the search row — appears only while typing. */
+.note-emoji-clear {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: hsl(var(--muted-foreground));
+  transition: background-color var(--transition-fast);
+}
+.note-emoji-clear:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--ink));
 }
 
 /* ============================================================================
@@ -4802,6 +5163,9 @@ body.note-col-resizing,
   letter-spacing: 0.08em;
   color: hsl(var(--muted-foreground));
   text-transform: uppercase;
+  /* Proper air between the date eyebrow and the big serif title — it
+     used to sit flush against the 54px title. */
+  margin: 0 0 12px;
 }
 /* Writer body — the FONT FAMILY lives in the guarded data-font rules
    (§7): Newsreader is the SERIF pick in this mode, and Sans / Mono
@@ -4810,14 +5174,21 @@ body.note-col-resizing,
   font-size: 22px;
   line-height: 37px;
 }
+/* The writer column is a flex column filling the canvas, so short notes
+   still land the dock at the bottom of the page and long notes scroll
+   under nothing — the dock and the word count are IN FLOW below the
+   editor, never overlays on the text. */
+.note-writer-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: 44px;
+}
 .note-writer-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 30px;
+  position: relative; /* the link input anchors to the dock */
   display: flex;
   justify-content: center;
-  pointer-events: none;
+  margin-top: 18px;
 }
 .note-writer-dock > .note-writer-dock-bar {
   pointer-events: auto;
@@ -4832,6 +5203,11 @@ body.note-col-resizing,
     0 14px 36px rgba(17, 24, 39, 0.1),
     0 2px 6px rgba(17, 24, 39, 0.05);
   padding: 0 10px;
+}
+.note-writer-dock:hover > .note-writer-dock-bar {
+  box-shadow:
+    0 18px 44px rgba(17, 24, 39, 0.13),
+    0 2px 6px rgba(17, 24, 39, 0.05);
 }
 .note-writer-dock button {
   display: flex;
@@ -4907,9 +5283,8 @@ body.note-col-resizing,
   background: hsl(var(--accent));
 }
 .note-writer-words {
-  position: absolute;
-  left: 28px;
-  bottom: 42px;
+  display: block;
+  margin-top: 30px;
   font-size: 12px;
   color: hsl(var(--muted-foreground));
 }
@@ -5955,7 +6330,7 @@ body.note-col-resizing,
   .note-media-edge,
   .note-bookmark-pop,
   .note-bookmark-menu,
-  .note-bookmark-spin,
+  .note-bookmark-card,
   .note-code-langpop,
   .note-code-langpop-item,
   .note-divider-line,
@@ -5964,7 +6339,9 @@ body.note-col-resizing,
   .note-divider-ctl,
   .note-divider-opt,
   .note-emoji,
-  .note-emoji-remove {
+  .note-emoji-variants,
+  .note-emoji-tab,
+  .note-emoji-tabs {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -6009,27 +6386,16 @@ body.note-col-resizing,
   position: fixed;
   display: flex;
   flex-direction: column;
-  z-index: 70;
-  max-height: 296px;
+  z-index: 92;
+  max-height: 340px;
+  padding: 0;
 }
 .note-emoji.is-card .note-emoji-groups {
   flex: 1;
+  padding: 0 12px 10px;
 }
-/* Remove sits in the footer row (skin tones left, Remove right) — the
-   footer owns the divider, so the button is just quiet red text. */
-.note-emoji-remove {
-  flex: none;
-  height: 30px;
-  border-radius: 7px;
-  padding: 0 10px;
-  color: #b91c1c;
-  font-size: 13px;
-  cursor: pointer;
-}
-.note-emoji-remove:hover {
-  color: #7f1d1d;
-  background: hsl(var(--accent));
-}
+/* (The old footer Remove button is now the right-aligned “Remove” tab in
+   .note-emoji-tabs — the rule set for .note-emoji-remove is retired.) */
 
 /* ---- (the Gallery block + lightbox were removed from the module) ---- */
 
@@ -7435,4 +7801,342 @@ html.dark .note-pad-tray button.is-active {
 }
 html.dark .note-pad-tray-split {
   background: #3a3428;
+}
+
+/* ============================================================================
+   §26 PASTE-AS CHOOSER — the “choose once” popover for a pasted bare URL
+   (Notes-Bookmark-Slash sheet · 1): Paste as Link ↵ / Bookmark / Embed.
+   Nothing is inserted into the note until one is picked.
+   ============================================================================ */
+.note-pasteas {
+  position: fixed;
+  z-index: 90;
+  width: 220px;
+  border: 0;
+  border-radius: 10px;
+  padding: 4px;
+  background: hsl(var(--card));
+  box-shadow:
+    0 12px 32px rgb(17 24 39 / 0.1),
+    0 0 0 1px rgb(17 24 39 / 0.07);
+  animation: scale-in 120ms ease-out;
+}
+.note-pasteas-head {
+  padding: 6px 8px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+.note-pasteas-item {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 13.5px;
+  color: hsl(var(--foreground));
+  transition: background var(--transition-fast);
+}
+.note-pasteas-item .lucide {
+  color: hsl(var(--muted-foreground));
+  flex: none;
+}
+.note-pasteas-item.is-active {
+  background: hsl(var(--active-surface));
+}
+.note-pasteas-item.is-active .lucide {
+  color: hsl(var(--brand));
+}
+.note-pasteas-hint {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+/* ============================================================================
+   §27 CODE SYNTAX COLORING — CodeBlockLowlight paints hljs-* decoration
+   classes. TOKEN COLORS ONLY: no background is ever set anywhere, so the
+   block keeps the surface its page style gives it (the “no bg change”
+   rule). Palette: GitHub-light on light surfaces, GitHub-dark in dark
+   mode — both readable on every page tint.
+   ============================================================================ */
+.note-code {
+  --tk-comment: #6e7781;
+  --tk-keyword: #cf222e;
+  --tk-string: #0a3069;
+  --tk-number: #0550ae;
+  --tk-function: #8250df;
+  --tk-title: #953800;
+  --tk-attr: #0550ae;
+  --tk-meta: #57606a;
+  --tk-addition: #116329;
+  --tk-deletion: #82071e;
+}
+html.dark .note-code {
+  --tk-comment: #8b949e;
+  --tk-keyword: #ff7b72;
+  --tk-string: #a5d6ff;
+  --tk-number: #79c0ff;
+  --tk-function: #d2a8ff;
+  --tk-title: #ffa657;
+  --tk-attr: #79c0ff;
+  --tk-meta: #8b949e;
+  --tk-addition: #aff5b4;
+  --tk-deletion: #ffdcd7;
+}
+.note-code .hljs-comment,
+.note-code .hljs-quote {
+  color: var(--tk-comment);
+  font-style: italic;
+}
+.note-code .hljs-keyword,
+.note-code .hljs-selector-tag,
+.note-code .hljs-deletion {
+  color: var(--tk-keyword);
+}
+.note-code .hljs-string,
+.note-code .hljs-regexp,
+.note-code .hljs-addition,
+.note-code .hljs-selector-attr,
+.note-code .hljs-selector-pseudo {
+  color: var(--tk-string);
+}
+.note-code .hljs-number,
+.note-code .hljs-literal,
+.note-code .hljs-attr,
+.note-code .hljs-attribute,
+.note-code .hljs-selector-id,
+.note-code .hljs-selector-class,
+.note-code .hljs-template-variable,
+.note-code .hljs-variable {
+  color: var(--tk-number);
+}
+.note-code .hljs-title,
+.note-code .hljs-title.class_,
+.note-code .hljs-title.function_,
+.note-code .hljs-section,
+.note-code .hljs-name {
+  color: var(--tk-function);
+}
+.note-code .hljs-built_in,
+.note-code .hljs-type,
+.note-code .hljs-builtin-name,
+.note-code .hljs-class .hljs-title {
+  color: var(--tk-title);
+}
+.note-code .hljs-meta,
+.note-code .hljs-meta .hljs-keyword,
+.note-code .hljs-doctag,
+.note-code .hljs-formula {
+  color: var(--tk-meta);
+}
+.note-code .hljs-emphasis {
+  font-style: italic;
+}
+.note-code .hljs-strong {
+  font-weight: 600;
+}
+.note-code .hljs-link {
+  text-decoration: underline;
+}
+
+/* ============================================================================
+   §28 UPLOADING STATES — audio row + file card (the image/video blocks use
+   the 46px .note-media-upload bar from §13). Same quiet language.
+   ============================================================================ */
+.note-audio[data-uploading='true'] {
+  position: relative;
+  overflow: hidden;
+}
+.note-audio-upname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: hsl(var(--foreground) / 0.85);
+}
+.note-audio-upstatus {
+  flex: none;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.note-audio-upcancel {
+  display: flex;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-audio-upcancel:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.note-audio-upbar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: hsl(var(--brand));
+  transition: width 160ms linear;
+}
+.note-file {
+  position: relative;
+  overflow: hidden;
+}
+.note-file-cancel {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-file-cancel:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.note-file-upbar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: hsl(var(--brand));
+  transition: width 160ms linear;
+}
+
+/* ============================================================================
+   §29 SMALL FIXES — shared header button outside the lite bar (focus-mode
+   palette), and the duplicate-tag feedback pulse.
+   ============================================================================ */
+/* The focus-mode bar reuses the lite header's quiet button — sized and
+   hovered the same way (the lite-scoped rule keeps its own variant). */
+.note-lite-hbtn {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+.note-lite-hbtn:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+/* Duplicate tag: the existing chip pulses once so “Enter did nothing”
+   visibly means “it's already there”. */
+.is-flash {
+  animation: note-tag-flash 900ms ease;
+}
+@keyframes note-tag-flash {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--brand) / 0.55);
+  }
+  35% {
+    box-shadow: 0 0 0 4px hsl(var(--brand) / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--brand) / 0);
+  }
+}
+
+/* ============================================================================
+   §18 MOBILE MEDIA & POPOVERS — everything the editor floats must respect a
+   phone: media never overflows the column, pickers go edge-to-edge with a
+   12px inset, floating bars get touch-sized targets, and the popovers that
+   position against the caret clamp themselves inside the viewport.
+   ============================================================================ */
+@media (max-width: 767px) {
+  /* Media blocks: the column owns the width — no horizontal scroll ever. */
+  .note-prosemirror .note-media-frame,
+  .note-prosemirror .note-media-shell,
+  .note-prosemirror .note-media-empty {
+    max-width: 100%;
+  }
+  .note-prosemirror .note-media-image,
+  .note-prosemirror .note-media-video {
+    max-width: 100%;
+    height: auto;
+  }
+  /* Toolbar: bigger touch targets, still hovering above the media. */
+  .note-prosemirror .note-media-toolbar {
+    height: 34px;
+    top: -36px;
+  }
+  .note-prosemirror .note-media-toolbar button {
+    width: 28px;
+    height: 28px;
+  }
+  /* Edge grips: generous strips for thumbs. */
+  .note-prosemirror .note-media-edge {
+    width: 26px;
+  }
+  .note-prosemirror .note-media-edge.is-left {
+    left: -12px;
+  }
+  .note-prosemirror .note-media-edge.is-right {
+    right: -12px;
+  }
+  /* Pickers: edge-to-edge inside the writing column. */
+  .note-prosemirror .note-media-picker {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+  }
+  .note-prosemirror .note-media-stock {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  /* Emoji / icon picker card: shrink to the viewport, keep the 34px field. */
+  .note-emoji.is-card {
+    width: min(336px, calc(100vw - 24px));
+  }
+  .note-emoji.is-card .note-emoji-search {
+    height: 38px;
+  }
+  .note-emoji-variants {
+    left: auto !important;
+    right: 8px;
+  }
+  /* Bookmark card: the 150px tile leaves too little text — 96px reads fine. */
+  .note-prosemirror .note-bookmark-card {
+    height: 84px;
+  }
+  .note-prosemirror .note-bookmark-thumb {
+    width: 96px;
+    min-width: 96px;
+  }
+  .note-prosemirror .note-bookmark-title {
+    font-size: 13px;
+  }
+  .note-prosemirror .note-bookmark-desc {
+    display: none;
+  }
+  /* Popovers that track the caret clamp to the viewport. */
+  .note-slash {
+    width: min(260px, calc(100vw - 28px));
+  }
+  .note-pasteas {
+    width: min(220px, calc(100vw - 24px));
+  }
 }

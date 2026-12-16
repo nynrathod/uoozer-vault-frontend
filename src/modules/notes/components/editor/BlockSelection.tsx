@@ -213,6 +213,13 @@ export function BlockSelection() {
       // 2nd press (the block is already fully selected) → every block,
       // the same soft-blue page overlay.
       // Inside a MODULE BlockHandle selects that module instead.
+      //
+      // It is an EDITOR gesture and nothing else: the key must land on
+      // the editor's own surface. A press anywhere else — the emoji
+      // search, picker inputs, dialogs, page chrome — and any native
+      // field, wherever it lives (the bookmark URL form and media link
+      // inputs sit INSIDE node views, still fields), keeps the
+      // browser's own select-all of the text it belongs to.
       if (
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === 'a' &&
@@ -221,6 +228,18 @@ export function BlockSelection() {
       ) {
         try {
           if (editor.isDestroyed) return
+          const prose = proseDom(editor)
+          if (!prose) return
+          const target = event.target as HTMLElement | null
+          if (!target || !prose.contains(target)) return
+          if (
+            target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            (target.isContentEditable && !editor.view.dom.contains(target))
+          ) {
+            return // the field selects its own text
+          }
           const state = editor.state
           const from = state.selection.from
           let insideModule = false
@@ -234,8 +253,6 @@ export function BlockSelection() {
             }
           })
           if (insideModule) return // BlockHandle owns this case
-          const prose = proseDom(editor)
-          if (!prose) return
           event.preventDefault()
           // The top-level block under the caret — its inner text span.
           let blockSpan: { from: number; to: number } | null = null

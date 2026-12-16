@@ -16,6 +16,11 @@ export const NOTE_SAVE_DELAY_MS = 650
 /** Images larger than this are rejected while notes are device-only (bytes). */
 export const NOTE_IMAGE_BYTE_LIMIT = 1_500_000
 
+/** Grace between a media node leaving a document and its vault file being
+ *  purged (R2 + DB, through the engine's permanent-delete). Undo within
+ *  this window restores the node and cancels the purge entirely. */
+export const NOTE_ASSET_DELETE_GRACE_MS = 12_000
+
 /** The empty ProseMirror document every new note starts from. */
 export const EMPTY_DOCUMENT = { type: 'doc', content: [{ type: 'paragraph' }] } satisfies JSONContent
 
@@ -23,8 +28,8 @@ export const EMPTY_DOCUMENT = { type: 'doc', content: [{ type: 'paragraph' }] } 
 export const ORDER_STEP = 10
 
 /** Slash menu geometry — keep LIST height in sync with .note-slash-list
- * max-height in notes.css (§5). */
-export const SLASH_MENU_WIDTH = 300
+ * max-height in notes.css (§5). Width matches the v3 sheet (260px). */
+export const SLASH_MENU_WIDTH = 260
 export const SLASH_LIST_HEIGHT = 380
 
 /** Note list pane width on md+ (design: 300px column). */

@@ -2,6 +2,7 @@ import {
   ChevronLeft as ChevronLeftIcon,
   Maximize2,
   MoreHorizontal,
+  Palette,
   PanelLeft,
   Star,
 } from 'lucide-react'
@@ -36,7 +37,9 @@ export function NoteHeader({
 
   // Focus mode keeps its exit bar on EVERY kind: the “‹ Exit focus · esc”
   // pill is the one guaranteed way out (Escape works too), so fullscreen
-  // can never become a trap.
+  // can never become a trap. The page-style (theme) button sits right on
+  // the bar — changing the look of the page should not need leaving
+  // fullscreen first.
   if (focusMode) {
     return (
       <header className="border-border/60 flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
@@ -49,7 +52,18 @@ export function NoteHeader({
           Exit focus
           <kbd className="note-kbd">esc</kbd>
         </button>
-        <span className="text-muted-foreground ml-auto text-[12px]">{words.words} words</span>
+        <span className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            className="note-lite-hbtn"
+            aria-label="Page style"
+            title="Change page style"
+            onClick={onOpenStyle}
+          >
+            <Palette className="h-[16px] w-[16px]" strokeWidth={1.6} />
+          </button>
+          <span className="text-muted-foreground text-[12px]">{words.words} words</span>
+        </span>
       </header>
     )
   }

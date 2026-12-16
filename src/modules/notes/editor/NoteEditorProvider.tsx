@@ -1,11 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { TextSelection, NodeSelection, AllSelection } from '@tiptap/pm/state'
 import type { JSONContent } from '@tiptap/core'
 import { createNoteEditorExtensions } from './extensions'
-import { insertImageFile } from './commands'
 import { sanitizeDocumentContent } from '../utils/document'
 import { normalizeLinkHref } from '../utils/linkUrl'
+import { registerPendingNoteFile } from '../services/notesMedia'
+import { PasteAsMenu, type PasteAsRequest } from '../components/editor/PasteAsMenu'
+import { formatBytes } from '@lib/utils'
 
 const NoteEditorContext = createContext<Editor | null>(null)
 
@@ -18,6 +20,78 @@ interface NoteEditorProviderProps {
   content: JSONContent
   onChange: (noteId: string, content: JSONContent) => void
   children: ReactNode
+}
+
+/** A pasted value that is ONLY a URL — the paste-as chooser's trigger. */
+function isBareUrl(value: string): boolean {
+  return /^https?:\/\/\S+$/i.test(value) || /^www\.[^\s/]+\.[^\s/]+\S*$/i.test(value)
+}
+
+/** Inserts one dropped/pasted media file as the right block, handing the
+ *  bytes to the node view through the pending registry — the SAME vault
+ *  engine then runs no matter how the file arrived. */
+function insertMediaFile(editor: Editor, file: File) {
+  const pendingUploadId = registerPendingNoteFile(file)
+  const chain = editor.chain().focus()
+  if (file.type.startsWith('image/')) {
+    chain
+      .insertContent({
+        type: 'mediaImage',
+        attrs: {
+          src: '',
+          caption: '',
+          alt: file.name,
+          vaultFileId: null,
+          vaultVersionId: null,
+          pendingUploadId,
+        },
+      })
+      .run()
+  } else if (file.type.startsWith('video/')) {
+    chain
+      .insertContent({
+        type: 'mediaVideo',
+        attrs: {
+          src: '',
+          title: file.name,
+          duration: '',
+          caption: '',
+          vaultFileId: null,
+          vaultVersionId: null,
+          pendingUploadId,
+        },
+      })
+      .run()
+  } else if (file.type.startsWith('audio/')) {
+    chain
+      .insertContent({
+        type: 'audioBlock',
+        attrs: {
+          title: file.name,
+          duration: '',
+          src: '',
+          vaultFileId: null,
+          vaultVersionId: null,
+          pendingUploadId,
+        },
+      })
+      .run()
+  } else {
+    chain
+      .insertContent({
+        type: 'fileBlock',
+        attrs: {
+          fileName: file.name,
+          sizeLabel: formatBytes(file.size),
+          mime: file.type,
+          href: null,
+          vaultFileId: null,
+          vaultVersionId: null,
+          pendingUploadId,
+        },
+      })
+      .run()
+  }
 }
 
 export function NoteEditorProvider({
@@ -33,6 +107,8 @@ export function NoteEditorProvider({
   // Stored documents may contain block types the module no longer ships;
   // they are dropped/degraded before the schema ever sees them.
   const safeContent = useMemo(() => sanitizeDocumentContent(content), [content])
+  /* The paste-as chooser state (bare URL pasted → choose once). */
+  const [pasteAs, setPasteAs] = useState<PasteAsRequest | null>(null)
 
   const editor = useEditor(
     {
@@ -85,21 +161,38 @@ export function NoteEditorProvider({
           },
         },
         handlePaste: (_view, event) => {
-          const file = Array.from(event.clipboardData?.files ?? []).find((item) =>
-            item.type.startsWith('image/')
-          )
-          if (!file || !editorRef.current) return false
-          event.preventDefault()
-          insertImageFile(editorRef.current, file)
-          return true
+          /* Files: the SAME engine path for every media kind — images,
+             video, audio, anything else becomes the right block. */
+          const files = Array.from(event.clipboardData?.files ?? [])
+          if (files.length > 0 && editorRef.current) {
+            event.preventDefault()
+            insertMediaFile(editorRef.current, files[0]!)
+            return true
+          }
+          /* A bare URL pasted as text → the “choose once” popover: nothing
+             is inserted until Link / Bookmark / Embed is picked. */
+          const text = (event.clipboardData?.getData('text/plain') ?? '').trim()
+          const editor = editorRef.current
+          if (editor && isBareUrl(text)) {
+            const href = normalizeLinkHref(text)
+            if (!href) return false
+            event.preventDefault()
+            try {
+              const coords = editor.view.coordsAtPos(editor.view.state.selection.from)
+              setPasteAs({ url: href, top: coords.bottom + 8, left: coords.left })
+            } catch {
+              /* position unavailable — fall through to the default paste */
+              return false
+            }
+            return true
+          }
+          return false
         },
         handleDrop: (_view, event) => {
-          const file = Array.from(event.dataTransfer?.files ?? []).find((item) =>
-            item.type.startsWith('image/')
-          )
+          const file = Array.from(event.dataTransfer?.files ?? [])[0]
           if (!file || !editorRef.current) return false
           event.preventDefault()
-          insertImageFile(editorRef.current, file)
+          insertMediaFile(editorRef.current, file)
           return true
         },
       },
@@ -127,7 +220,7 @@ export function NoteEditorProvider({
       // Popovers, menus and pickers own their own dismissal logic.
       if (
         element?.closest(
-          '.note-pop, .note-table-pop, .note-emoji, .note-slash, .note-bubble, .note-col-menu, .note-col-toolbar, .note-block-menu, .note-bookmark-pop, .note-equation-pop, .trashd'
+          '.note-pop, .note-table-pop, .note-emoji, .note-slash, .note-bubble, .note-col-menu, .note-col-toolbar, .note-block-menu, .note-bookmark-pop, .note-equation-pop, .note-pasteas, .trashd'
         )
       )
         return
@@ -148,7 +241,14 @@ export function NoteEditorProvider({
     return () => document.removeEventListener('mousedown', onDocMouseDown, true)
   }, [editor])
 
-  return <NoteEditorContext.Provider value={editor}>{children}</NoteEditorContext.Provider>
+  return (
+    <NoteEditorContext.Provider value={editor}>
+      {children}
+      {pasteAs && editor && (
+        <PasteAsMenu editor={editor} request={pasteAs} onDone={() => setPasteAs(null)} />
+      )}
+    </NoteEditorContext.Provider>
+  )
 }
 
 /** The editable surface: a full-height wrapper + the ProseMirror mount.
@@ -184,7 +284,7 @@ export function NoteEditorSurface() {
             '.note-pop, .note-bubble, .note-slash, .note-emoji, .note-table-pop, .note-col-menu, ' +
             '.note-col-toolbar, .note-col-rule, .note-block-menu, .note-bookmark-pop, ' +
             '.note-equation-pop, .note-cover-actions, .note-page-actions, .note-tag-row, ' +
-            '.note-media-toolbar, .note-code-head, .note-sticky-dot, .note-ai'
+            '.note-media-toolbar, .note-code-head, .note-sticky-dot, .note-ai, .note-pasteas'
         )
       ) {
         return

@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { mergeAttributes, Node as TiptapNode } from '@tiptap/core'
-import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2, X } from 'lucide-react'
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { NOTE_IMAGE_BYTE_LIMIT } from '../../constants'
 import { noteUiBus } from '../../bus'
 import { normalizeGiphy, UNSPLASH_PICKS } from '../../data/mediaStock'
+import {
+  isVaultUploadReady,
+  resolveNoteAssetUrl,
+  seedNoteAssetUrl,
+  takePendingNoteFile,
+  uploadNoteAsset,
+} from '../../services/notesMedia'
 
 type PickerTab = 'upload' | 'link' | 'unsplash' | 'giphy'
 
@@ -19,8 +26,8 @@ const PICKER_TABS: { id: PickerTab; label: string }[] = [
 function ImageGlyph() {
   return (
     <svg
-      width="15"
-      height="15"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -29,9 +36,9 @@ function ImageGlyph() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="9" cy="9" r="2" />
-      <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <circle cx="9" cy="9" r="1.6" />
+      <path d="M21 15l-5-5L5 21" />
     </svg>
   )
 }
@@ -57,15 +64,17 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const alt = String(node.attrs.alt ?? '')
   const align = String(node.attrs.align ?? 'left')
   const storedWidth = typeof node.attrs.width === 'number' ? (node.attrs.width as number) : null
+  const vaultFileId = typeof node.attrs.vaultFileId === 'string' ? (node.attrs.vaultFileId as string) : null
+  const vaultVersionId =
+    typeof node.attrs.vaultVersionId === 'string' ? (node.attrs.vaultVersionId as string) : null
 
-  const hasImage = Boolean(src)
+  const hasImage = Boolean(src) || Boolean(vaultFileId)
 
   /* The picker opens ONCE, and only when the block was JUST inserted — a
      fresh insert arrives node-selected; a block loaded from a saved
      document does not, so reloading an old note never pops anything.
      Closing is final: the quiet “Add an image” pill stays, Escape removes
-     the block entirely. The old effect re-opened the picker on every close,
-     trapping the user into a mandatory upload. */
+     the block entirely. */
   const [pickerOpen, setPickerOpen] = useState(() => !hasImage && Boolean(selected))
   const [pickerTab, setPickerTab] = useState<PickerTab>('upload')
   const [linkDraft, setLinkDraft] = useState('')
@@ -73,8 +82,15 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const [stockQuery, setStockQuery] = useState('')
   const [linkError, setLinkError] = useState(false)
   const [liveWidth, setLiveWidth] = useState<number | null>(null)
+  /* Vault upload (the one engine, in-block progress + cancel) and the
+     drag-over state of the empty pill. `status` overrides the bar's label
+     while a remote pick (Unsplash/GIPHY) is still being fetched. */
+  const [upload, setUpload] = useState<{ name: string; progress: number; status?: string } | null>(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [assetUrl, setAssetUrl] = useState<string | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
   const pickerRef = useRef<HTMLDivElement | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const dragRef = useRef<{
     startWidth: number
     startX: number
@@ -105,8 +121,118 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
     }
   }, [pickerOpen, hasImage, deleteNode])
 
+  /** Runs ONE file through the vault's zero-knowledge upload engine, with
+   *  the in-block progress bar and cancel of the Notes-Pickers sheet.
+   *  Vault locked / offline → falls back to the device-only inline copy. */
+  const ingestFile = async (file: File, altOverride?: string) => {
+    setPickerOpen(false)
+    setUpload({ name: file.name, progress: 0 })
+    const controller = new AbortController()
+    abortRef.current = controller
+    try {
+      if (isVaultUploadReady()) {
+        const handle = await uploadNoteAsset(file, {
+          signal: controller.signal,
+          onProgress: (fraction) => {
+            setUpload((current) =>
+              current ? { name: current.name, progress: Math.max(2, Math.round(fraction * 100)) } : current
+            )
+          },
+        })
+        if (handle) {
+          seedNoteAssetUrl(handle.fileId, handle.versionId, URL.createObjectURL(file))
+          setAssetUrl(null)
+          updateAttributes({
+            vaultFileId: handle.fileId,
+            vaultVersionId: handle.versionId,
+            pendingUploadId: null,
+            alt: altOverride || alt || file.name,
+          })
+          setUpload(null)
+          abortRef.current = null
+          return
+        }
+      }
+      // Local-only fallback: small images ride along inline so the note
+      // still works offline; larger ones are refused with a clear notice.
+      if (file.size > NOTE_IMAGE_BYTE_LIMIT) {
+        noteUiBus.emit({
+          type: 'notify',
+          tone: 'error',
+          message:
+            'Images over 1.5 MB need the vault unlocked — they sync as encrypted files once you sign in.',
+        })
+        if (!hasImage) deleteNode()
+        setUpload(null)
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = () => {
+        updateAttributes({
+          src: String(reader.result ?? ''),
+          pendingUploadId: null,
+          alt: altOverride || alt || file.name,
+        })
+        setUpload(null)
+      }
+      reader.onerror = () => {
+        setUpload(null)
+        noteUiBus.emit({ type: 'notify', tone: 'error', message: 'That image could not be read.' })
+      }
+      reader.readAsDataURL(file)
+    } catch (error) {
+      if (controller.signal.aborted) {
+        // The user pressed the ✕ — the block quietly returns to its empty
+        // pill (or stays, when it already had content).
+        if (!hasImage) deleteNode()
+      } else {
+        noteUiBus.emit({
+          type: 'notify',
+          tone: 'error',
+          message: error instanceof Error ? error.message : 'That image could not be uploaded.',
+        })
+        if (!hasImage) deleteNode()
+      }
+      setUpload(null)
+    } finally {
+      abortRef.current = null
+    }
+  }
+
+  /* A block inserted by a picker / paste / drop carries `pendingUploadId`:
+     claim the file and run the upload. A stale id (note reloaded before
+     the claim) clears itself. */
+  useEffect(() => {
+    const pendingId = typeof node.attrs.pendingUploadId === 'string' ? node.attrs.pendingUploadId : null
+    if (!pendingId || upload) return
+    const file = takePendingNoteFile(pendingId)
+    if (file) {
+      void ingestFile(file)
+    } else {
+      try {
+        updateAttributes({ pendingUploadId: null })
+      } catch {
+        /* node view gone (note switched) */
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot claim on mount
+  }, [])
+
+  /* Vault-backed src: decrypt once (cached in the engine) and render. */
+  useEffect(() => {
+    if (src || !vaultFileId || assetUrl) return
+    let alive = true
+    void resolveNoteAssetUrl(vaultFileId, vaultVersionId).then((url) => {
+      if (alive) setAssetUrl(url)
+    })
+    return () => {
+      alive = false
+    }
+  }, [src, vaultFileId, vaultVersionId, assetUrl])
+
   const applySource = (next: string, altText?: string) => {
-    updateAttributes({ src: next, alt: altText ?? alt })
+    updateAttributes({ src: next, vaultFileId: null, vaultVersionId: null, alt: altText ?? alt })
+    setAssetUrl(null)
     setPickerOpen(false)
     setLinkDraft('')
     setGiphyDraft('')
@@ -114,27 +240,30 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
     setLinkError(false)
   }
 
-  const pickFile = () => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/*'
-    input.onchange = () => {
-      const file = input.files?.[0]
-      if (!file || !file.type.startsWith('image/')) return
-      if (file.size > NOTE_IMAGE_BYTE_LIMIT) {
-        noteUiBus.emit({
-          type: 'notify',
-          tone: 'error',
-          message:
-            'Images over 1.5 MB are skipped locally. Vault sync can take larger files later.',
-        })
-        return
-      }
-      const reader = new FileReader()
-      reader.onload = () => applySource(String(reader.result ?? ''), file.name)
-      reader.readAsDataURL(file)
+  /** A remote pick (Unsplash photo, GIPHY link) rides the SAME zero-
+   *  knowledge engine as an uploaded file: fetch the bytes, wrap them in a
+   *  File, hand them to ingestFile — encrypt → chunk → R2, replaceable and
+   *  deletable exactly like an upload. Vault closed, offline or a CORS-walled
+   *  host falls back to the plain hotlink so the note never breaks. */
+  const ingestRemote = async (url: string, fileName: string, altText?: string) => {
+    setPickerOpen(false)
+    if (!isVaultUploadReady()) {
+      applySource(url, altText)
+      return
     }
-    input.click()
+    setUpload({ name: fileName, progress: 0, status: 'Fetching image' })
+    try {
+      const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+      if (!response.ok) throw new Error('fetch failed')
+      const blob = await response.blob()
+      if (!blob.type.startsWith('image/')) throw new Error('not an image')
+      const file = new File([blob], fileName, { type: blob.type })
+      setUpload(null)
+      await ingestFile(file, altText)
+    } catch {
+      setUpload(null)
+      applySource(url, altText)
+    }
   }
 
   const insertLink = () => {
@@ -153,7 +282,9 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
       setLinkError(true)
       return
     }
-    applySource(gif)
+    /* GIPHY rides the vault engine when the vault is open — same upload,
+       same replace, same end-to-end delete as every other asset. */
+    void ingestRemote(gif, 'giphy.gif', 'GIF from GIPHY')
   }
 
   /* Edge drag: live px width while moving, committed to attrs on release.
@@ -198,10 +329,12 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
   }
 
   const width = liveWidth ?? storedWidth
+  const displaySrc = src || assetUrl
 
   const downloadImage = () => {
+    if (!displaySrc) return
     const link = document.createElement('a')
-    link.href = src
+    link.href = displaySrc
     link.download = String(node.attrs.alt || 'image') || 'image'
     link.click()
   }
@@ -214,36 +347,227 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
     return UNSPLASH_PICKS.filter((photo) => photo.label.toLowerCase().includes(query)).slice(0, 9)
   }, [stockQuery])
 
+  /* The SAME picker sheet renders for the empty pill AND for Replace —
+     one definition, two anchors (below the block either way). */
+  const picker = pickerOpen && (
+        <div
+          className="note-media-picker"
+          ref={pickerRef}
+          role="dialog"
+          aria-label="Add an image"
+        >
+          <div className="note-media-picker-tabs" role="tablist">
+            {PICKER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={pickerTab === tab.id}
+                className={`note-media-picker-tab${pickerTab === tab.id ? 'is-active' : ''}`}
+                onClick={() => {
+                  setPickerTab(tab.id)
+                  setLinkError(false)
+                }}
+              >
+                {tab.id === 'unsplash' && (
+                  <span className="note-media-picker-glyph">
+                    <UnsplashGlyph />
+                  </span>
+                )}
+                {tab.id === 'giphy' && (
+                  <span className="note-media-picker-glyph">
+                    <GiphyGlyph />
+                  </span>
+                )}
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {pickerTab === 'upload' && (
+            <div className="note-media-picker-body">
+              <button
+                type="button"
+                className="note-media-picker-primary"
+                onClick={() => {
+                  const input = document.createElement('input')
+                  input.type = 'file'
+                  input.accept = 'image/*'
+                  input.onchange = () => {
+                    const file = input.files?.[0]
+                    if (file && file.type.startsWith('image/')) void ingestFile(file)
+                  }
+                  input.click()
+                }}
+              >
+                Upload file
+              </button>
+              <p className="note-media-picker-hint is-center">or drop or paste an image</p>
+            </div>
+          )}
+
+          {pickerTab === 'link' && (
+            <div className="note-media-picker-body">
+              <input
+                className="note-media-picker-input"
+                value={linkDraft}
+                onChange={(event) => {
+                  setLinkDraft(event.target.value)
+                  setLinkError(false)
+                }}
+                onKeyDown={(event) => {
+                  event.stopPropagation()
+                  if (event.key === 'Enter') insertLink()
+                }}
+                placeholder="Paste an image link…"
+                aria-label="Image URL"
+                spellCheck={false}
+                autoFocus
+              />
+              <button type="button" className="note-media-picker-primary is-cta" onClick={insertLink}>
+                Embed image
+              </button>
+              <p className="note-media-picker-hint is-center">Works with any image on the web</p>
+            </div>
+          )}
+
+          {pickerTab === 'unsplash' && (
+            <div className="note-media-picker-body">
+              <input
+                className="note-media-picker-input"
+                value={stockQuery}
+                onChange={(event) => setStockQuery(event.target.value)}
+                placeholder="Search photos…"
+                aria-label="Search Unsplash photos"
+                spellCheck={false}
+              />
+              <div className="note-media-stock">
+                {stockGrid.map((photo) => (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    className="note-media-stock-item"
+                    title={photo.label}
+                    onClick={() => {
+                      void ingestRemote(
+                        photo.src,
+                        `unsplash-${photo.id}.jpg`,
+                        photo.label
+                      )
+                    }}
+                  >
+                    <img src={photo.thumb} alt={photo.label} loading="lazy" draggable={false} />
+                  </button>
+                ))}
+                {stockGrid.length === 0 && (
+                  <p className="note-media-picker-hint">No photos match “{stockQuery}”.</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {pickerTab === 'giphy' && (
+            <div className="note-media-picker-body">
+              <input
+                className="note-media-picker-input"
+                value={giphyDraft}
+                onChange={(event) => {
+                  setGiphyDraft(event.target.value)
+                  setLinkError(false)
+                }}
+                onKeyDown={(event) => {
+                  event.stopPropagation()
+                  if (event.key === 'Enter') insertGiphy()
+                }}
+                placeholder="Paste a GIPHY link…"
+                aria-label="GIF URL"
+                spellCheck={false}
+                autoFocus
+              />
+              <button type="button" className="note-media-picker-primary is-cta" onClick={insertGiphy}>
+                Create embed
+              </button>
+            </div>
+          )}
+
+          {linkError && (
+            <p className="note-media-picker-error">
+              That does not look like a link — try https://…
+            </p>
+          )}
+        </div>
+  )
+
+  /* Uploading — the engine is running: quiet bar, name, status, cancel,
+     progress line (Notes-Pickers sheet). */
+  if (upload) {
+    return (
+      <NodeViewWrapper className="note-media" contentEditable={false} data-drag-handle>
+        <div className="note-media-upload" data-selected={selected ? 'true' : 'false'}>
+          <ImageGlyph />
+          <span className="note-media-upload-name">{upload.name}</span>
+          <span className="note-media-upload-status">{upload.status ?? 'Encrypting and uploading'}</span>
+          <button
+            type="button"
+            className="note-media-upload-cancel"
+            aria-label="Cancel upload"
+            title="Cancel upload"
+            onClick={() => abortRef.current?.abort()}
+          >
+            <X className="h-4 w-4" strokeWidth={2} />
+          </button>
+          <i
+            className="note-media-upload-bar"
+            aria-hidden="true"
+            style={{ width: `${Math.max(4, upload.progress)}%` }}
+          />
+        </div>
+      </NodeViewWrapper>
+    )
+  }
+
   return (
     <NodeViewWrapper className="note-media" data-drag-handle>
       {hasImage ? (
-        <>
+        <div className="note-media-shell">
           <div className={`note-media-frame ${alignClass} ${selected ? 'is-selected' : ''}`}>
-            <img
-              ref={imgRef}
-              src={src}
-              alt={alt}
-              className="note-media-image"
-              style={width !== null ? { width: `${width}px` } : undefined}
-              draggable={false}
-            />
-            {/*edge resize handles (Notion: drag the image sides) */}
-            <i
-              className="note-media-edge is-left"
-              contentEditable={false}
-              aria-label="Resize image (left edge)"
-              onPointerDown={onEdgePointerDown(-1)}
-              onPointerMove={onEdgePointerMove}
-              onPointerUp={onEdgePointerUp}
-            />
-            <i
-              className="note-media-edge is-right"
-              contentEditable={false}
-              aria-label="Resize image (right edge)"
-              onPointerDown={onEdgePointerDown(1)}
-              onPointerMove={onEdgePointerMove}
-              onPointerUp={onEdgePointerUp}
-            />
+            {displaySrc ? (
+              <img
+                ref={imgRef}
+                src={displaySrc}
+                alt={alt}
+                className="note-media-image"
+                style={width !== null ? { width: `${width}px` } : undefined}
+                draggable={false}
+              />
+            ) : (
+              /* Vault asset still decrypting — the frame keeps its size so
+                 the note never jumps when the bytes land. */
+              <span className="note-media-resolving" role="img" aria-label="Decrypting image">
+                <ImageGlyph />
+              </span>
+            )}
+            {displaySrc && (
+              <>
+                {/*edge resize handles (Notion: drag the image sides) */}
+                <i
+                  className="note-media-edge is-left"
+                  contentEditable={false}
+                  aria-label="Resize image (left edge)"
+                  onPointerDown={onEdgePointerDown(-1)}
+                  onPointerMove={onEdgePointerMove}
+                  onPointerUp={onEdgePointerUp}
+                />
+                <i
+                  className="note-media-edge is-right"
+                  contentEditable={false}
+                  aria-label="Resize image (right edge)"
+                  onPointerDown={onEdgePointerDown(1)}
+                  onPointerMove={onEdgePointerMove}
+                  onPointerUp={onEdgePointerUp}
+                />
+              </>
+            )}
             {/*Notion's floating toolbar: align · replace · download · delete */}
             <div className="note-media-toolbar" contentEditable={false}>
               <button
@@ -313,148 +637,45 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
               </button>
             </div>
           </div>
-        </>
+          {picker}
+        </div>
       ) : (
-        <div className="note-media-empty" contentEditable={false}>
+        <div
+          className="note-media-empty"
+          contentEditable={false}
+          onDragEnter={(event) => {
+            if (event.dataTransfer?.types?.includes('Files')) {
+              event.preventDefault()
+              setDragOver(true)
+            }
+          }}
+          onDragOver={(event) => {
+            if (event.dataTransfer?.types?.includes('Files')) {
+              event.preventDefault()
+              setDragOver(true)
+            }
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={() => {
+            setDragOver(false)
+            /* The editor-level drop handler owns the actual insert (same
+               engine, same pipeline); this wrapper only paints the
+               “Drop to add image” state. */
+          }}
+        >
           <button
             type="button"
-            className="note-media-add"
+            className={`note-media-add${dragOver ? ' is-dragover' : ''}`}
             onClick={() => {
               setPickerTab('upload')
               setPickerOpen(true)
             }}
           >
             <ImageGlyph />
-            Add an image
+            {dragOver ? 'Drop to add image' : 'Add an image'}
           </button>
 
-          {pickerOpen && (
-            <div
-              className="note-media-picker"
-              ref={pickerRef}
-              role="dialog"
-              aria-label="Add an image"
-            >
-              <div className="note-media-picker-tabs" role="tablist">
-                {PICKER_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={pickerTab === tab.id}
-                    className={`note-media-picker-tab${pickerTab === tab.id ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setPickerTab(tab.id)
-                      setLinkError(false)
-                    }}
-                  >
-                    {tab.id === 'unsplash' && (
-                      <span className="note-media-picker-glyph">
-                        <UnsplashGlyph />
-                      </span>
-                    )}
-                    {tab.id === 'giphy' && (
-                      <span className="note-media-picker-glyph">
-                        <GiphyGlyph />
-                      </span>
-                    )}
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {pickerTab === 'upload' && (
-                <div className="note-media-picker-body">
-                  <button type="button" className="note-media-picker-primary" onClick={pickFile}>
-                    Upload file
-                  </button>
-                </div>
-              )}
-
-              {pickerTab === 'link' && (
-                <div className="note-media-picker-body">
-                  <input
-                    className="note-media-picker-input"
-                    value={linkDraft}
-                    onChange={(event) => {
-                      setLinkDraft(event.target.value)
-                      setLinkError(false)
-                    }}
-                    onKeyDown={(event) => {
-                      event.stopPropagation()
-                      if (event.key === 'Enter') insertLink()
-                    }}
-                    placeholder="Paste an image link…"
-                    aria-label="Image URL"
-                    spellCheck={false}
-                    autoFocus
-                  />
-                  <button type="button" className="note-media-picker-primary" onClick={insertLink}>
-                    Create embed
-                  </button>
-                </div>
-              )}
-
-              {pickerTab === 'unsplash' && (
-                <div className="note-media-picker-body">
-                  <input
-                    className="note-media-picker-input"
-                    value={stockQuery}
-                    onChange={(event) => setStockQuery(event.target.value)}
-                    placeholder="Search photos…"
-                    aria-label="Search Unsplash photos"
-                    spellCheck={false}
-                  />
-                  <div className="note-media-stock">
-                    {stockGrid.map((photo) => (
-                      <button
-                        key={photo.id}
-                        type="button"
-                        className="note-media-stock-item"
-                        title={photo.label}
-                        onClick={() => applySource(photo.src, photo.label)}
-                      >
-                        <img src={photo.thumb} alt={photo.label} loading="lazy" draggable={false} />
-                      </button>
-                    ))}
-                    {stockGrid.length === 0 && (
-                      <p className="note-media-picker-hint">No photos match “{stockQuery}”.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {pickerTab === 'giphy' && (
-                <div className="note-media-picker-body">
-                  <input
-                    className="note-media-picker-input"
-                    value={giphyDraft}
-                    onChange={(event) => {
-                      setGiphyDraft(event.target.value)
-                      setLinkError(false)
-                    }}
-                    onKeyDown={(event) => {
-                      event.stopPropagation()
-                      if (event.key === 'Enter') insertGiphy()
-                    }}
-                    placeholder="Paste a GIPHY link…"
-                    aria-label="GIF URL"
-                    spellCheck={false}
-                    autoFocus
-                  />
-                  <button type="button" className="note-media-picker-primary" onClick={insertGiphy}>
-                    Create embed
-                  </button>
-                </div>
-              )}
-
-              {linkError && (
-                <p className="note-media-picker-error">
-                  That does not look like a link — try https://…
-                </p>
-              )}
-            </div>
-          )}
+          {picker}
         </div>
       )}
     </NodeViewWrapper>
@@ -473,6 +694,10 @@ export const MediaImage = TiptapNode.create({
       alt: { default: '' },
       align: { default: 'left' },
       vaultFileId: { default: null },
+      vaultVersionId: { default: null },
+      /* The short-lived handoff id a picker/paste/drop leaves on the fresh
+         block; the node view claims the pending file and clears this. */
+      pendingUploadId: { default: null },
       width: {
         default: null,
         rendered: false,

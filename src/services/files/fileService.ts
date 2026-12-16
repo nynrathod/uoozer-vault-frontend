@@ -264,6 +264,8 @@ export const fileService = {
       plaintext_blake3: string
       encryption_header: string
       chunk_hashes: Record<string, string>
+      wrapped_file_key: string
+      wrapped_file_key_nonce: string
     }[]
   ): Promise<any> {
     try {

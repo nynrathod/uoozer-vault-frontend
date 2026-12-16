@@ -57,11 +57,14 @@ export function WriterTopStrip({ onOpenStyle }: { onOpenStyle?: () => void }) {
   )
 }
 
-/** The writer's floating bottom dock (desktop only — phones keep the
- *  default accessory bar). Every button reflects the LIVE editor state,
- *  every press closes any open popup first, and the link opens a real
- *  input — Apply sets the URL, an empty field removes the link, Escape
- *  dismisses. The old “Private” lock label is gone. */
+/** The writer's bottom dock (desktop only — phones keep the default
+ *  accessory bar). It sits IN FLOW at the end of the writer column, NOT
+ *  as an overlay pinned to the window edge: nothing covers the text at
+ *  the bottom of a long note, and scrolling always reaches the last
+ *  line. Every button reflects the LIVE editor state, every press closes
+ *  any open popup first, and the link opens a real input — Apply sets the
+ *  URL, an empty field removes the link, Escape dismisses. The old
+ *  “Private” lock label is gone. */
 export function WriterDock({ note }: { note: NoteRecord }) {
   const editor = useNoteEditor()
   const words = countWords(note.plainText)

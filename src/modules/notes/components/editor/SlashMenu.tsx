@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { listSlashCommands } from '../../editor/extensions'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { SLASH_CATEGORY_LABEL, type SlashCommand } from '../../editor/registry'
@@ -19,6 +19,9 @@ export function SlashMenu() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
+  /* The caret anchor — the menu is placed from it AFTER measuring the real
+     list height, so a short filtered list never flips the wrong way. */
+  const [anchor, setAnchor] = useState({ top: 0, bottom: 0, left: 0 })
   const [position, setPosition] = useState({ top: 0, left: 0 })
   const slashPos = useRef<number | null>(null)
   const itemRefs = useRef(new Map<number, HTMLButtonElement>())
@@ -87,15 +90,10 @@ export function SlashMenu() {
       slashPos.current = from - typed.length - 1
       setQuery(typed)
       const coords = editor.view.coordsAtPos(from)
-      const listHeight = isMobile ? 320 : SLASH_LIST_HEIGHT
       const left = isMobile
         ? 14
         : Math.max(12, Math.min(coords.left, window.innerWidth - SLASH_MENU_WIDTH - 12))
-      const top =
-        coords.bottom + 8 + listHeight > window.innerHeight
-          ? Math.max(12, coords.top - listHeight - 8)
-          : coords.bottom + 8
-      setPosition({ top, left })
+      setAnchor({ top: coords.top, bottom: coords.bottom, left })
       setOpen(true)
     }
     editor.on('update', sync)
@@ -105,6 +103,39 @@ export function SlashMenu() {
       editor.off('selectionUpdate', sync)
     }
   }, [editor, isMobile])
+
+  /* Place the menu at the EXACT caret position, deciding below-vs-above
+     from the list's REAL rendered height (a filtered “/vid” list is ~2 rows,
+     the full menu is much taller). The menu renders once at the anchor, is
+     measured, and is then settled: below when it fits, above when the space
+     under the caret is short, clamped to whichever side has more room when
+     neither fully fits. Runs after every query change that resizes the list. */
+  useLayoutEffect(() => {
+    if (!open) return
+    const root = rootRef.current
+    if (!root) return
+    const GAP = 8
+    const EDGE = 12
+    const height = root.offsetHeight || SLASH_LIST_HEIGHT
+    const roomBelow = window.innerHeight - anchor.bottom - GAP
+    const roomAbove = anchor.top - GAP
+    let top: number
+    if (roomBelow >= height) {
+      top = anchor.bottom + GAP
+    } else if (roomAbove >= height) {
+      top = anchor.top - GAP - height
+    } else {
+      // Neither side fits the whole list: take the roomier side and clamp.
+      top =
+        roomBelow >= roomAbove
+          ? Math.min(anchor.bottom + GAP, window.innerHeight - height - EDGE)
+          : Math.max(EDGE, anchor.top - GAP - height)
+    }
+    setPosition({
+      top: Math.max(EDGE, Math.min(top, window.innerHeight - height - EDGE)),
+      left: isMobile ? 14 : anchor.left,
+    })
+  }, [open, anchor, flat.length, query, isMobile])
 
   /* Outside click closes — on ANY pointerdown that is not on the menu
      itself (sidebar, header, a toolbar button, the desk…). Items still
