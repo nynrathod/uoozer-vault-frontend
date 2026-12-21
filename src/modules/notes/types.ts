@@ -21,6 +21,14 @@ export type PageFont = 'sans' | 'serif' | 'mono'
 export type PageTextSize = 'small' | 'default' | 'large'
 
 /**
+ * The content width — the resize control in the style panel. Three levels,
+ * and the SAME measure for every kind: Normal is the classic 700px column,
+ * Stretch is a responsive medium that grows with the viewport (larger than
+ * Normal, never the whole canvas), Full lets the writing span the canvas.
+ */
+export type PageWidth = 'normal' | 'medium' | 'full'
+
+/**
  * Page modes. Journal, safe and capsule were removed; any stored record
  * still carrying one of those kinds migrates back to `paper` on load
  * (see coercePageStyle in validation.ts), so old notes keep opening.
@@ -33,8 +41,8 @@ export interface PageStyle {
   background: PageBackground
   font: PageFont
   textSize: PageTextSize
-  /** Let the writing column use the full canvas width. */
-  fullWidth: boolean
+  /** Content measure shared by every kind — Normal / Stretch / Full. */
+  width: PageWidth
   /** Cover above the title — a preset id (data/covers.ts), a hex band, or
    *  an uploaded image stored as `custom:<data-url>`. */
   cover: string | null
@@ -45,7 +53,7 @@ export const DEFAULT_PAGE_STYLE: PageStyle = {
   background: 'default',
   font: 'sans',
   textSize: 'default',
-  fullWidth: false,
+  width: 'normal',
   cover: null,
 }
 

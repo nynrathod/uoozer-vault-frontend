@@ -339,90 +339,101 @@ body.theme-switching *::after {
   /* ---- DARK MODE (Night #0D1220 / Raised #1A2236 counterpart) ----
      All values below are exact triplets for the dark palette used by the
      note surfaces (Night / Raised) — verified to round-trip 1:1.        */
+  /* ---- DARK MODE (the old theme's Atmospheric Graphite, kept whole) ----
+     Core surfaces/structure are the OLD dark theme verbatim (graphite
+     background, card lift, visible boundaries, deep shadows). The tokens
+     the old file never had (hover/active surfaces, tint, selection,
+     status sets, component neutrals) carry graphite-harmonized
+     counterparts so every widget reads as one palette — no Night-blue
+     leftovers to conflict with the base. LIGHT MODE IS UNTOUCHED: only
+     this block changes. */
   .dark {
-    --background: 224 42% 8.8%;
-    --foreground: 218 33% 93.5%;
-    --card: 223 35% 15.7%;
-    --card-foreground: 218 33% 93.5%;
-    --popover: 223 35% 15.7%;
-    --popover-foreground: 218 33% 93.5%;
+    --background: 220 18% 7%;
+    --foreground: 210 20% 96%;
+    --card: 220 15% 10%;
+    --card-foreground: 210 20% 96%;
+    --popover: 220 15% 10%;
+    --popover-foreground: 210 20% 96%;
 
-    --secondary: 223 36% 19.6%;
-    --secondary-foreground: 220 18% 76.7%;
-    --muted: 223 35% 15.7%;
-    --muted-foreground: 218 12% 59%;
-    --accent: 223 35% 15.7%;
-    --accent-foreground: 218 33% 93.5%;
+    --secondary: 220 12% 16%;
+    --secondary-foreground: 210 15% 90%;
+    --muted: 220 12% 16%;
+    --muted-foreground: 220 8% 60%;
+    --accent: 220 12% 16%;
+    --accent-foreground: 210 15% 90%;
 
-    --border: 222 26% 22.4%;
-    --border-hover: 222 26% 30%;
-    --input: 222 26% 22.4%;
-    --divider: 222 26% 20%;
-    --line: 222 26% 22.4%;
+    --border: 220 12% 20%;
+    --border-hover: 220 12% 30%;
+    --input: 220 12% 20%;
+    --divider: 220 12% 18%;
+    --line: 220 12% 20%;
 
-    --hover-surface: 223 35% 15.7%;
-    --active-surface: 223 36% 19.6%;
-    --tint: 224 46% 21%;
-    --selection: 223 42% 28.2%;
-    --body-text: 220 18% 76.7%;
-    --ink: 218 33% 93.5%;
+    /* Graphite hover ramp: background 7% < card 10% < hover 13% < active 16% */
+    --hover-surface: 220 15% 13%;
+    --active-surface: 220 12% 16%;
+    --tint: 217 30% 18%;
+    --selection: 221 40% 26%;
+    --body-text: 210 15% 90%;
+    --ink: 210 20% 96%;
     --blue-disabled: 221.4 83% 67.3%;
 
-    /* Component-level neutrals, dark counterparts */
-    --placeholder: 218 12% 59%;
-    --gray-ui: 219 22% 82%;
-    --gray-strong: 219 18% 71%;
-    --kbd-bg: 223 36% 19.6%;
+    /* Component-level neutrals — placeholder rides muted-foreground, so the
+       old separate dark lift for it is satisfied here by definition. */
+    --placeholder: 220 8% 60%;
+    --gray-ui: 210 15% 82%;
+    --gray-strong: 210 12% 72%;
+    --kbd-bg: 220 12% 16%;
 
-    --destructive: 0 91% 70.8%;
-    --destructive-foreground: 224 42% 8.8%;
-    --success: 154 69% 58.4%;
-    --success-foreground: 224 42% 8.8%;
-    --warning: 37.4 71% 58.63%;
-    --warning-foreground: 224 42% 8.8%;
+    --destructive: 0 72% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 60% 52%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 85% 55%;
+    --warning-foreground: 0 0% 100%;
 
-    --status-sealed: 154 69% 58.4%;
-    --status-sealed-tint: 168 48% 12.7%;
-    --status-working: 222 88.24% 76.67%;
-    --status-working-tint: 221 48% 16.7%;
-    --status-headsup: 37.4 71% 58.63%;
-    --status-headsup-tint: 41 49% 15.3%;
-    --status-failed: 0 91% 70.8%;
-    --status-failed-tint: 0 31% 18.2%;
-    --danger: 0 91% 70.8%;
-    --danger-tint: 0 31% 18.2%;
+    --status-sealed: 142 60% 52%;
+    --status-sealed-tint: 152 30% 13%;
+    --status-working: 217 91% 65%;
+    --status-working-tint: 221 40% 16%;
+    --status-headsup: 38 85% 55%;
+    --status-headsup-tint: 38 45% 14%;
+    --status-failed: 0 72% 58%;
+    --status-failed-tint: 0 40% 15%;
+    --danger: 0 72% 58%;
+    --danger-tint: 0 40% 15%;
 
-    --sidebar: 224 42% 8.8%;
-    --sidebar-foreground: 218 33% 93.5%;
-    --sidebar-border: 224 42% 8.8%;
+    --sidebar: 220 18% 5%;
+    --sidebar-foreground: 210 20% 96%;
+    --sidebar-border: 220 12% 18%;
     --sidebar-ring: 221.2 83% 53.3%;
-    --sidebar-accent: 223 36% 19.6%;
-    --sidebar-accent-foreground: 218 33% 93.5%;
+    --sidebar-accent: 220 12% 16%;
+    --sidebar-accent-foreground: 210 15% 90%;
 
-    --vault: 224 42% 8.8%;
-    --vault-foreground: 218 33% 93.5%;
-    --vault-muted: 223 36% 19.6%;
-    --vault-border: 222 26% 22.4%;
+    --vault: 220 18% 7%;
+    --vault-foreground: 210 20% 96%;
+    --vault-muted: 220 12% 16%;
+    --vault-border: 220 12% 20%;
 
-    /* Dark elevations get heavier so panels still read as floating. */
-    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px -2px rgb(0 0 0 / 0.35);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -6px rgb(0 0 0 / 0.45);
-    --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.55);
-    --shadow-xl: 0 4px 8px rgb(0 0 0 / 0.45), 0 24px 56px -12px rgb(0 0 0 / 0.6);
+    /* Old dark elevations — heavier so panels still read as floating. */
+    --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.5), 0 1px 2px -1px rgb(0 0 0 / 0.5);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.6), 0 8px 10px -6px rgb(0 0 0 / 0.5);
     --shadow-glow: 0 0 24px -4px hsl(var(--brand) / 0.4);
     --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-tile: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08);
 
-    /* File preview drawer elevations — dark counterparts (Night/Raised). */
+    /* File preview drawer elevations — dark counterparts. */
     --shadow-preview-panel: 0 16px 48px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-preview-menu: 0 8px 24px rgb(0 0 0 / 0.42), 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-preview-pill: 0 8px 24px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-preview-page: 0 2px 10px rgb(0 0 0 / 0.35);
     --shadow-preview-pagenav: 0 1px 6px rgb(0 0 0 / 0.4);
   }
+
 }
 
 /* ----------------------------------------------------------------------------

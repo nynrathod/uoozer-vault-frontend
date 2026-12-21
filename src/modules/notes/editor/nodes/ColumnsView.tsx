@@ -12,11 +12,9 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Equal, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 
 const COUNT_CHOICES = [2, 3, 4, 5]
-const SNAP_TARGETS = [25, 33, 50, 66, 75]
-const SNAP_TOLERANCE = 4
 const MIN_COLUMN_WIDTH = 20
 const WIDTHS_TOTAL = 100
 const HOVER_GRACE_MS = 160 // grace after leaving the wrapper before chrome hides
@@ -114,42 +112,25 @@ function intFitTo100(widths: number[]): number[] {
 }
 
 /**
- * Release-time snap: only the two columns beside the dragged rule are
- * considered (the live drag never snaps). A width within ±4 of 25/33/50/66/75
- * locks to it; the rounding drift is absorbed by the neighbouring column so
- * the sum stays exactly 100 and nothing drops below the minimum.
+ * Release-time finalize — NO snap targets. Notion resizes columns freely,
+ * and the old ±4% magnet meant releasing a small drag inside that dead zone
+ * snapped the seam straight back to the split it started from: every small
+ * adjustment looked like "the resize did nothing". Now each release commits
+ * exactly what the drag moved: integers, the dragged pair keeps its total
+ * (the partner absorbs the rounding), and EVERY untouched column keeps its
+ * width to the unit — resizes never ripple into other tracks.
  */
-export function snapCommitWidths(widths: number[], rule: number): number[] {
+export function commitWidths(widths: number[], rule: number): number[] {
   const out = widths.slice()
-  const right = rule + 1
-  if (right >= out.length) return intFitTo100(out)
-  const snapped = [false, false]
-  ;[rule, right].forEach((index, side) => {
-    const target = SNAP_TARGETS.find((snap) => Math.abs(out[index] - snap) <= SNAP_TOLERANCE)
-    if (target !== undefined) {
-      out[index] = target
-      snapped[side] = true
-    }
-  })
-  const drift = WIDTHS_TOTAL - out.reduce((sum, value) => sum + value, 0)
-  if (drift !== 0) {
-    let absorb = -1
-    if (!snapped[0]) absorb = rule
-    else if (!snapped[1]) absorb = right
-    else {
-      let widest = -Infinity
-      for (let index = 0; index < out.length; index += 1) {
-        if (index === rule || index === right) continue
-        if (out[index] > widest) {
-          widest = out[index]
-          absorb = index
-        }
-      }
-      if (absorb === -1) absorb = out[rule] >= out[right] ? rule : right
-    }
-    out[absorb] += drift
-  }
-  return intFitTo100(out)
+  if (rule < 0 || rule + 1 >= out.length) return intFitTo100(out)
+  const total = out.reduce((sum, value) => sum + value, 0)
+  if (Math.abs(total - WIDTHS_TOTAL) > 0.5) return intFitTo100(out)
+  const pairTotal = out[rule] + out[rule + 1]
+  const min = Math.min(MIN_COLUMN_WIDTH, Math.floor(WIDTHS_TOTAL / out.length))
+  const left = Math.max(min, Math.min(Math.round(out[rule]), pairTotal - min))
+  out[rule] = left
+  out[rule + 1] = pairTotal - left
+  return out
 }
 
 /* ── The node view ──────────────────────────────────────────────────────── */
@@ -163,6 +144,8 @@ function ColumnsViewComponent({
   getPos,
 }: NodeViewProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const countButtonRef = useRef<HTMLButtonElement | null>(null)
   const dragCleanupRef = useRef<(() => void) | null>(null)
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -204,8 +187,16 @@ function ColumnsViewComponent({
   useEffect(() => {
     if (!menuOpen) return
     const onPointerDown = (event: PointerEvent) => {
-      const wrapper = wrapperRef.current
-      if (wrapper && event.target instanceof Node && wrapper.contains(event.target)) return
+      /* Only the menu itself and the count button keep the menu open.
+         The old wrapper-wide containment never fired: the popup opened
+         upward OVER content above the block, so every "outside" click
+         in that covered region landed inside the wrapper — and a click
+         into a column was inside too. The menu looked impossible to
+         dismiss. Outside now means outside the popup (the count button
+         toggles itself through its own onClick). */
+      const target = event.target instanceof Node ? event.target : null
+      if (!target) return
+      if (menuRef.current?.contains(target) || countButtonRef.current?.contains(target)) return
       setMenuOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -235,13 +226,24 @@ function ColumnsViewComponent({
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>, rule: number) => {
     if (event.button !== 0) return
     const wrapper = wrapperRef.current
-    const row = wrapper?.querySelector('[data-node-view-content]')
+    /* Measure the ROW by its own hook class — the tiptap renderer has been
+       seen mounting the tracks both directly under .note-col-row and under
+       an extra [data-node-view-content-react] box, so querying an
+       attribute that may not exist left rowWidth at 0 and the drag dead.
+       The class is ours and always there. */
+    const row = wrapper?.querySelector('.note-col-row')
     const rowWidth = row instanceof HTMLElement ? row.getBoundingClientRect().width : 0
     if (rowWidth <= 0) return
     const base = shown
     if (rule < 0 || rule + 1 >= base.length) return
     event.preventDefault()
     event.stopPropagation()
+
+    /* A drag from a release the page never saw (pointerup outside the
+       window, refused capture, tab blurred mid-drag) can still be holding
+       the chrome: frozen width tooltip, is-dragging class, dead seams.
+       This press clears it before a new drag arms. */
+    dragCleanupRef.current?.()
 
     const target = event.currentTarget
     const pointerId = event.pointerId
@@ -250,8 +252,10 @@ function ColumnsViewComponent({
     const startRight = base[rule + 1]
     const pairTotal = startLeft + startRight
     const latest = { left: startLeft, right: startRight }
+    let finished = false
 
     const onMove = (moveEvent: PointerEvent) => {
+      if (finished || moveEvent.pointerId !== pointerId) return
       if (pairTotal < MIN_COLUMN_WIDTH * 2) return
       const deltaPct = ((moveEvent.clientX - startX) / rowWidth) * WIDTHS_TOTAL
       const left = Math.min(
@@ -263,13 +267,15 @@ function ColumnsViewComponent({
       setLiveWidths(withPair(base, rule, latest.left, latest.right))
     }
     const finish = (commit: boolean) => {
+      if (finished) return
+      finished = true
       cleanup()
       setDragRule(null)
       setLiveWidths(null)
       document.body.classList.remove('note-col-resizing')
       if (commit) {
         updateAttributes({
-          widths: snapCommitWidths(withPair(base, rule, latest.left, latest.right), rule),
+          widths: commitWidths(withPair(base, rule, latest.left, latest.right), rule),
           count: base.length,
         })
       }
@@ -282,29 +288,50 @@ function ColumnsViewComponent({
       if (cancelEvent.pointerId !== pointerId) return
       finish(false)
     }
-    const onLost = () => finish(false)
+    /* Any NEW press while this drag is live means the old release was
+       lost — a mouse pointerId never changes, so the id cannot tell a
+       stuck drag from a fresh grab; whichever pointer presses again, the
+       old drag reverts instead of stacking a second one on top
+       (capture-phase, so it runs before any React handler). */
+    const onNewPress = () => {
+      if (finished) return
+      finish(false)
+    }
+    /* Alt-tab / devtools focus loss mid-drag. */
+    const onBlur = () => finish(false)
+    /* Without pointer capture the browser stops streaming events once the
+       pointer leaves the window — a release out there would strand the
+       drag, so leaving the window simply reverts it. */
+    const onLeaveWindow = () => finish(false)
     const cleanup = () => {
-      target.removeEventListener('pointermove', onMove)
-      target.removeEventListener('pointerup', onUp)
-      target.removeEventListener('pointercancel', onCancel)
-      target.removeEventListener('lostpointercapture', onLost)
+      window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
+      document.removeEventListener('pointerdown', onNewPress, true)
+      window.removeEventListener('blur', onBlur)
+      document.documentElement.removeEventListener('pointerleave', onLeaveWindow)
       dragCleanupRef.current = null
     }
 
-    try {
-      target.setPointerCapture(event.pointerId)
-    } catch {
-      /* capture is a nicety — the drag still works without it */
-    }
-    target.addEventListener('pointermove', onMove)
-    target.addEventListener('pointerup', onUp)
-    target.addEventListener('pointercancel', onCancel)
-    target.addEventListener('lostpointercapture', onLost)
-    /* Window fallback so the drag always terminates, even if capture failed. */
+    /* Window listeners own the drag — with capture the events retarget to
+       the rule and still bubble to window, without capture they fire on
+       whatever is under the pointer and bubble here all the same. */
+    window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
+    document.addEventListener('pointerdown', onNewPress, true)
+    window.addEventListener('blur', onBlur)
+
+    let captured = false
+    try {
+      target.setPointerCapture(event.pointerId)
+      captured = true
+    } catch {
+      /* capture is a nicety — the window listeners carry the drag */
+    }
+    if (!captured) {
+      document.documentElement.addEventListener('pointerleave', onLeaveWindow)
+    }
     dragCleanupRef.current = cleanup
     setDragRule(rule)
     setLiveWidths(base.slice())
@@ -318,10 +345,10 @@ function ColumnsViewComponent({
   /** Re-lays the block to `count` columns: tail columns merge, new ones start empty. */
   const chooseCount = (count: number) => {
     setMenuOpen(false)
-    if (count === childCount) {
-      equalize()
-      return
-    }
+    /* Re-picking the count you already have is a NO-OP — it used to
+       re-equalize and silently throw away hand-resized widths. The
+       distribute button owns "make them equal" now. */
+    if (count === childCount) return
     const pos = getPos()
     if (typeof pos !== 'number') return
     const columnType = editor.state.schema.nodes.column
@@ -355,10 +382,15 @@ function ColumnsViewComponent({
   const boundaries = cumulativeBoundaries(shown)
   const chromeVisible = !touchUI && (hovered || selected || pinned || menuOpen) && dragRule === null
 
+  /* Space-separated conditional classes — the block, the dragged seam and
+     the active menu row ALL used to concatenate (`note-col-blockis-dragging`)
+     so none of the is-* CSS ever applied: mid-drag the dragged seam itself
+     went opacity:0 with the rest (line + pill vanished while the tooltip
+     stayed), and the menu never marked the current count. */
   return (
     <NodeViewWrapper
       ref={wrapperRef}
-      className={`note-columns note-col-block${dragRule !== null ? 'is-dragging' : ''}`}
+      className={`note-columns note-col-block${dragRule !== null ? ' is-dragging' : ''}`}
       style={widthVars}
       data-count={childCount}
       onMouseEnter={onWrapperEnter}
@@ -372,6 +404,7 @@ function ColumnsViewComponent({
           onMouseLeave={() => setPinned(false)}
         >
           <button
+            ref={countButtonRef}
             type="button"
             className="note-col-toolbar-count"
             aria-label={`Column layout — ${childCount} columns`}
@@ -401,18 +434,36 @@ function ColumnsViewComponent({
           <button
             type="button"
             className="note-col-toolbar-equal"
-            aria-label="Equal widths"
-            title="Equal widths"
+            aria-label="Distribute columns evenly"
+            title="Distribute columns evenly"
             onMouseDown={(event) => event.preventDefault()}
             onClick={equalize}
           >
-            <Equal className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {/* Distribute icon: outer edge bars + a double-headed arrow
+                pushing them apart — "make the tracks equal", not a bare
+                equals sign the user could read as "align text". */}
+            <svg
+              className="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 5v14" />
+              <path d="M20 5v14" />
+              <path d="M9.5 12h5" />
+              <path d="m12.5 9.5 2.5 2.5-2.5 2.5" />
+              <path d="m11.5 9.5-2.5 2.5 2.5 2.5" />
+            </svg>
           </button>
           <button
             type="button"
             className="note-col-toolbar-delete"
             aria-label="Delete columns"
-            title="Delete"
+            title="Delete columns"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => deleteNode()}
           >
@@ -421,12 +472,12 @@ function ColumnsViewComponent({
         </div>
       )}
       {chromeVisible && menuOpen && (
-        <div className="note-col-menu" contentEditable={false}>
+        <div ref={menuRef} className="note-col-menu" contentEditable={false}>
           {COUNT_CHOICES.map((count) => (
             <button
               key={count}
               type="button"
-              className={`note-col-menu-item${count === childCount ? 'is-active' : ''}`}
+              className={`note-col-menu-item${count === childCount ? ' is-active' : ''}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseCount(count)}
             >
@@ -436,7 +487,9 @@ function ColumnsViewComponent({
                 ))}
               </span>
               {count} columns
-              <span className="note-col-menu-hint" />
+              <span className="note-col-menu-hint" aria-hidden="true">
+                {count === childCount ? '✓' : ''}
+              </span>
             </button>
           ))}
         </div>
@@ -446,7 +499,11 @@ function ColumnsViewComponent({
         <div
           className="note-col-tooltip"
           contentEditable={false}
-          style={{ left: `${boundaries[dragRule]}%` }}
+          style={{
+            /* Clamped so a seam near either edge can never push the tooltip
+                half-off the canvas. */
+            left: `clamp(44px, ${boundaries[dragRule]}%, calc(100% - 44px))`,
+          }}
         >
           {shown.map((value) => Math.round(value)).join(' · ')}
         </div>
@@ -457,7 +514,7 @@ function ColumnsViewComponent({
             key={rule}
             role="separator"
             aria-orientation="vertical"
-            className={`note-col-rule${dragRule === rule ? 'is-active' : ''}`}
+            className={`note-col-rule${dragRule === rule ? ' is-active' : ''}`}
             style={{ left: `${boundary}%` }}
             contentEditable={false}
             onPointerDown={(event) => startDrag(event, rule)}

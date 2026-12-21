@@ -6,6 +6,7 @@ import {
   type PageFont,
   type PageStyle,
   type PageTextSize,
+  type PageWidth,
 } from './types'
 
 export const PAGE_BACKGROUNDS: readonly PageBackground[] = [
@@ -21,6 +22,9 @@ export const PAGE_BACKGROUNDS: readonly PageBackground[] = [
 
 export const PAGE_FONTS: readonly PageFont[] = ['sans', 'serif', 'mono'] as const
 export const PAGE_TEXT_SIZES: readonly PageTextSize[] = ['small', 'default', 'large'] as const
+
+/** The three content-width levels (the Width row in the style panel). */
+export const PAGE_WIDTHS: readonly PageWidth[] = ['normal', 'medium', 'full'] as const
 
 /** The modes that ship. Stored records with a removed kind migrate to paper. */
 export const NOTE_KINDS: readonly NoteKind[] = ['paper', 'writer', 'notepad', 'playful'] as const
@@ -46,6 +50,10 @@ export function isPageTextSize(value: unknown): value is PageTextSize {
 
 export function isNoteKind(value: unknown): value is NoteKind {
   return typeof value === 'string' && (NOTE_KINDS as readonly string[]).includes(value)
+}
+
+export function isPageWidth(value: unknown): value is PageWidth {
+  return typeof value === 'string' && (PAGE_WIDTHS as readonly string[]).includes(value)
 }
 
 /**
@@ -91,7 +99,8 @@ export function addTag(tags: string[], raw: string): string[] {
  * or missing members fall back to the defaults, so bad data can never crash
  * the canvas. Removed kinds (`journal`, `safe`, `capsule` from older
  * versions) reopen as plain `paper`, and the removed burn/lock/mood/prompt
- * fields are simply dropped.
+ * fields are simply dropped. The pre-width `fullWidth: true` flag migrates
+ * onto the new three-level `width` as `full`.
  */
 export function coercePageStyle(value: unknown): PageStyle {
   if (!value || typeof value !== 'object') return { ...DEFAULT_PAGE_STYLE }
@@ -101,7 +110,11 @@ export function coercePageStyle(value: unknown): PageStyle {
     background: isPageBackground(raw.background) ? raw.background : DEFAULT_PAGE_STYLE.background,
     font: isPageFont(raw.font) ? raw.font : DEFAULT_PAGE_STYLE.font,
     textSize: isPageTextSize(raw.textSize) ? raw.textSize : DEFAULT_PAGE_STYLE.textSize,
-    fullWidth: Boolean(raw.fullWidth),
+    width: isPageWidth(raw.width)
+      ? raw.width
+      : raw.fullWidth === true
+        ? 'full'
+        : DEFAULT_PAGE_STYLE.width,
     cover: isCoverValue(raw.cover) ? raw.cover : null,
   }
 }

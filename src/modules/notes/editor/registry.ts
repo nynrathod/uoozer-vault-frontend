@@ -62,3 +62,34 @@ export const SLASH_CATEGORY_LABEL: Record<SlashCategory, string> = {
   advanced: 'Advanced',
   secure: 'Secure',
 }
+
+/**
+ * Top-level nodes the editor treats as a MODULE: Ctrl+A inside one selects
+ * the whole block instead of the whole page, and a mouse drag that crosses
+ * one selects it whole (so deleting removes the module, not just its text).
+ * Everything except plain text blocks counts — widgets, nested structures
+ * and code. Lives HERE (not in a component file) because schema-level
+ * plugins and UI chrome (BlockHandle, BlockSelection) share the same set:
+ * one list, one meaning.
+ */
+export const MODULE_NODE_TYPES: ReadonlySet<string> = new Set([
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'toggleBlock',
+  'blockquote',
+  'callout',
+  'codeBlock',
+  'columns',
+  'table',
+  'secret',
+  'mediaImage',
+  'mediaVideo',
+  'audioBlock',
+  'fileBlock',
+  'bookmark',
+  'embed',
+  'noteLink',
+  'childPage',
+  'divider',
+])

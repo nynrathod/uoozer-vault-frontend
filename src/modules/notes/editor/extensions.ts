@@ -8,7 +8,7 @@ import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 import TaskItem from '@tiptap/extension-task-item'
 import { Extension } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import {
   Bookmark as BookmarkIcon,
@@ -51,7 +51,7 @@ import {
   insertSecret,
 } from './commands'
 import { NoteTextColor, NoteTextBg } from './colors'
-import { getEditorExtensions, getSlashCommands, registerEditorModule } from './registry'
+import { getEditorExtensions, getSlashCommands, registerEditorModule, MODULE_NODE_TYPES } from './registry'
 import {
   AudioBlock,
   Bookmark,
@@ -124,6 +124,52 @@ const VaultAssetWatch = Extension.create({
   },
 })
 
+/* ── Whole-module selection on mouse drags ────────────────────────────────
+ *
+ * A mouse drag that ENTERS a module from outside (from the text above into
+ * a columns block, out of a table into the text below, …) used to leave a
+ * text selection clipped at the module's edge — deleting then removed part
+ * of the module and stranded an empty shell. This watcher runs only on
+ * POINTER-driven selection changes (ProseMirror tags them with the
+ * `pointer` transaction meta, so keyboard selection is never touched) and
+ * snaps a crossing selection to the module's full range: drag in from the
+ * left → the selection extends to the module's end; drag out past the
+ * bottom → it starts at the module's beginning. One drag across a module
+ * selects it WHOLE, and Delete/Backspace removes the module outright —
+ * the exact “select all via mouse from outside → whole module” behavior.
+ * The module set is the shared MODULE_NODE_TYPES list from the registry. */
+const ModuleWholeSelection = Extension.create({
+  name: 'moduleWholeSelection',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('moduleWholeSelection'),
+        appendTransaction: (transactions, _oldState, state) => {
+          if (!transactions.some((tr) => tr.getMeta('pointer'))) return null
+          const selection = state.selection
+          if (!(selection instanceof TextSelection) || selection.empty) return null
+          const from = selection.from
+          const to = selection.to
+          let nextFrom = from
+          let nextTo = to
+          state.doc.forEach((node, offset) => {
+            if (!MODULE_NODE_TYPES.has(node.type.name)) return
+            const start = offset
+            const end = offset + node.nodeSize
+            if (from < start && to > start && to < end) {
+              nextTo = Math.max(nextTo, end) // drag enters the module from above
+            } else if (to > end && from > start && from < end) {
+              nextFrom = Math.min(nextFrom, start) // drag leaves past its bottom
+            }
+          })
+          if (nextFrom === from && nextTo === to) return null
+          return state.tr.setSelection(TextSelection.create(state.doc, nextFrom, nextTo))
+        },
+      }),
+    ]
+  },
+})
+
 function registerModules() {
   /* ── Core: schema basics + writing structure ─────────────────────────── */
   registerEditorModule({
@@ -136,6 +182,7 @@ function registerModules() {
         horizontalRule: false,
       }),
       Divider,
+      ModuleWholeSelection,
       Link.configure({
         openOnClick: false,
         autolink: true,
@@ -151,7 +198,22 @@ function registerModules() {
       NoteTextColor,
       NoteTextBg,
       Placeholder.configure({
+        /* Caret-scoped by default (the fresh-state path): the hint shows on
+           the empty textblock the caret is in. Empty paragraphs inside
+           COLUMNS are decorated globally by Columns' own plugin — see
+           columnPlaceholderPlugin in nodes/Columns.ts for why (the
+           Placeholder plugin's full-scan path bakes its values while
+           editor.state still points at the pre-insertion doc, so fresh
+           columns read '' until the next keystroke). */
         placeholder: ({ editor, node, pos }) => {
+          /* Empty HEADINGS carry their own in-line hint (Notion shows
+             “Heading 1” on an empty h1) — rendered by the same float
+             pseudo-element as paragraphs, so it sits exactly on the
+             heading's own line, never one line below it. */
+          if (node.type.name === 'heading') {
+            const level = Math.min(4, Math.max(1, Number(node.attrs.level) || 1))
+            return `Heading ${level}`
+          }
           if (node.type.name !== 'paragraph') return ''
           if (editor.isEmpty && !pos) return 'Write, or type / for blocks'
           // Empty paragraph inside a widget: show where to write.
@@ -160,7 +222,10 @@ function registerModules() {
               const parent = editor.state.doc.resolve(pos).parent
               if (parent.type.name === 'callout') return 'Type a note…'
               if (parent.type.name === 'toggleBlock') return 'Toggle title'
-              if (parent.type.name === 'column') return ''
+              // Columns own their empty-paragraph hints via a dedicated
+              // plugin (see nodes/Columns.ts) — but keep the same text
+              // here so the caret-scoped decoration never flickers.
+              if (parent.type.name === 'column') return 'Empty column'
             } catch {
               /* position not resolvable during a re-render */
             }
