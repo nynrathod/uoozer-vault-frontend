@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { TextSelection } from '@tiptap/pm/state'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
-import { MODULE_NODE_TYPES, blockElements, blockSpanAt, hitBlock, proseDom } from './BlockHandle'
+import { blockElements, blockSpanAt, hitBlock, proseDom } from './BlockHandle'
+import { MODULE_NODE_TYPES } from '../../editor/registry'
 
 interface OverlayRect {
   top: number

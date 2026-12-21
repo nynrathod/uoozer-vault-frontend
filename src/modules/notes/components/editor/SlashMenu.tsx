@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { NodeSelection } from '@tiptap/pm/state'
 import { listSlashCommands } from '../../editor/extensions'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { SLASH_CATEGORY_LABEL, type SlashCommand } from '../../editor/registry'
@@ -211,6 +212,28 @@ export function SlashMenu() {
     const from = slashPos.current
     if (from !== null) {
       editor.chain().focus().deleteRange({ from, to: editor.state.selection.from }).run()
+      /* The query was the line's only content: the caret's block is now an
+         empty top-level text block. Select it as a NODE so the command's
+         insertContent REPLACES it instead of splitting it — the module
+         lands exactly where the + / slash was clicked or typed, with no
+         stray empty line left above. Transforming commands (heading, list,
+         quote, code) apply to the same selection in place. */
+      const $from = editor.state.selection.$from
+      if (
+        $from.depth === 1 &&
+        $from.parent.isTextblock &&
+        $from.parent.content.size === 0
+      ) {
+        try {
+          editor.view.dispatch(
+            editor.state.tr.setSelection(
+              NodeSelection.create(editor.state.doc, $from.before())
+            )
+          )
+        } catch {
+          // keep the plain caret selection on any resolver surprise
+        }
+      }
     }
     command.run(editor)
     // A module inserted from the menu never inherits the shade of the text
@@ -275,6 +298,12 @@ export function SlashMenu() {
                     aria-selected={itemIndex === index}
                     className={cn('note-slash-item', itemIndex === index && 'is-active')}
                     onMouseEnter={() => setIndex(itemIndex)}
+                    /* preventDefault on mousedown keeps the DOM focus (and
+                       the ProseMirror caret) in the editor: without it the
+                       button steals focus, the editor's blur handler closes
+                       the menu BEFORE the click fires, and the "/" stays in
+                       the text with nothing inserted (the reported bug). */
+                    onMouseDown={(event) => event.preventDefault()}
                     onClick={() => apply(command)}
                   >
                     <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />

@@ -13,6 +13,7 @@ import {
   Type,
 } from 'lucide-react'
 import { NOTE_SHADES } from '../../editor/colors'
+import { MODULE_NODE_TYPES } from '../../editor/registry'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 
 /** How far left of the text column the controls keep responding. */
@@ -408,33 +409,6 @@ function colorBlockText(
     return false
   }
 }
-
-/**
- * Top-level nodes Ctrl+A treats as a MODULE (selecting the whole block
- * instead of the whole page). Everything except plain text blocks —
- * widgets, nested structures and code all count.
- */
-export const MODULE_NODE_TYPES = new Set([
-  'bulletList',
-  'orderedList',
-  'taskList',
-  'toggleBlock',
-  'blockquote',
-  'callout',
-  'codeBlock',
-  'columns',
-  'table',
-  'secret',
-  'mediaImage',
-  'mediaVideo',
-  'audioBlock',
-  'fileBlock',
-  'bookmark',
-  'embed',
-  'noteLink',
-  'childPage',
-  'divider',
-])
 
 export function BlockHandle() {
   const editor = useNoteEditor()

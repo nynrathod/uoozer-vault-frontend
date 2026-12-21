@@ -3,9 +3,13 @@ import { createPortal } from 'react-dom'
 import { Smile, X } from 'lucide-react'
 import { cn } from '@lib/utils'
 import { useNotesStore } from '../../store/notesStore'
-import { kindLocksTypography, NOTE_KIND_OPTIONS, PAGE_BACKGROUND_OPTIONS } from '../../data/pageStyles'
+import {
+  kindLocksTypography,
+  NOTE_KIND_OPTIONS,
+  PAGE_BACKGROUND_OPTIONS,
+} from '../../data/pageStyles'
 import { DEFAULT_PAGE_STYLE } from '../../types'
-import type { NoteKind, PageBackground } from '../../types'
+import type { NoteKind, PageBackground, PageWidth } from '../../types'
 
 /**
  * Page style — the ONE place a page changes its whole look. Opens only from
@@ -15,8 +19,8 @@ import type { NoteKind, PageBackground } from '../../types'
  * Redesigned for speed and calm: four compact mode cards, tight one-line
  * rows, all controls in a single 300px column. Escape, the close button
  * and an outside click dismiss it. Reset returns the page to the default
- * style (Paper, no tint, sans, default size). Font and text size stay
- * disabled for the modes whose design fixes them (Writer, Notepad, Playful).
+ * style (Paper, no tint, sans, default size, normal width). Font and text
+ * size stay disabled for the modes whose design fixes them (Writer, Notepad, Playful).
  */
 export function NotePageStyleMenu({
   noteId,
@@ -60,12 +64,7 @@ export function NotePageStyleMenu({
   const typeLocked = kindLocksTypography(style.kind)
 
   return createPortal(
-    <div
-      ref={rootRef}
-      className="note-style-panel"
-      role="dialog"
-      aria-label="Page style"
-    >
+    <div ref={rootRef} className="note-style-panel" role="dialog" aria-label="Page style">
       {/*── Header: bold title + close (per the Notes-Pickers sheet — no
           glyph in front of the title; Escape and outside click also close) ── */}
       <div className="note-style-head">
@@ -113,7 +112,9 @@ export function NotePageStyleMenu({
         <div className="note-style-row is-section">
           <span className="note-style-row-name">Icon</span>
           <span className="note-style-icon" aria-hidden="true">
-            {note.icon ?? <Smile className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />}
+            {note.icon ?? (
+              <Smile className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
+            )}
           </span>
           <button
             type="button"
@@ -239,18 +240,41 @@ export function NotePageStyleMenu({
           </div>
         </div>
 
-        {/*── Full width ── */}
-        <button
-          type="button"
-          className="note-style-row"
-          aria-pressed={style.fullWidth}
-          onClick={() => setPageStyle(note.id, { fullWidth: !style.fullWidth })}
-        >
-          <span className="note-style-row-name">Full width</span>
-          <span className={cn('note-switch', style.fullWidth && 'is-on')} aria-hidden="true">
-            <span className="note-switch-knob" />
-          </span>
-        </button>
+        {/*── Width — the resize control: Normal · Stretch · Full. One
+             shared measure for every kind, so the level reads identically
+             on paper, writer, notepad and playful (Notion-style segment,
+             same as the Font and Text size rows above). ── */}
+        <p className="note-style-label">Width</p>
+        <div className="note-style-row">
+          <span className="note-style-row-name">Content</span>
+          <div className="note-style-seg">
+            {(
+              [
+                ['normal', 'Normal'],
+                ['medium', 'Stretch'],
+                ['full', 'Full'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={style.width === value}
+                title={
+                  value === 'normal'
+                    ? 'The classic 700px column'
+                    : value === 'medium'
+                      ? 'Responsive — larger than Normal, never the whole canvas'
+                      : 'Use the whole canvas width'
+                }
+                className={cn('note-style-seg-btn', style.width === value && 'is-active')}
+                onClick={() => setPageStyle(note.id, { width: value as PageWidth })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/*── Reset — one tap back to the default style (text-only, per the
@@ -259,9 +283,7 @@ export function NotePageStyleMenu({
         <button
           type="button"
           className="note-style-reset"
-          onClick={() =>
-            setPageStyle(note.id, { ...DEFAULT_PAGE_STYLE, kind: 'paper' })
-          }
+          onClick={() => setPageStyle(note.id, { ...DEFAULT_PAGE_STYLE, kind: 'paper' })}
         >
           Reset to default
         </button>

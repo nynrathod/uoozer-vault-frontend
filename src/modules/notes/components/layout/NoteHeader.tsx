@@ -141,6 +141,15 @@ export function NoteHeader({
       <button
         type="button"
         className="note-lite-hbtn"
+        aria-label="Page style"
+        title="Change page style"
+        onClick={onOpenStyle}
+      >
+        <Palette className="h-[17px] w-[17px]" strokeWidth={1.6} />
+      </button>
+      <button
+        type="button"
+        className="note-lite-hbtn"
         aria-label="Focus mode"
         title="Focus mode"
         onClick={() => setFocusMode(true)}

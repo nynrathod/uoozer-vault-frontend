@@ -58,13 +58,14 @@ export function WriterTopStrip({ onOpenStyle }: { onOpenStyle?: () => void }) {
 }
 
 /** The writer's bottom dock (desktop only — phones keep the default
- *  accessory bar). It sits IN FLOW at the end of the writer column, NOT
- *  as an overlay pinned to the window edge: nothing covers the text at
- *  the bottom of a long note, and scrolling always reaches the last
- *  line. Every button reflects the LIVE editor state, every press closes
- *  any open popup first, and the link opens a real input — Apply sets the
- *  URL, an empty field removes the link, Escape dismisses. The old
- *  “Private” lock label is gone. */
+ *  accessory bar). It sits IN FLOW at the end of the writer column, and
+ *  the column wraps it in a STICKY frame (note-writer-dockwrap): while
+ *  the note scrolls, the words + pill ride pinned at the viewport's
+ *  bottom, and they settle back into flow at the page's end — nothing
+ *  ever covers the last lines (the editor's trailing page space keeps
+ *  them clear). Every button reflects the LIVE editor state, every press
+ *  closes any open popup first, and the link opens a real input — Apply
+ *  sets the URL, an empty field removes the link, Escape dismisses. */
 export function WriterDock({ note }: { note: NoteRecord }) {
   const editor = useNoteEditor()
   const words = countWords(note.plainText)
@@ -124,7 +125,7 @@ export function WriterDock({ note }: { note: NoteRecord }) {
   }
 
   return (
-    <>
+    <div className="note-writer-dockwrap">
       <span className="note-writer-words">{words.words} words</span>
       <div className="note-writer-dock">
         {linkOpen && (
@@ -223,7 +224,7 @@ export function WriterDock({ note }: { note: NoteRecord }) {
             : null}
         </div>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -341,10 +342,16 @@ export function NotepadSquiggle() {
 
 /* ── Playful (Note-F) ────────────────────────────────────────────────────── */
 
-export function PlayfulDock() {
+/** The playful dock carries its own word count (every kind has a visible,
+ *  always-at-the-bottom counter now) and rides the same sticky frame as
+ *  the writer's: pinned to the viewport bottom while scrolling, settled
+ *  into flow at the page's end. */
+export function PlayfulDock({ note }: { note: NoteRecord }) {
   const editor = useNoteEditor()
+  const words = countWords(note.plainText)
   return (
     <div className="note-playful-dock">
+      <span className="note-playful-words">{words.words} words</span>
       <div className="note-playful-dock-bar">
         <button
           type="button"

@@ -22,7 +22,13 @@ import { MentionPicker } from './editor/MentionPicker'
 import { MobileFormatBar } from './editor/MobileFormatBar'
 import { SelectionBubble } from './editor/SelectionBubble'
 import { SlashMenu } from './editor/SlashMenu'
-import { NotepadSquiggle, NotepadTray, PlayfulDock, WriterDock, WriterTopStrip } from './kinds/NoteKindChrome'
+import {
+  NotepadSquiggle,
+  NotepadTray,
+  PlayfulDock,
+  WriterDock,
+  WriterTopStrip,
+} from './kinds/NoteKindChrome'
 import { NoteCover } from './NoteCover'
 import { NoteCoverPicker } from './NoteCoverPicker'
 import { NoteFooter } from './layout/NoteFooter'
@@ -208,20 +214,12 @@ function NoteScreen({
         </button>
       )}
       {!note.pageStyle.cover ? (
-        <button
-          type="button"
-          className="note-page-action"
-          onClick={() => setCoverOpen(true)}
-        >
+        <button type="button" className="note-page-action" onClick={() => setCoverOpen(true)}>
           <ImageIcon className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
           Add cover
         </button>
       ) : (
-        <button
-          type="button"
-          className="note-page-action is-quiet"
-          onClick={removeCover}
-        >
+        <button type="button" className="note-page-action is-quiet" onClick={removeCover}>
           <Trash2 className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
           Remove banner
         </button>
@@ -269,16 +267,18 @@ function NoteScreen({
     'data-background': note.pageStyle.background,
     'data-font': note.pageStyle.font,
     'data-textsize': note.pageStyle.textSize,
-    'data-fullwidth': String(note.pageStyle.fullWidth),
+    'data-width': note.pageStyle.width,
     'data-kind': kind,
     ...(note.pageStyle.cover ? { 'data-cover': note.pageStyle.cover } : {}),
   }
 
   /* Every kind's writing column carries the same `note-col` hook class so
-     the full-width switch (data-fullwidth) can widen them all. */
+     the width system (data-width on the canvas) sizes them all the same:
+     paper and writer share the 700px column; the notepad pad and the
+     playful card derive their sheet widths from it in notes.css. */
   const columnClass =
     kind === 'writer'
-      ? 'note-col note-writer-col mx-auto w-full max-w-[640px] px-6 pt-24 sm:px-10'
+      ? 'note-col note-writer-col mx-auto w-full max-w-[700px] px-6 pt-10 sm:px-10 sm:pt-12'
       : isCardKind
         ? 'note-col note-card-body'
         : kind === 'notepad'
@@ -327,11 +327,7 @@ function NoteScreen({
           </span>
         )}
         <div className="note-cover-actions">
-          <button
-            type="button"
-            className="note-cover-action"
-            onClick={() => setCoverOpen(true)}
-          >
+          <button type="button" className="note-cover-action" onClick={() => setCoverOpen(true)}>
             Change cover
           </button>
           <button type="button" className="note-cover-action" onClick={removeCover}>
@@ -440,7 +436,9 @@ function NoteScreen({
                   <TitleInput note={note} />
                 </div>
               )}
-              {kind === 'writer' && <p className="note-writer-date">{formatDate(note.updatedAt)}</p>}
+              {kind === 'writer' && (
+                <p className="note-writer-date">{formatDate(note.updatedAt)}</p>
+              )}
               {kind === 'writer' && <TitleInput note={note} />}
               {metaRow}
               {pageActions}
@@ -466,11 +464,12 @@ function NoteScreen({
               dock moved INTO its column (see above); the pad tray and the
               playful dock stay floating as designed. */}
           {kind === 'notepad' && !isMobile && <NotepadTray note={note} />}
-          {kind === 'playful' && !isMobile && <PlayfulDock />}
+          {kind === 'playful' && !isMobile && <PlayfulDock note={note} />}
 
-          {/* Page style — ONLY from the top-right menu (top bar dropdown) or
-              the writer's top-corner palette button; the cover sheet is
-              separate and opens from every cover control. */}
+          {/* Page style — from the palette icon ON THE TOP BAR (every
+              kind's lite header now), the writer's top-corner palette, or
+              the top-right menu; the cover sheet is separate and opens
+              from every cover control. */}
           <NotePageStyleMenu
             noteId={note.id}
             open={styleOpen}
@@ -479,11 +478,7 @@ function NoteScreen({
             onOpenCover={() => setCoverOpen(true)}
           />
           {/*Cover sheet — Add cover / Change cover / upload / remove. */}
-          <NoteCoverPicker
-            noteId={note.id}
-            open={coverOpen}
-            onClose={() => setCoverOpen(false)}
-          />
+          <NoteCoverPicker noteId={note.id} open={coverOpen} onClose={() => setCoverOpen(false)} />
           <EmojiPopover
             open={iconPicker}
             onClose={() => setIconPicker(false)}
