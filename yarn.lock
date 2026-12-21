@@ -5566,6 +5566,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"emoji-picker-react@npm:^5.2.1":
+  version: 5.3.0
+  resolution: "emoji-picker-react@npm:5.3.0"
+  dependencies:
+    shipstyles: "npm:1.0.0"
+  peerDependencies:
+    react: ">=16.8"
+  checksum: 10c0/2940dd1bfa1384a5d3e9b37a27f2e7aed93853cb35d6c134947eba2fb2e54b0f267206eae0c3f8f61c5038341d33e9f74d8e6c62793638b475a82575126899e7
+  languageName: node
+  linkType: hard
+
 "enhanced-resolve@npm:^5.24.5":
   version: 5.27.0
   resolution: "enhanced-resolve@npm:5.27.0"
@@ -9344,6 +9355,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"shipstyles@npm:1.0.0":
+  version: 1.0.0
+  resolution: "shipstyles@npm:1.0.0"
+  checksum: 10c0/615588d51212e7ecef14142cf6b2ef6cd50ee5c6811930c0a7554c1fc44cae908c5a6b085ef26593da6ad2ef21329254ecd55166eb6616ce7e112ea76fa0238f
+  languageName: node
+  linkType: hard
+
 "side-channel-list@npm:^1.0.1":
   version: 1.0.1
   resolution: "side-channel-list@npm:1.0.1"
@@ -10201,6 +10219,7 @@ __metadata:
     cross-env: "npm:^10.1.0"
     dexie: "npm:^4.4.4"
     docx-preview: "npm:^0.4.0"
+    emoji-picker-react: "npm:^5.2.1"
     epubjs: "npm:^0.3.93"
     framer-motion: "npm:^13.0.0"
     hash-wasm: "npm:^4.12.0"
