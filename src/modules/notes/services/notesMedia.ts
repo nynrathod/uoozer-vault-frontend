@@ -67,16 +67,6 @@ export async function uploadNoteAsset(
     throw new Error(validation.errors[0]?.message ?? 'This file cannot be uploaded.')
   }
 
-  try {
-    const precheck = await fileService.precheckUpload(
-      '00000000000000000000000000000000',
-      file.size
-    )
-    if (!precheck.allowed) throw new Error('Storage quota exceeded')
-  } catch (error) {
-    throw error instanceof Error ? error : new Error('Quota check failed')
-  }
-
   const meta = await encryptMetadataObject(
     { name: file.name, mimeType: validation.detectedMimeType, size: file.size },
     dek

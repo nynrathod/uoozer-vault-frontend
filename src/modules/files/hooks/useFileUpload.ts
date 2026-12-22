@@ -84,19 +84,6 @@ export function useFileUpload() {
         }
       }
 
-      const totalBulkSize = validFiles.reduce((acc, file) => acc + file.size, 0)
-      try {
-        const precheck = await fileService.precheckUpload(
-          '00000000000000000000000000000000',
-          totalBulkSize
-        )
-        if (!precheck.allowed) throw new Error('Storage quota exceeded')
-      } catch (error: any) {
-        toast.error(error.message ?? 'Quota check failed')
-        failQueuedRows(error.message ?? 'Quota check failed')
-        return
-      }
-
       const folderMap = new Map<string, string | null>()
       folderMap.set('', currentFolderId)
       const foldersToCreate: { path: string; name: string; parentPath: string; depth: number }[] =
