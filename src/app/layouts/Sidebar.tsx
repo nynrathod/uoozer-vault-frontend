@@ -10,11 +10,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { cn } from '@lib/utils'
-import { ROUTES } from '@lib/constants'
-import { UI_CONFIG } from '@config/app'
-import { useUIStore } from '@stores/uiStore'
-import { Button } from '@ui/Button'
+import { cn } from '@/lib/utils'
+import { ROUTES } from '@/lib/constants'
+import { UI_CONFIG } from '@/config/app'
+import { useUIStore } from '@/stores/uiStore'
+import { Button } from '@/components/ui/primitives/Button'
 import { WorkspaceMenu } from './WorkspaceMenu'
 import { AccountMenu } from './AccountMenu'
 import { NotesSidebarNav } from '@/modules/notes/components/NotesSidebarNav'
@@ -28,10 +28,8 @@ const SOON_ROWS = [{ label: 'Chat', icon: MessageSquare }] as const
 
 const LIBRARY = [
   { label: 'All files', icon: FolderOpen, path: ROUTES.VAULT, end: true },
-  // { label: 'Recent', icon: Clock, path: ROUTES.VAULT_RECENT },
-  // { label: 'Starred', icon: Star, path: ROUTES.VAULT_STARRED },
-  // { label: 'Shared', icon: LinkIcon, path: ROUTES.VAULT_SHARED },
-  // { label: 'Private', icon: Lock, path: ROUTES.VAULT_PRIVATE },
+  /* Recent / Starred / Shared / Private views keep their routes (router.tsx)
+     but are deliberately NOT surfaced in the sidebar yet. */
   { label: 'Trash', icon: Trash2, path: ROUTES.VAULT_TRASH },
 ] as const
 
@@ -49,22 +47,6 @@ export function Sidebar() {
 
   // Always show expanded content inside the mobile drawer.
   const isExpanded = sidebarOpen || mobileMenuOpen
-
-  // Live storage usage.
-  // const usedBytes = useFileStore((s) => {
-  //   let total = 0
-
-  //   s.files.forEach((file) => {
-  //     if (!file.deletedAt) total += file.totalSize
-  //   })
-
-  //   return total
-  // })
-
-  // const usedLabel = useMemo(() => formatBytes(usedBytes), [usedBytes])
-  // const quotaLabel = formatBytes(FREE_PLAN_QUOTA_BYTES)
-
-  // const usedPercent = Math.min(100, Math.round((usedBytes / FREE_PLAN_QUOTA_BYTES) * 100))
 
   const rowClass = (isActive: boolean) =>
     cn(

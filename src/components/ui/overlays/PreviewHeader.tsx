@@ -23,20 +23,20 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { TOKENS } from '@config/design-tokens'
-import { cn, formatBytes } from '@lib/utils'
-import { Popover, PopoverTrigger, PopoverContent } from '@ui/Popover'
-import { useFileStore, selectIsStarred } from '@stores/fileStore'
-import { usePreviewStore } from '@stores/previewStore'
-import { useItemActions } from '@hooks/useItemActions'
-import { useMoveToFolder } from '@hooks/useMoveToFolder'
-import { useFileUpload } from '@hooks/useFileUpload'
-import { useAuthStore } from '@stores/authStore'
-import { downloadFile } from '@services/files/downloadOrchestrator'
+import { TOKENS } from '@/config/design-tokens'
+import { cn, formatBytes } from '@/lib/utils'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/primitives/Popover'
+import { useFileStore, selectIsStarred } from '@/modules/files/store/fileStore'
+import { usePreviewStore } from '@/stores/previewStore'
+import { useItemActions } from '@/modules/files/hooks/useItemActions'
+import { useMoveToFolder } from '@/modules/files/hooks/useMoveToFolder'
+import { useFileUpload } from '@/modules/files/hooks/useFileUpload'
+import { useAuthStore } from '@/modules/auth/store/authStore'
+import { downloadFile } from '@/modules/files/api/downloadOrchestrator'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
 import { getCategory, getPreviewIcon } from './previewCategories'
-import { useShareContext } from '@/contexts/ShareContext'
-import type { FileItem } from '@/types/files'
+import { useShareContext } from '@/lib/shareContext'
+import type { FileItem } from '@/modules/files/types/files'
 
 interface PreviewHeaderProps {
   file: FileItem
@@ -89,9 +89,9 @@ export function PreviewHeader({
   } = useItemActions(file, () => setEditing(false))
 
   // Share is disabled in favor of Copy link (public) — same swap as FileRow.
-  // To re-enable: restore this selector and the Share button in the actions
-  // row below, and add Share2 back to the lucide-react import list.
-  // const setShareTarget = useFileStore((s) => s.setShareTarget)
+  // To re-enable: read setShareTarget from the file store again and add the
+  // Share button back to the actions row below (plus Share2 in the lucide
+  // import list).
   const isStarred = useFileStore(selectIsStarred(file.id))
   const toggleFileStar = useFileStore((s) => s.toggleFileStar)
   const folders = useFileStore(

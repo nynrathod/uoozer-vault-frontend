@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useUIStore } from '@stores/uiStore'
+import { useUIStore } from '@/stores/uiStore'
 
 /**
  * Keyboard shortcuts reference — ⌘/ opens it from the account menu or the

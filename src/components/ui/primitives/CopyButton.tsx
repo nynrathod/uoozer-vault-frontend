@@ -1,7 +1,7 @@
 import { Copy, Check } from 'lucide-react'
 import { Button, type ButtonProps } from './Button'
-import { useClipboard } from '@hooks/useClipboard'
-import { cn } from '@lib/utils'
+import { useClipboard } from '@/hooks/useClipboard'
+import { cn } from '@/lib/utils'
 
 interface CopyButtonProps extends ButtonProps {
   value: string

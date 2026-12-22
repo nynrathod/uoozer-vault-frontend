@@ -1,6 +1,6 @@
 import { FolderOpen, Upload, type LucideIcon } from 'lucide-react'
-import { Button } from '@ui/Button'
-import { useUIStore } from '@stores/uiStore'
+import { Button } from '@/components/ui/primitives/Button'
+import { useUIStore } from '@/stores/uiStore'
 
 interface EmptyStateProps {
   title?: string

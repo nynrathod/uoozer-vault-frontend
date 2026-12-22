@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useFileStore, selectFileById } from '@stores/fileStore'
-import { usePreviewStore } from '@stores/previewStore'
+import { useFileStore, selectFileById } from '@/modules/files/store/fileStore'
+import { usePreviewStore } from '@/stores/previewStore'
 import { PreviewHeader } from './PreviewHeader'
 import { PreviewContent } from './PreviewContent'
 import { PreviewFooter } from './PreviewFooter'

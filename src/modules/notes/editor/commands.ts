@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { formatBytes } from '@lib/utils'
+import { formatBytes } from '@/lib/utils'
 import { NOTE_IMAGE_BYTE_LIMIT } from '../constants'
 import { isVaultUploadReady, registerPendingNoteFile } from '../services/notesMedia'
 import { noteUiBus } from '../bus'

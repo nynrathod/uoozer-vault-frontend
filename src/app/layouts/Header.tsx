@@ -1,6 +1,6 @@
 import { Menu, X, Search } from 'lucide-react'
-import { useUIStore } from '@stores/uiStore'
-import { cn } from '@lib/utils'
+import { useUIStore } from '@/stores/uiStore'
+import { cn } from '@/lib/utils'
 
 import { ProfileDropdown } from './ProfileDropdown'
 import { ThemeSwitcher } from './ThemeSwitcher'

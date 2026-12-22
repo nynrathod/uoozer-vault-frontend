@@ -25,7 +25,7 @@ import {
   Strikethrough,
   Underline,
 } from 'lucide-react'
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { noteUiBus } from '../../bus'
 import { NOTE_SHADES, shadeLabel } from '../../editor/colors'

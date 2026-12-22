@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button } from '@ui/Button'
+import { Button } from '@/components/ui/primitives/Button'
 import {
   History,
   Download,
@@ -13,22 +13,22 @@ import {
   FileWarning,
   Trash2,
 } from 'lucide-react'
-import { cn, formatBytes, formatRelativeDate } from '@lib/utils'
+import { cn, formatBytes, formatRelativeDate } from '@/lib/utils'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui'
 import { DeleteConfirmDialog } from '@/components/ui/overlays/DeleteConfirmDialog'
-import { useFileStore, selectFileById } from '@stores/fileStore'
-import { usePreviewStore } from '@stores/previewStore'
-import { useAuthStore } from '@stores/authStore'
-import { fileService } from '@services/files/fileService'
-import { useVersionUpload } from '@hooks/useVersionUpload'
-import { downloadFileToDisk } from '@services/files/downloadOrchestrator'
-import { QUERY_KEYS } from '@lib/constants'
+import { useFileStore, selectFileById } from '@/modules/files/store/fileStore'
+import { usePreviewStore } from '@/stores/previewStore'
+import { useAuthStore } from '@/modules/auth/store/authStore'
+import { fileService } from '@/modules/files/api/fileService'
+import { useVersionUpload } from '@/modules/files/hooks/useVersionUpload'
+import { downloadFileToDisk } from '@/modules/files/api/downloadOrchestrator'
+import { QUERY_KEYS } from '@/lib/constants'
 import {
   DropdownMenu,
   DropdownItem,
   DropdownSeparator,
 } from '@/components/ui/primitives/DropdownMenu'
-import type { FileVersion } from '@/types/files'
+import type { FileVersion } from '@/modules/files/types/files'
 
 export function VersionHistoryDialog() {
   const versionFileId = useFileStore((s) => s.versionFileId)

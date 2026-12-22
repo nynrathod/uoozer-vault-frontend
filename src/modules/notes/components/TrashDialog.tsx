@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileText, RotateCcw, Search, SearchX, Trash2, X } from 'lucide-react'
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 import { useNotesStore } from '../store/notesStore'
 import { formatNoteTime } from '../utils/formatNoteTime'
 import type { NoteRecord } from '../types'

@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useUIStore } from '@stores/uiStore'
+import { useUIStore } from '@/stores/uiStore'
 import { useNotesStore } from '@/modules/notes/store/notesStore'
-import { useVaultLock } from '@hooks/useVaultLock'
-import { ROUTES } from '@lib/constants'
+import { useVaultLock } from '@/modules/auth/hooks/useVaultLock'
+import { ROUTES } from '@/lib/constants'
 
 /**
  * Global keyboard shortcuts (Components sheet · Keyboard):

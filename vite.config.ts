@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
-import tsconfigPaths from 'vite-tsconfig-paths'
 import path from 'path'
 import fs from 'fs'
 import { createRequire } from 'module'
@@ -77,6 +76,10 @@ function findLibsodiumMjs(): string {
 const LIBSODIUM_MJS = findLibsodiumMjs()
 
 export default defineConfig({
+  resolve: {
+    // Native Vite 8 support for the `@/*` alias declared in tsconfig.app.json
+    tsconfigPaths: true,
+  },
   plugins: [
     // ─── FIX: redirect the broken relative import to the real file ─────────
     {
@@ -91,7 +94,6 @@ export default defineConfig({
     // ──────────────────────────────────────────────────────────────────────
     react(),
     tailwindcss(),
-    tsconfigPaths(),
   ],
   server: {
     host: true,
@@ -145,13 +147,8 @@ export default defineConfig({
               return 'form'
             }
 
-            // UI Libraries (Radix, Framer, Lucide)
-            if (
-              id.includes('framer-motion') ||
-              id.includes('lucide-react') ||
-              id.includes('vaul') ||
-              id.includes('@radix-ui')
-            ) {
+            // UI Libraries (Radix, Lucide)
+            if (id.includes('lucide-react') || id.includes('@radix-ui')) {
               return 'ui'
             }
 

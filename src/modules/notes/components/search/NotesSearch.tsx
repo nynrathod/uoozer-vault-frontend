@@ -9,8 +9,8 @@ import {
   StickyNote,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useUIStore } from '@stores/uiStore'
-import { usePreviewStore } from '@stores/previewStore'
+import { useUIStore } from '@/stores/uiStore'
+import { usePreviewStore } from '@/stores/previewStore'
 import {
   useVaultSearch,
   seedStoreFromSearchItem,
@@ -18,10 +18,10 @@ import {
   recordRecentItem,
   getRecentItems,
   type VaultSearchItem,
-} from '@hooks/useVaultSearch'
-import { useKeyboardNavigation } from '@hooks/useKeyboardNavigation'
-import { cn, formatBytes } from '@lib/utils'
-import { ROUTES } from '@lib/constants'
+} from '@/modules/files/hooks/useVaultSearch'
+import { useKeyboardNavigation } from '../../hooks/useKeyboardNavigation'
+import { cn, formatBytes } from '@/lib/utils'
+import { ROUTES } from '@/lib/constants'
 import { useNotesStore } from '../../store/notesStore'
 import { notesUrlFor } from '../../hooks/useNotesView'
 import { searchNotes, type NoteSearchHit } from '../../utils/searchNotes'

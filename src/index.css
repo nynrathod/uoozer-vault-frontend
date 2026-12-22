@@ -641,9 +641,7 @@ body.theme-switching *::after {
 
   /* Animations — 120ms hover feel, 180ms panels */
   --animate-fade-in: fade-in 120ms ease-out;
-  --animate-fade-up: fade-up 180ms ease-out;
   --animate-scale-in: scale-in 180ms ease-out;
-  --animate-slide-in: slide-in 180ms ease-out;
 }
 
 /* ----------------------------------------------------------------------------
@@ -657,16 +655,6 @@ body.theme-switching *::after {
     opacity: 1;
   }
 }
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @keyframes scale-in {
   from {
     opacity: 0;
@@ -675,16 +663,6 @@ body.theme-switching *::after {
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
   }
 }
 
@@ -807,25 +785,10 @@ body.theme-switching *::after {
    ---------------------------------------------------------------------------- */
 @layer components {
   /* Container */
-  .uv-container {
-    @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6;
-  }
 
   /* Card — radius 10, flat ring ("shadow replaces borders"), no border */
-  .uv-card {
-    @apply bg-card text-card-foreground rounded-lg transition-all;
-    box-shadow: var(--shadow-card);
-    transition-duration: var(--transition-base);
-  }
-  .uv-card-hover {
-    @apply hover:shadow-menu;
-  }
 
   /* Surface — for lists, panels */
-  .uv-surface {
-    @apply bg-card rounded-lg;
-    box-shadow: var(--shadow-card);
-  }
 
   /* Field — EXACT from the Components sheet:
      44 high · radius 10 · Active fill · no border · padding 0 14 · 14/20 ·
@@ -874,11 +837,6 @@ body.theme-switching *::after {
   }
 
   /* Button sizes */
-  .uv-btn-sm {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 12.5px;
-  }
   .uv-btn-lg {
     height: 44px;
     padding: 0 16px;
@@ -888,12 +846,6 @@ body.theme-switching *::after {
     @apply p-0;
     width: 28px;
     height: 28px;
-    border-radius: var(--radius-sm);
-  }
-  .uv-btn-icon-sm {
-    @apply p-0;
-    width: 24px;
-    height: 24px;
     border-radius: var(--radius-sm);
   }
 
@@ -907,31 +859,6 @@ body.theme-switching *::after {
   }
   .uv-btn-primary:active {
     background: hsl(var(--brand-active));
-  }
-
-  /* CTA — same accent, kept for compatibility with existing screens */
-  .uv-btn-cta {
-    background: hsl(var(--cta));
-    color: hsl(var(--cta-foreground));
-    font-weight: var(--font-medium);
-  }
-  .uv-btn-cta:hover {
-    background: hsl(var(--cta-hover));
-  }
-  .uv-btn-cta:active {
-    background: hsl(var(--cta-active));
-  }
-
-  /* Soft — "Upload": Tint fill, blue-ink label */
-  .uv-btn-soft {
-    background: hsl(var(--tint));
-    color: hsl(var(--blue-ink));
-  }
-  .uv-btn-soft:hover {
-    background: hsl(var(--selection));
-  }
-  .uv-btn-soft:active {
-    background: hsl(var(--tint));
   }
 
   /* Quiet field-like button */
@@ -952,86 +879,6 @@ body.theme-switching *::after {
     background: hsl(var(--hover-surface));
   }
 
-  .uv-btn-destructive {
-    background: hsl(var(--danger));
-    color: hsl(0 0% 100%);
-  }
-  .uv-btn-destructive:hover {
-    background: hsl(var(--danger) / 0.9);
-  }
-
-  /* Danger — text only, tint on hover ("Delete") */
-  .uv-btn-danger-text {
-    background: transparent;
-    color: hsl(var(--status-failed));
-  }
-  .uv-btn-danger-text:hover {
-    background: hsl(var(--danger-tint));
-  }
-
-  /* File row — EXACT: 44 high · radius 8 · padding 0 12 · gap 12 ·
-     14/500 · hover = Hover surface · selected = Active surface */
-  .uv-file-row {
-    @apply flex items-center gap-3 rounded-md px-3 transition-colors;
-    height: 44px;
-    transition-duration: var(--transition-fast);
-  }
-  .uv-file-row:hover {
-    background: hsl(var(--hover-surface));
-  }
-  .uv-file-row-selected,
-  .uv-file-row-selected:hover {
-    background: hsl(var(--active-surface));
-  }
-
-  /* Grid item */
-  .uv-grid-item {
-    @apply flex flex-col items-center gap-2 rounded-lg p-4 text-center transition-all;
-    transition-duration: var(--transition-fast);
-  }
-  .uv-grid-item:hover {
-    background: hsl(var(--hover-surface));
-  }
-  .uv-grid-item-selected {
-    background: hsl(var(--active-surface));
-    box-shadow: 0 0 0 2px hsl(var(--ring));
-  }
-
-  /* Search input — header style (field-shaped, borderless) */
-  .uv-search {
-    @apply flex items-center gap-2 rounded-lg border-0 px-3.5 text-[13.5px] transition-all;
-    height: 36px;
-    background: hsl(var(--active-surface));
-    color: hsl(var(--ink));
-  }
-  .uv-search:hover {
-    background: hsl(var(--hover-surface));
-  }
-  .uv-search:focus-within {
-    background: hsl(var(--popover));
-    box-shadow: 0 0 0 2px hsl(var(--ring));
-  }
-  .uv-search::placeholder {
-    color: hsl(var(--placeholder));
-  }
-
-  /* Sidebar nav row — EXACT Shell sheet: 30 high · radius 6 · padding 0 8
-     · gap 10 · 13.5/30 · 500 · hover Hover · selected Active + ink */
-  .uv-nav-item {
-    @apply flex h-[30px] items-center gap-2.5 rounded-sm px-2 text-[13.5px] leading-[30px] font-medium transition-colors;
-    transition-duration: var(--transition-fast);
-    color: hsl(var(--gray-strong));
-  }
-  .uv-nav-item:hover {
-    background: hsl(var(--hover-surface));
-    color: hsl(var(--ink));
-  }
-  .uv-nav-item-active {
-    background: hsl(var(--active-surface));
-    color: hsl(var(--ink));
-    font-weight: var(--font-medium);
-  }
-
   /* Keyboard key — EXACT .k from the Components sheet: 12/500 · #F1F3F7
      fill · #374151 label · radius 6 · padding 1px 7px · min-width 24 */
   .uv-kbd {
@@ -1041,83 +888,6 @@ body.theme-switching *::after {
     padding: 1px 7px;
     min-width: 24px;
     text-align: center;
-  }
-
-  /* Chip / pill — EXACT: 26 high · radius 999 · padding 0 10 · gap 6 ·
-     12.5/500 · always a dark ink on a pale tint */
-  .uv-chip {
-    @apply inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium;
-  }
-
-  /* Segmented control — EXACT: 32 high · radius 8 · #F1F3F7 fill ·
-     padding 2 · gap 2 · active = white tile, radius 6, tile shadow */
-  .uv-segment {
-    @apply inline-flex items-center gap-0.5 rounded-md p-0.5 text-[13px] font-medium;
-    background: hsl(var(--kbd-bg));
-    height: 32px;
-  }
-  .uv-segment-btn {
-    @apply flex h-full items-center rounded-[6px] px-3.5;
-    color: hsl(var(--gray-strong));
-  }
-  .uv-segment-btn-active {
-    background: hsl(var(--popover));
-    color: hsl(var(--ink));
-    box-shadow: var(--shadow-tile);
-  }
-
-  /* Progress — EXACT: 4 high · radius 2 · Line track · Blue fill */
-  .uv-progress {
-    height: 4px;
-    border-radius: 2px;
-    background: hsl(var(--line));
-    overflow: hidden;
-  }
-  .uv-progress-fill {
-    height: 100%;
-    border-radius: 2px;
-    background: hsl(var(--brand));
-  }
-
-  /* Menu — EXACT: radius 10 · padding 6 · menu elevation · items 32 high
-     radius 6 padding 0 10 · 13.5 · normal #374151 · hover Active+ink 500
-     · danger #B91C1C · 1px between items */
-  .uv-menu {
-    @apply flex flex-col rounded-lg p-1.5;
-    background: hsl(var(--popover));
-    box-shadow: var(--shadow-menu);
-    gap: 1px;
-  }
-  .uv-menu-item {
-    @apply flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-[13.5px] transition-colors;
-    color: hsl(var(--gray-ui));
-    transition-duration: var(--transition-fast);
-  }
-  .uv-menu-item:hover {
-    background: hsl(var(--active-surface));
-    color: hsl(var(--ink));
-    font-weight: var(--font-medium);
-  }
-  .uv-menu-item-danger {
-    color: hsl(var(--status-failed));
-  }
-  .uv-menu-item-danger:hover {
-    background: hsl(var(--active-surface));
-    color: hsl(var(--status-failed));
-  }
-
-  /* Toast — EXACT: radius 12 · padding 12/14 · gap 10 · 13.5 · menu
-     elevation */
-  .uv-toast {
-    @apply flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-[13.5px];
-    background: hsl(var(--popover));
-    box-shadow: var(--shadow-menu);
-  }
-
-  /* Divider */
-  .uv-divider {
-    height: 1px;
-    background: hsl(var(--divider));
   }
 
   /* =====================================================================
@@ -1243,18 +1013,8 @@ body.theme-switching *::after {
   }
 
   /* Page pill — r8 · white · page-nav elevation · px 12/4 · 12.5 · gap 14 */
-  .uv-preview-pagenav {
-    @apply text-gray-ui absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-3.5 rounded-md px-3 py-1 text-[12.5px];
-    background: hsl(var(--popover));
-    box-shadow: var(--shadow-preview-pagenav);
-  }
 
   /* PDF page tile — white, 3px top corners, page elevation */
-  .uv-preview-pdf-page {
-    background: hsl(var(--popover));
-    border-radius: 3px;
-    box-shadow: var(--shadow-preview-page);
-  }
 
   /* Tabs — margin 14 18 0 · gap 4 · 13.5 · tab = 4/10 · r6 */
   .uv-preview-tabs {
@@ -1335,11 +1095,6 @@ body.theme-switching *::after {
   /* Actions menu — 230 wide · r12 · p 6 · preview-menu elevation · no
      border · items 32 r6 px10 gap10 13.5 #374151 · kbd 12 muted · danger
      #B91C1C                                                       */
-  .uv-preview-menu {
-    @apply flex w-[230px] flex-col rounded-xl p-1.5;
-    background: hsl(var(--popover));
-    box-shadow: var(--shadow-preview-menu);
-  }
   .uv-preview-menu-item {
     @apply text-gray-ui flex h-8 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[13.5px] transition-colors;
     transition-duration: var(--transition-fast);
@@ -1402,29 +1157,10 @@ body.theme-switching *::after {
   }
 
   /* Empty state */
-  .uv-empty {
-    @apply flex flex-col items-center justify-center text-center;
-    padding: var(--space-12) var(--space-6);
-  }
 
   /* Glass effect — for modals, overlays */
-  .uv-glass {
-    background: hsl(var(--card) / 0.85);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-  }
 
   /* Shimmer loading */
-  .uv-shimmer {
-    background: linear-gradient(
-      90deg,
-      hsl(var(--muted)) 25%,
-      hsl(var(--muted-foreground) / 0.08) 50%,
-      hsl(var(--muted)) 75%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 2s linear infinite;
-  }
   @keyframes shimmer {
     0% {
       background-position: -200% 0;
@@ -1439,27 +1175,12 @@ body.theme-switching *::after {
    6. UTILITY CLASSES
    ---------------------------------------------------------------------------- */
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
-  }
-  .tap-highlight-none {
-    -webkit-tap-highlight-color: transparent;
-  }
-  .transition-fast {
-    transition: all var(--transition-fast);
-  }
-  .transition-base {
-    transition: all var(--transition-base);
-  }
-  .transition-slow {
-    transition: all var(--transition-slow);
   }
 }
 

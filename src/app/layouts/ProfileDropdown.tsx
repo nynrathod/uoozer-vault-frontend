@@ -1,9 +1,9 @@
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Settings, LogOut, User, HardDrive } from 'lucide-react'
-import { useAuthStore } from '@stores/authStore'
-import { useClickOutside } from '@hooks/useClickOutside'
-import { ROUTES } from '@lib/constants'
+import { useAuthStore } from '@/modules/auth/store/authStore'
+import { useClickOutside } from '@/hooks/useClickOutside'
+import { ROUTES } from '@/lib/constants'
 import { ThemeSubMenu } from './ThemeSubMenu'
 
 /** User avatar button that expands into a profile menu with settings, devices, theme, and logout. */

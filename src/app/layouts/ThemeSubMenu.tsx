@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Palette, ChevronRight, Sun, Moon, Monitor } from 'lucide-react'
-import { cn } from '@lib/utils'
-import { useTheme } from '@hooks/useTheme'
+import { cn } from '@/lib/utils'
+import { useTheme } from '@/hooks/useTheme'
 import { CheckableMenuItem } from '@/components/ui'
 
 const THEMES = [

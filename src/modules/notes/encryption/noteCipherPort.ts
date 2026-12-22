@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
-import { isVaultSeal, openVaultObject, sealVaultObject } from '@lib/crypto'
-import { useAuthStore } from '@/stores/authStore'
+import { isVaultSeal, openVaultObject, sealVaultObject } from '@/lib/crypto'
+import { useAuthStore } from '@/modules/auth/store/authStore'
 import type { PageStyle, SealedNoteBlob } from '../types'
 
 export interface NotePlaintext {

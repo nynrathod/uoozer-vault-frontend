@@ -1,4 +1,4 @@
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/modules/auth/store/authStore'
 import { flushNotes, setNotesRepository, useNotesStore } from '../store/notesStore'
 import { httpNoteRepository } from './httpNoteRepository'
 import { localNoteRepository } from './localNoteRepository'

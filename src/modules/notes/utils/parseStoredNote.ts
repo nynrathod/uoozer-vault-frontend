@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
-import { isVaultSeal } from '@lib/crypto'
+import { isVaultSeal } from '@/lib/crypto'
 import { migrateTint, type LegacyNoteRecord, type NoteRecord, type SealedNoteBlob } from '../types'
 import { coercePageStyle, isNoteTint } from '../validation'
 import { emptyDocument, plainTextFromDoc } from './document'

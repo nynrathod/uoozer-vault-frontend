@@ -5,7 +5,7 @@ import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { SLASH_CATEGORY_LABEL, type SlashCommand } from '../../editor/registry'
 import { SLASH_LIST_HEIGHT, SLASH_MENU_WIDTH } from '../../constants'
 import { noteUiBus } from '../../bus'
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 
 interface GroupedCommands {

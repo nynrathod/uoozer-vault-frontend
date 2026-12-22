@@ -118,22 +118,10 @@ export interface NoteRecord {
   pageStyle: PageStyle
 }
 
-/* ── Views, save states, assistant ────────────────────────────────────────── */
+/* ── Views and save states ───────────────────────────────────────── */
 
 export type NoteView = 'all' | 'starred' | 'pinned' | 'trash'
 export type SaveStatus = 'saved' | 'saving' | 'error'
-export type AssistantScope = 'note' | 'selection'
-
-export interface AssistantState {
-  open: boolean
-  prompt: string
-  scope: AssistantScope
-  sourceText: string
-  bullets: string[] | null
-  error: string | null
-  status: 'idle' | 'running' | 'ready' | 'error'
-  spin: number
-}
 
 /* ── Templates (Notes-Home-Empty sheet) ──────────────────────────────────── */
 

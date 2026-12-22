@@ -1,7 +1,6 @@
 export type NoteUiEvent =
   | { type: 'notify'; tone: 'error' | 'info'; message: string }
   | { type: 'note.open'; noteId?: string; label?: string }
-  | { type: 'assistant.open'; prompt?: string }
   | { type: 'close-popups' }
 
 type Listener = (event: NoteUiEvent) => void

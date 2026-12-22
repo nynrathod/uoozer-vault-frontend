@@ -2,9 +2,9 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
-import { usePreviewStore } from '@stores/previewStore'
-import { useFileStore } from '@stores/fileStore'
-import { useGlobalShortcuts } from '@hooks/useGlobalShortcuts'
+import { usePreviewStore } from '@/stores/previewStore'
+import { useFileStore } from '@/modules/files/store/fileStore'
+import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts'
 import { ShortcutsDialog } from '@/components/ui/overlays/ShortcutsDialog'
 
 /** Root layout shell with sidebar, header, and routed content. */
@@ -29,7 +29,6 @@ export function AppLayout() {
         <main className="flex-1 overflow-hidden">
           <Outlet />
         </main>
-        {/* {isMobile && <MobileNav />} */}
       </div>
       <ShortcutsDialog />
     </div>

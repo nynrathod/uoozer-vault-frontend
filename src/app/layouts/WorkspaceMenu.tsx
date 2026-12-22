@@ -1,9 +1,9 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Popover, PopoverContent, PopoverTrigger } from '@ui/Popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/Popover'
 import { ChevronsUpDown, FolderOpen, StickyNote } from 'lucide-react'
-import { cn } from '@lib/utils'
-import { ROUTES } from '@lib/constants'
-import { useAuthStore } from '@stores/authStore'
+import { cn } from '@/lib/utils'
+import { ROUTES } from '@/lib/constants'
+import { useAuthStore } from '@/modules/auth/store/authStore'
 import { useState } from 'react'
 
 const APPS = [

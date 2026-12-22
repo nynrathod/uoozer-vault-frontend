@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ROUTES } from '@lib/constants'
+import { ROUTES } from '@/lib/constants'
 import { viewFromPath, visibleNotes } from '../utils/document'
 import { useNotesStore } from '../store/notesStore'
 import type { NoteView } from '../types'

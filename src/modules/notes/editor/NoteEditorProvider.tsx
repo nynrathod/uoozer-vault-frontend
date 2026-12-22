@@ -7,7 +7,7 @@ import { sanitizeDocumentContent } from '../utils/document'
 import { normalizeLinkHref } from '../utils/linkUrl'
 import { registerPendingNoteFile } from '../services/notesMedia'
 import { PasteAsMenu, type PasteAsRequest } from '../components/editor/PasteAsMenu'
-import { formatBytes } from '@lib/utils'
+import { formatBytes } from '@/lib/utils'
 
 const NoteEditorContext = createContext<Editor | null>(null)
 

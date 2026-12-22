@@ -6,22 +6,22 @@ import { FilePreviewer } from './FilePreviewer'
 import { ZipPreview } from './ZipPreview'
 import { PreviewEmpty } from './PreviewEmpty'
 import { PreviewDetailsPanel, type PreviewTab } from './PreviewDetailsPanel'
-import { usePreviewStore } from '@stores/previewStore'
-import { useAuthStore } from '@stores/authStore'
-import { useShareContext } from '@/contexts/ShareContext'
-import { apiClient, skipAuthRefresh } from '@services/api/client'
-import { downloadFileToDisk, downloadSharedFileToDisk } from '@services/files/downloadOrchestrator'
+import { usePreviewStore } from '@/stores/previewStore'
+import { useAuthStore } from '@/modules/auth/store/authStore'
+import { useShareContext } from '@/lib/shareContext'
+import { apiClient, skipAuthRefresh } from '@/lib/api/client'
+import { downloadFileToDisk, downloadSharedFileToDisk } from '@/modules/files/api/downloadOrchestrator'
 import {
   base64ToBytes,
   unwrapDek,
   initFileDecryption,
   decryptFileChunk,
   cleanupFileStream,
-} from '@lib/crypto'
+} from '@/lib/crypto'
 import { VaultLoader } from '@/components/ui/feedback/VaultLoader'
 import { getCategory, getPreviewIcon } from './previewCategories'
-import { cn } from '@lib/utils'
-import type { FileItem } from '@/types/files'
+import { cn } from '@/lib/utils'
+import type { FileItem } from '@/modules/files/types/files'
 
 interface PreviewContentProps {
   file: FileItem

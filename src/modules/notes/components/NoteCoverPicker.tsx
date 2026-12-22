@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ImageIcon, Trash2, Upload, X } from 'lucide-react'
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 import { useNotesStore } from '../store/notesStore'
 import { COVER_PRESETS } from '../data/covers'
 import { isCustomCover } from './NoteCover'

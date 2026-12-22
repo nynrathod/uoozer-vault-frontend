@@ -1,6 +1,6 @@
 import { Sun, Moon } from 'lucide-react'
-import { useTheme } from '@hooks/useTheme'
-import { cn } from '@lib/utils'
+import { useTheme } from '@/hooks/useTheme'
+import { cn } from '@/lib/utils'
 
 /**
  * Ghost icon toggle in the 48px top bar (Foundations: "Top bar — 48 high,

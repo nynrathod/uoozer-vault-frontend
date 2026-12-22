@@ -6,7 +6,7 @@ import {
   PanelLeft,
   Star,
 } from 'lucide-react'
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 import { flushNotes, useNotesStore } from '../../store/notesStore'
 import { countWords } from '../../utils/document'
 import { NoteActionsMenu } from './NoteActionsMenu'

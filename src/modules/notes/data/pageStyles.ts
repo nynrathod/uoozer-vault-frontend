@@ -86,7 +86,7 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
 /** Base style for a kind (kind defaults over the module default). */
 export function kindBaseStyle(kind: NoteKind): PageStyle {
   const spec = NOTE_KIND_OPTIONS.find((option) => option.id === kind)
-  return { ...DEFAULT_PAGE_STYLE, ...(spec?.defaults ?? {}), kind }
+  return { ...DEFAULT_PAGE_STYLE, ...(spec?.defaults), kind }
 }
 
 /** True when the kind fixes its own font/size (controls render disabled). */

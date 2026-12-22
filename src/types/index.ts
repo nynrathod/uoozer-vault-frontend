@@ -8,7 +8,7 @@ export type {
   User,
   Device,
   Session,
-} from './auth'
+} from '@/modules/auth/types'
 export type {
   MasterKeyBundle,
   DekBundle,
@@ -32,7 +32,7 @@ export type {
   DownloadChunkInfo,
   ChunkPlan,
   ResumeInfo,
-} from './files'
+} from '@/modules/files/types/files'
 export type {
   Folder,
   FolderTreeNode,
@@ -40,5 +40,5 @@ export type {
   CreateFolderRequest,
   UpdateFolderRequest,
   FolderMetadata,
-} from './folders'
-export type { UploadChunk, UploadFile } from './upload'
+} from '@/modules/files/types/folders'
+export type { UploadChunk, UploadFile } from '@/modules/files/types/upload'

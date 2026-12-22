@@ -21,8 +21,8 @@ import {
   Type,
   Search,
 } from 'lucide-react'
-import { cn } from '@lib/utils'
-import { ROUTES } from '@lib/constants'
+import { cn } from '@/lib/utils'
+import { ROUTES } from '@/lib/constants'
 import { useUIStore } from '@/stores/uiStore'
 import { useNotesView } from '../hooks/useNotesView'
 import { buildNoteTree, type NoteTreeNode } from '../utils/noteTree'

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ZipReader, BlobReader, BlobWriter } from '@zip.js/zip.js'
 import { ArrowLeft, Download, File as FileIcon, Folder, Loader2 } from 'lucide-react'
-import { cn, formatBytes } from '@lib/utils'
+import { cn, formatBytes } from '@/lib/utils'
 
 interface ZipPreviewProps {
   /** The already-decrypted archive (PreviewContent keeps the Blob). */

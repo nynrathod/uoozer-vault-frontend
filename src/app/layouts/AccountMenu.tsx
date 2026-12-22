@@ -1,14 +1,14 @@
-import { Popover, PopoverContent, PopoverTrigger } from '@ui/Popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/Popover'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, ChevronsUpDown, HardDrive, Keyboard, Lock, LogOut, Settings } from 'lucide-react'
-import { cn } from '@lib/utils'
-import { QUERY_KEYS, ROUTES } from '@lib/constants'
-import { authService } from '@services/auth/authService'
-import { useAuthStore } from '@stores/authStore'
-import { useUIStore } from '@stores/uiStore'
-import { useVaultLock } from '@hooks/useVaultLock'
+import { cn } from '@/lib/utils'
+import { QUERY_KEYS, ROUTES } from '@/lib/constants'
+import { authService } from '@/modules/auth/api/authService'
+import { useAuthStore } from '@/modules/auth/store/authStore'
+import { useUIStore } from '@/stores/uiStore'
+import { useVaultLock } from '@/modules/auth/hooks/useVaultLock'
 
 /**
  * Account row pinned to the bottom-left of the sidebar.

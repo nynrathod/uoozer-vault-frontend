@@ -1280,15 +1280,7 @@ body.note-col-resizing {
 @layer components {
   /* Quiet icon button — the most repeated control in the Notes UI.
      28px · radius 6 · ghost color · accent hover. */
-  .note-icon-btn {
-    @apply text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-sm transition-colors;
-    transition-duration: var(--transition-fast);
-  }
   /* 32px variant for header / mobile actions. */
-  .note-icon-btn-lg {
-    @apply text-muted-foreground hover:bg-accent hover:text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors;
-    transition-duration: var(--transition-fast);
-  }
 
   /* Primary pill action — blue fill, 8 radius (Components sheet · primary). */
   .note-pill-btn {
@@ -1317,49 +1309,6 @@ body.note-col-resizing {
     @apply text-muted-foreground/70 px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase;
   }
 
-  /* Square icon tile — widget/list icons (36 · radius 8 · quiet fill). */
-  .note-icon-tile {
-    @apply bg-kbd-bg text-gray-strong flex h-9 w-9 shrink-0 items-center justify-center rounded-md;
-  }
-
-  /* Borderless in-canvas input (bookmark URL, gallery captions…). */
-  .note-inline-input {
-    @apply placeholder:text-muted-foreground/50 min-w-0 flex-1 bg-transparent text-[13px] outline-none;
-  }
-
-  /* Switch — page-style menu rows (26×16 · brand on · tile-shadow knob). */
-  .note-switch {
-    @apply relative inline-flex h-4 w-[26px] shrink-0 items-center rounded-full transition-colors;
-    transition-duration: var(--transition-fast);
-    background: hsl(var(--muted-foreground) / 0.3);
-  }
-  .note-switch.is-on {
-    background: hsl(var(--brand));
-  }
-  .note-switch-knob {
-    @apply absolute left-0.5 h-3 w-3 rounded-full transition-transform;
-    transition-duration: var(--transition-fast);
-    background: hsl(var(--card));
-    box-shadow: var(--shadow-xs);
-  }
-  .note-switch.is-on .note-switch-knob {
-    transform: translateX(10px);
-  }
-
-  /* Segmented row (Font / Text size) — sized for the 300px style panel;
-     values are the same tokens as .uv-segment, no duplication. */
-  .note-seg {
-    @apply bg-kbd-bg flex h-[30px] items-center gap-0.5 rounded-md p-0.5;
-  }
-  .note-seg-btn {
-    @apply text-gray-strong flex h-full flex-1 items-center justify-center rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors;
-    transition-duration: var(--transition-fast);
-  }
-  .note-seg-btn.is-active {
-    background: hsl(var(--popover));
-    color: hsl(var(--ink));
-    box-shadow: var(--shadow-tile);
-  }
 }
 
 /* ============================================================================
@@ -1710,21 +1659,6 @@ body.note-col-resizing {
   font-weight: 500;
   box-shadow: 0 1px 2px rgb(17 24 39 / 0.1);
 }
-/* The style panel's own switch sizing (30×18, 14px knob — per the sheet). */
-.note-style-panel .note-switch {
-  width: 30px;
-  height: 18px;
-  border-radius: 9px;
-}
-.note-style-panel .note-switch-knob {
-  width: 14px;
-  height: 14px;
-  left: 2px;
-}
-.note-style-panel .note-switch.is-on .note-switch-knob {
-  transform: translateX(12px);
-}
-
 /* Footer — the one-tap way back to the default style (text-only row). */
 .note-style-foot {
   position: sticky;
@@ -2532,11 +2466,6 @@ body.note-col-resizing {
 }
 
 /* Page cover — a color band above the title (Page-Style sheet). */
-.note-cover {
-  height: 56px;
-  border-radius: 10px;
-  margin-bottom: 20px;
-}
 
 /* Page-style swatches in the style panel (24px circles · brand ring on the
    active one — per the Notes-Pickers sheet). */
@@ -2603,13 +2532,6 @@ body.note-col-resizing {
 }
 
 /* The “solid color band” cover chip. */
-.note-style-cover-solid {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 7px;
-  background: #dce8fb;
-}
 
 /* ============================================================================
    §8 SELECTION BUBBLE — the single merged formatting toolbar. Exists only
@@ -4075,31 +3997,6 @@ body.note-col-resizing {
 }
 
 /* --- Status pill: planned / progress / done / blocked -- */
-.note-pill {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 1.5px 9px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-}
-.note-pill[data-tone='planned'] {
-  background: hsl(var(--kbd-bg));
-  color: hsl(var(--gray-strong));
-}
-.note-pill[data-tone='progress'] {
-  background: hsl(var(--status-working-tint));
-  color: hsl(var(--status-working));
-}
-.note-pill[data-tone='done'] {
-  background: hsl(var(--status-sealed-tint));
-  color: hsl(var(--status-sealed));
-}
-.note-pill[data-tone='blocked'] {
-  background: hsl(var(--status-failed-tint));
-  color: hsl(var(--status-failed));
-}
 
 /* --- Bookmark / link preview ---------------- */
 .note-bookmark {
@@ -4721,27 +4618,6 @@ body.note-col-resizing {
 
 /* --- (the Gallery block was removed from the module) --------------------- */
 
-/* --- Inline chips: mention + date --------------------- */
-.note-mention,
-.note-date-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 5px;
-  padding: 1px 7px;
-  background: hsl(var(--kbd-bg));
-  color: hsl(var(--foreground) / 0.85);
-  font-size: 0.94em;
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-.note-mention:hover {
-  background: hsl(var(--accent));
-}
-.note-date-chip {
-  background: hsl(var(--status-working-tint));
-  color: hsl(var(--status-working));
-}
-
 /* --- Child page row -------------------------------------- */
 .note-childpage {
   display: flex;
@@ -5256,49 +5132,9 @@ body.note-col-resizing {
 
 /* Mobile list rows become quiet cards: white surface, hairline border. */
 @media (max-width: 767px) {
-  .note-row {
-    border: 1px solid hsl(var(--border));
-    border-radius: 16px;
-    background: hsl(var(--card));
-    padding: 14px 16px;
-    margin: 0 16px 8px;
-    width: auto;
-  }
-  .note-row-title {
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .note-row-desc {
-    font-size: 14px;
-    line-height: 21px;
-    margin-top: 4px;
-  }
-  .note-row-time {
-    display: block;
-    margin-top: 10px;
-    font-size: 12px;
-  }
 }
 
 /* Floating New-note action (56 · radius 18 · brand shadow). */
-.note-mobile-fab {
-  position: absolute;
-  right: 20px;
-  bottom: 92px;
-  display: flex;
-  height: 56px;
-  width: 56px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 18px;
-  background: hsl(var(--brand));
-  color: hsl(var(--brand-foreground));
-  box-shadow: 0 10px 24px hsl(var(--brand) / 0.35);
-  transition: transform var(--transition-fast);
-}
-.note-mobile-fab:active {
-  transform: scale(0.94);
-}
 
 /* Keyboard accessory toolbar (52 high · insert-block leads in brand). */
 .note-accessory {
@@ -6107,18 +5943,6 @@ body.note-col-resizing {
   font-weight: 800;
   letter-spacing: -0.01em;
 }
-.note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n + 1) {
-  background: #e3ecfe;
-  color: #1d4ed8;
-}
-.note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n + 2) {
-  background: #ffe4ec;
-  color: #9d174d;
-}
-.note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n) {
-  background: #ddf7ea;
-  color: #047857;
-}
 .note-playful-dock {
   /* STICKY like the writer's frame: the pill floats at the viewport
      bottom through the whole card and settles at its end — with the
@@ -6397,18 +6221,6 @@ body.note-col-resizing {
   min-width: 0;
   flex: 1;
 }
-.note-lite-metarow {
-  margin-top: 8px;
-  padding-left: 58px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: #6b7280;
-}
-.note-lite-metarow .note-tag-chip {
-  color: #1d4ed8;
-}
 /* Notion's quiet "Add icon · Add cover" row above the title. */
 .note-page-actions {
   display: flex;
@@ -6582,97 +6394,11 @@ body.note-col-resizing {
 /* (The old .note-code-chrome rules were removed — VaultCodeBlock renders
    the .note-code-head header with the language popover + copy button.) */
 /* Quote block attribution line. */
-.note-quote-source {
-  margin-top: 8px;
-  padding-left: 18px;
-  font-size: 12.5px;
-  color: #6b7280;
-}
 
 /* ============================================================================
    §20 MOBILE COMPLETION — E-Mobile sheet: list screen header + search,
    PINNED/EARLIER groups, bottom tab bar, editor back-header.
    ============================================================================ */
-.note-mobile-head {
-  padding: 24px 20px 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.note-mobile-title {
-  margin: 0;
-  font-size: 30px;
-  line-height: 38px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  flex: 1;
-}
-.note-mobile-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #e8effd;
-  color: #1d4ed8;
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.note-mobile-search {
-  margin: 16px 20px 8px;
-  height: 44px;
-  border-radius: 14px;
-  background: #eef1f6;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  color: #6b7280;
-  font-size: 15px;
-}
-.note-mobile-search input {
-  background: none;
-  border: 0;
-  outline: none;
-  font: inherit;
-  color: inherit;
-  width: 100%;
-}
-.note-mobile-grouplabel {
-  padding: 18px 20px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: #6b7280;
-}
-.note-mobile-nav {
-  margin-top: auto;
-  height: 72px;
-  background: hsl(var(--card));
-  border-top: 1px solid hsl(var(--border));
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  padding: 0 8px 6px;
-  flex: none;
-}
-.note-mobile-nav a,
-.note-mobile-nav button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  color: #4b5563;
-  font-size: 11px;
-  font-weight: 500;
-  width: 72px;
-}
-.note-mobile-nav .is-on {
-  color: #1d4ed8;
-  font-weight: 600;
-}
 .note-mobile-edithead {
   height: 56px;
   flex: none;
@@ -6711,9 +6437,6 @@ body.note-col-resizing {
   justify-content: center;
 }
 @media (max-width: 767px) {
-  .note-lite-aside {
-    display: none;
-  }
   .note-lite-header {
     display: none;
   }
@@ -6739,9 +6462,6 @@ body.note-col-resizing {
   .note-pad-foot {
     left: 40px;
     right: 16px;
-  }
-  .note-lite-metarow {
-    padding-left: 0;
   }
 }
 
@@ -6800,31 +6520,6 @@ body.note-col-resizing {
    ========================================================================== */
 
 /* ---- 17.1 Sidebar tree (recursive rows) ----------------------------------- */
-
-.note-lite-chevron {
-  width: 18px;
-  height: 18px;
-  margin-left: -14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  color: #8a93a3;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.note-lite-chevron:hover {
-  background: hsl(var(--accent));
-}
-.note-lite-row .note-lite-chevron {
-  margin-right: 2px;
-}
-.note-lite-row-actions {
-  gap: 2px;
-}
-.note-lite-row input {
-  height: 100%;
-}
 
 /* ---- 17.2 Emoji picker card (page-icon anchors) ---------------------------- */
 
@@ -7604,244 +7299,7 @@ body.note-col-resizing {
   background: var(--note-bg-red, #fde3e3);
 }
 
-/* ---- 20.3 Board view ----------------------------------- */
-
-.note-board {
-  margin: 1rem 0;
-}
-.note-board-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-.note-board-col {
-  flex: 1;
-  min-width: 0;
-  border-radius: 10px;
-  padding: 4px;
-  transition: background var(--transition-fast);
-}
-.note-board-col.is-target {
-  background: hsl(var(--brand) / 0.07);
-}
-.note-board-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  padding: 0 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #374151;
-}
-.dark .note-board-head {
-  color: hsl(var(--foreground));
-}
-.note-board-dot {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-.note-board-title {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.note-board-count {
-  color: #6b7280;
-  font-weight: 500;
-}
-.note-board-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.note-board-card {
-  position: relative;
-  width: 100%;
-  background: hsl(var(--secondary) / 0.8);
-  border-radius: 6px;
-  padding: 8px 26px 8px 8px;
-  font-size: 12.5px;
-  color: hsl(var(--foreground));
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
-}
-.note-board-card:hover {
-  background: hsl(var(--hover-surface));
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
-}
-.note-board-card.is-dragging {
-  opacity: 0.4;
-  box-shadow: 0 0 0 2px #bfd2f6;
-}
-.note-board-card.is-ghost {
-  position: fixed;
-  z-index: 90;
-  width: 180px;
-  background: hsl(var(--card));
-  box-shadow:
-    0 10px 28px rgba(17, 24, 39, 0.22),
-    0 0 0 2px #bfd2f6;
-  pointer-events: none;
-  transform: rotate(1.5deg);
-}
-.note-board-card-text {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.note-board-card-x {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  height: 20px;
-  width: 20px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  color: hsl(var(--muted-foreground));
-  opacity: 0;
-  transition:
-    opacity var(--transition-fast),
-    background var(--transition-fast);
-}
-.note-board-card:hover .note-board-card-x {
-  opacity: 1;
-}
-.note-board-card-x:hover {
-  background: hsl(var(--destructive) / 0.1);
-  color: hsl(var(--destructive));
-}
-.note-board-input {
-  cursor: text;
-  outline: none;
-  border: 0;
-  box-shadow: 0 0 0 2px hsl(var(--brand) / 0.4);
-  padding-left: 8px;
-  font-size: 12.5px;
-}
-.note-board-add {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 6px;
-  color: hsl(var(--muted-foreground));
-  padding: 6px 8px;
-  font-size: 12.5px;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-.note-board-add:hover {
-  background: hsl(var(--accent));
-  color: hsl(var(--foreground));
-}
-@media (max-width: 639px) {
-  .note-board-row {
-    flex-direction: column;
-  }
-  .note-board-col {
-    width: 100%;
-  }
-}
-
-/* ---- 20.4 Ask AI block ------------------------------------ */
-
-.note-askai {
-  margin: 1rem 0;
-}
-.note-askai-card {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 10px;
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px #bfd2f6;
-  padding: 12px 14px;
-  font-size: 14px;
-  color: hsl(var(--foreground));
-  text-align: left;
-  transition:
-    box-shadow var(--transition-fast),
-    background var(--transition-fast),
-    transform var(--transition-fast);
-}
-.note-askai-card:hover {
-  background: hsl(var(--brand) / 0.04);
-  box-shadow: 0 0 0 1px hsl(var(--brand) / 0.6);
-}
-.note-askai-card:active {
-  transform: scale(0.995);
-}
-.note-askai-spark {
-  flex: none;
-  color: #2563eb;
-}
-.note-askai-caret {
-  display: block;
-  width: 2px;
-  height: 18px;
-  background: #2563eb;
-  flex: none;
-  animation: note-askai-blink 1.1s steps(2, start) infinite;
-}
-@keyframes note-askai-blink {
-  0%,
-  60% {
-    opacity: 1;
-  }
-  61%,
-  100% {
-    opacity: 0;
-  }
-}
-.note-askai-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
-}
-.note-askai-chip {
-  background: hsl(var(--secondary) / 0.8);
-  color: hsl(var(--foreground) / 0.85);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 500;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast),
-    transform var(--transition-fast);
-}
-.note-askai-chip:hover {
-  background: hsl(var(--brand) / 0.1);
-  color: hsl(var(--brand));
-  transform: translateY(-1px);
-}
-.note-askai-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  font-size: 12.5px;
-  color: hsl(var(--muted-foreground));
-}
-
 /* ---- 20.5 Link to note card -------------------------------- */
-
 .note-notelink {
   display: flex;
   align-items: center;
@@ -7946,64 +7404,7 @@ body.note-col-resizing {
    ============================================================================ */
 
 /* ============================================================================
-   §22 — LITE SIDEBAR FILTER (2026-12)
-   The old "All ⌄" dropdown opened a floating menu that pushed the note
-   list down. This segmented control is inline, fixed-height and shows
-   the active filter at a glance — no menu, no layout shift.
-   ============================================================================ */
-.note-lite-filter {
-  display: flex;
-  gap: 2px;
-  margin: 3px 0 8px;
-  padding: 2px;
-  border-radius: 9px;
-  background: hsl(var(--secondary) / 0.6);
-}
-.note-lite-filter button {
-  flex: 1 1 0;
-  display: inline-flex;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border-radius: 7px;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: hsl(var(--muted-foreground));
-  transition:
-    background-color var(--t-hover) ease-out,
-    color var(--t-hover) ease-out,
-    box-shadow var(--t-hover) ease-out;
-  white-space: nowrap;
-}
-.note-lite-filter button:hover {
-  color: hsl(var(--foreground));
-}
-.note-lite-filter button.is-active {
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  box-shadow: var(--shadow-xs);
-}
-.note-lite-filter-count {
-  display: inline-flex;
-  align-items: center;
-  height: 15px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: hsl(var(--secondary));
-  color: hsl(var(--muted-foreground));
-  font-size: 10px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.note-lite-filter button.is-active .note-lite-filter-count {
-  background: hsl(var(--brand) / 0.12);
-  color: hsl(var(--brand));
-}
-
-/* ============================================================================
-   §23 — HEADER SEARCH: NOTES SCOPE HIGHLIGHT (2026-12)
+   §22 — HEADER SEARCH: NOTES SCOPE HIGHLIGHT (2026-12)
    The NotesSearch overlay (Files | Notes) reuses the app's searchbar
    chrome; this is the ONLY styling it needs from the module — the soft
    highlight behind matched title/content tokens.
@@ -8155,18 +7556,6 @@ html.dark .note-playful-dock button[data-tone='green'] {
 html.dark .note-playful-dock button[data-tone='pink'] {
   background: rgb(236 72 153 / 0.2);
   color: #f9a8d4;
-}
-html.dark .note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n + 1) {
-  background: rgb(59 130 246 / 0.16);
-  color: #9db9f8;
-}
-html.dark .note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n + 2) {
-  background: rgb(236 72 153 / 0.16);
-  color: #f9a8d4;
-}
-html.dark .note-canvas[data-kind='playful'] .note-tag-chip:nth-child(3n) {
-  background: rgb(16 185 129 / 0.16);
-  color: #6ee7b7;
 }
 
 /* Notepad — warm night desk, dark paper, dark tray; the ruling grid and

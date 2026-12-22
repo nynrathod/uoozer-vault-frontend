@@ -9,7 +9,7 @@ import {
   createSealedSyncClient,
   writeSealedMirror,
   type SealedEnvelopeBase,
-} from '@lib/sealed-sync'
+} from '@/modules/notes/services/sealedSync'
 
 /** Envelope as it travels to and from the backend. */
 interface NoteEnvelope extends SealedEnvelopeBase {
