@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { addTag, sanitizeNoteTag } from '../../validation'
 
@@ -21,10 +21,13 @@ export function NoteTagRow({
   tags,
   onChange,
   onOpen,
+  inputRef,
 }: {
   tags: string[]
   onChange: (tags: string[]) => void
   onOpen: (tag: string) => void
+  /** Focused by the title block's hover "Add tag" button. */
+  inputRef?: RefObject<HTMLInputElement | null>
 }) {
   const [draft, setDraft] = useState('')
   const [flash, setFlash] = useState<string | null>(null)
@@ -73,6 +76,7 @@ export function NoteTagRow({
         </span>
       ))}
       <input
+        ref={inputRef}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {

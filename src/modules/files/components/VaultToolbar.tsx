@@ -1,6 +1,7 @@
 import {
   ArrowUpDown,
   FolderPlus,
+  Menu,
   Upload,
   FileUp,
   FolderUp,
@@ -18,6 +19,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useFileStore } from '@/modules/files/store/fileStore'
+import { useUIStore } from '@/stores/uiStore'
 import { useVaultActions } from '@/modules/files/hooks/useVaultActions'
 import { useAuthStore } from '@/modules/auth/store/authStore'
 import { downloadItemsAsZip } from '@/modules/files/api/downloadOrchestrator'
@@ -123,6 +125,16 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
   return (
     <>
       <div className="border-border/60 flex h-[52px] shrink-0 items-center justify-between border-b px-4 py-2">
+        {/* Mobile sidebar toggle — the only navigation button on phones. */}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-ghost hover:bg-hover-surface hover:text-ink h-8 w-8 shrink-0 rounded-lg lg:hidden"
+          aria-label="Open menu"
+          onClick={() => useUIStore.getState().setMobileMenuOpen(true)}
+        >
+          <Menu className="h-4 w-4" strokeWidth={1.6} />
+        </Button>
         {hasSelection ? (
           <div className="animate-fade-in flex w-full items-center justify-between">
             <div className="flex items-center gap-3">

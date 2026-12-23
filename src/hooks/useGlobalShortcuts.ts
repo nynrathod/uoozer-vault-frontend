@@ -50,6 +50,13 @@ export function useGlobalShortcuts() {
         return
       }
 
+      // ⌘, — settings
+      if (key === ',') {
+        e.preventDefault()
+        navigate(ROUTES.SETTINGS)
+        return
+      }
+
       // ⌘/ — all shortcuts
       if (e.key === '/') {
         e.preventDefault()

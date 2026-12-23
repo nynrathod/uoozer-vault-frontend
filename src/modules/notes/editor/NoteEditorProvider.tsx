@@ -283,7 +283,7 @@ export function NoteEditorSurface() {
           'button, input, textarea, select, a, label, [role="button"], [contenteditable="false"], ' +
             '.note-pop, .note-bubble, .note-slash, .note-emoji, .note-table-pop, .note-col-menu, ' +
             '.note-col-toolbar, .note-col-rule, .note-block-menu, .note-bookmark-pop, ' +
-            '.note-equation-pop, .note-cover-actions, .note-page-actions, .note-tag-row, ' +
+            '.note-equation-pop, .note-cover-actions, .note-hover-actions, .note-tag-row, ' +
             '.note-media-toolbar, .note-code-head, .note-sticky-dot, .note-ai, .note-pasteas'
         )
       ) {

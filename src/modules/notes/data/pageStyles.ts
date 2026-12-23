@@ -1,30 +1,18 @@
 import type { NoteKind, NoteTemplate, PageBackground, PageStyle } from '../types'
 import { DEFAULT_PAGE_STYLE } from '../types'
+
+/** The six page backgrounds offered in the style panel. */
 export const PAGE_BACKGROUND_OPTIONS: {
   id: PageBackground
   label: string
 }[] = [
   { id: 'default', label: 'Default' },
-  { id: 'sand', label: 'Sand' },
-  { id: 'mist', label: 'Mist' },
+  { id: 'sand', label: 'Cream' },
   { id: 'rose', label: 'Rose' },
-  { id: 'mint', label: 'Mint' },
-  { id: 'sky', label: 'Sky' },
-  { id: 'lilac', label: 'Lilac' },
-  { id: 'night', label: 'Night' },
+  { id: 'mint', label: 'Green' },
+  { id: 'sky', label: 'Blue' },
+  { id: 'lilac', label: 'Lavender' },
 ]
-
-/** Suggested pairing shown under each style card ("Defaults by kind"). */
-export const PAGE_BACKGROUND_KINDS: Record<PageBackground, string> = {
-  default: 'Everything else',
-  sand: 'Jotting, drafting',
-  mist: 'Meeting',
-  rose: 'Personal',
-  mint: 'Health, habits',
-  sky: 'Ideas, projects',
-  lilac: 'Playful',
-  night: 'Late-night writing',
-}
 
 /* ── Note kinds (the screens) ───────────────────────────────────────────── */
 
@@ -73,14 +61,6 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     // 36px grid, so font size/family changes are disabled here by design.
     typographyLocked: true,
   },
-  {
-    id: 'playful',
-    label: 'Playful',
-    description: 'Cover, big icon, sticky colors',
-    defaults: { background: 'lilac', cover: 'waves' },
-    previewTint: 'lilac',
-    typographyLocked: false,
-  },
 ]
 
 /** Base style for a kind (kind defaults over the module default). */
@@ -108,7 +88,7 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
     id: 'meeting',
     label: 'Meeting',
     description: 'Agenda, notes, actions',
-    pageStyle: { ...DEFAULT_PAGE_STYLE, background: 'mist' },
+    pageStyle: { ...DEFAULT_PAGE_STYLE, background: 'sky' },
     starter: 'meeting',
   },
   {
@@ -130,13 +110,6 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
     label: 'Notepad',
     description: 'Cozy pad on a desk',
     pageStyle: { ...kindBaseStyle('notepad') },
-    starter: 'blank',
-  },
-  {
-    id: 'playful',
-    label: 'Playful',
-    description: 'Cover, icon and color',
-    pageStyle: { ...kindBaseStyle('playful') },
     starter: 'blank',
   },
 ] as const

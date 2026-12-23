@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
-import { Header } from './Header'
 import { usePreviewStore } from '@/stores/previewStore'
 import { useFileStore } from '@/modules/files/store/fileStore'
 import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts'
+import { NotesSearch } from '@/modules/notes/components/search/NotesSearch'
 import { ShortcutsDialog } from '@/components/ui/overlays/ShortcutsDialog'
 
-/** Root layout shell with sidebar, header, and routed content. */
+/** Root layout shell: the sidebar and routed content. Search (⌘K) and the
+ * shortcuts dialog mount once here; each page carries its own header. */
 export function AppLayout() {
   const location = useLocation()
   const closePreview = usePreviewStore((s) => s.close)
@@ -24,12 +25,10 @@ export function AppLayout() {
   return (
     <div className="bg-background text-ink flex h-screen w-screen overflow-hidden">
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Header />
-        <main className="flex-1 overflow-hidden">
-          <Outlet />
-        </main>
-      </div>
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <Outlet />
+      </main>
+      <NotesSearch />
       <ShortcutsDialog />
     </div>
   )

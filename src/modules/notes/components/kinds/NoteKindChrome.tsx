@@ -16,46 +16,11 @@ import {
   Link2,
   List,
   ListTodo,
-  Maximize2,
-  Palette,
   Pencil,
   Star,
 } from 'lucide-react'
 
 /* ── Writer (Note-C) ─────────────────────────────────────────────────────── */
-
-/** The writer's own top-right corner (the lite header is hidden in this
- *  mode). TWO quiet buttons, nothing else: the page-style palette and the
- *  SAME focus/fullscreen toggle every other mode has in its header. There
- *  is no “exit” here — changing the page's look happens in the style
- *  sheet, and leaving focus mode never resets the kind. */
-export function WriterTopStrip({ onOpenStyle }: { onOpenStyle?: () => void }) {
-  const setFocusMode = useNotesStore((state) => state.setFocusMode)
-  return (
-    <div className="note-writer-corner">
-      {onOpenStyle && (
-        <button
-          type="button"
-          className="note-writer-stylebtn"
-          aria-label="Page style"
-          title="Page style"
-          onClick={onOpenStyle}
-        >
-          <Palette className="h-[15px] w-[15px]" strokeWidth={1.6} aria-hidden="true" />
-        </button>
-      )}
-      <button
-        type="button"
-        className="note-writer-stylebtn"
-        aria-label="Focus mode"
-        title="Focus mode"
-        onClick={() => setFocusMode(true)}
-      >
-        <Maximize2 className="h-[15px] w-[15px]" strokeWidth={1.6} aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
 
 /** The writer's bottom dock (desktop only — phones keep the default
  *  accessory bar). It sits IN FLOW at the end of the writer column, and

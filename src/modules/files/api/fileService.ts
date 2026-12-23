@@ -289,6 +289,12 @@ export const fileService = {
     }
   },
 
+  /**
+   * Quota + dedup precheck for an upload whose plaintext digest is already
+   * known (a file that has been hashed in a previous pass). Callers that
+   * have not read the file yet must not call this — quota alone is
+   * enforced by the init endpoints (`POST /files`, `/files/bulk-init`).
+   */
   async precheckUpload(
     plaintext_blake3: string,
     total_size: number

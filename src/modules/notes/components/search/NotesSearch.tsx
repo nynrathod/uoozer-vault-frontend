@@ -6,11 +6,17 @@ import {
   Folder as FolderIcon,
   Loader2,
   Clock,
+  Lock,
+  Moon,
+  Plus,
   StickyNote,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useUIStore } from '@/stores/uiStore'
 import { usePreviewStore } from '@/stores/previewStore'
+import { useTheme } from '@/hooks/useTheme'
+import { useVaultLock } from '@/modules/auth/hooks/useVaultLock'
+import { modCombo } from '@/lib/platform'
 import {
   useVaultSearch,
   seedStoreFromSearchItem,
@@ -25,18 +31,14 @@ import { ROUTES } from '@/lib/constants'
 import { useNotesStore } from '../../store/notesStore'
 import { notesUrlFor } from '../../hooks/useNotesView'
 import { searchNotes, type NoteSearchHit } from '../../utils/searchNotes'
+import { formatNoteTime } from '../../utils/formatNoteTime'
 
 /**
- * Header search — ONE overlay, TWO scopes, the exact SearchCommand UX.
- *
- * · "Files" is the app's existing vault search, carried over 1:1 (same
- *   hooks, same recents/suggested flow, same rows, same shortcuts) so the
- *   100%-working file search keeps working exactly as before.
- * · "Notes" searches note TITLES, HEADINGS and BODY CONTENT via the
- *   module's searchNotes util, with the query highlighted in both the
- *   title and the content snippet. Enter opens the note.
- * The component replaces nothing outside the header's search slot and
- * never touches the vault search's own data flow.
+ * The ⌘K dialog — ONE centred popup, TWO scopes. "Files" is the app's
+ * vault search carried over 1:1; "Notes" searches titles, headings and
+ * body content with the query highlighted. Enter opens the pick, ↑↓ walk
+ * the list, Esc closes. The empty state carries the three actions people
+ * reach for most: new note, theme flip, lock.
  */
 
 type Scope = 'files' | 'notes'
@@ -44,6 +46,7 @@ type Scope = 'files' | 'notes'
 type Row =
   | { kind: 'file'; item: VaultSearchItem }
   | { kind: 'note'; hit: NoteSearchHit }
+  | { kind: 'action'; id: string; label: string; icon: typeof Plus; kbd?: string; run: () => void }
 
 function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -75,7 +78,7 @@ export function NotesSearch() {
   const [query, setQuery] = useState('')
   /* The scope follows the page: on the notes pages the Notes tab is
      ALWAYS the preselected scope (files stay one tap away); anywhere else
-     the overlay opens on Files exactly as before. */
+     the dialog opens on Files exactly as before. */
   const notesScope = pathname.startsWith(ROUTES.NOTES)
   const [scope, setScope] = useState<Scope>(notesScope ? 'notes' : 'files')
   const open = useUIStore((s) => s.searchOpen)
@@ -85,6 +88,8 @@ export function NotesSearch() {
   const queryClient = useQueryClient()
   const inputRef = useRef<HTMLInputElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const { resolvedTheme, setScheme } = useTheme()
+  const lockVault = useVaultLock()
 
   const { items: allItems, isLoading } = useVaultSearch()
   const notes = useNotesStore((state) => state.notes)
@@ -99,13 +104,13 @@ export function NotesSearch() {
 
   useEffect(() => {
     if (!open) return
-    const handleClickOutside = (e: MouseEvent) => {
+    const onBackdrop = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('mousedown', onBackdrop)
+    return () => document.removeEventListener('mousedown', onBackdrop)
   }, [open, setOpen])
 
   const openCount = useRef(0)
@@ -169,7 +174,6 @@ export function NotesSearch() {
   /* ── Notes scope: title + heading + body content, highlighted ──────── */
   const tokens = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query])
 
-  /* Folder/file grouping — exactly the original overlay's list anatomy. */
   const filteredFolders = useMemo(
     () => filteredFiles.filter((item) => item.type === 'folder'),
     [filteredFiles]
@@ -199,6 +203,44 @@ export function NotesSearch() {
     navigate(notesUrlFor(hit.noteId))
   }
 
+  const createNote = () => {
+    setOpen(false)
+    useNotesStore.getState().createNote()
+    navigate(ROUTES.NOTES)
+  }
+
+  const actions: Extract<Row, { kind: 'action' }>[] = useMemo(() => {
+    if (scope !== 'notes' || query.trim()) return []
+    return [
+      {
+        kind: 'action',
+        id: 'new-note',
+        label: 'New note',
+        icon: Plus,
+        run: createNote,
+      },
+      {
+        kind: 'action',
+        id: 'toggle-theme',
+        label: resolvedTheme === 'dark' ? 'Switch to light' : 'Switch to dark',
+        icon: Moon,
+        run: () => setScheme(resolvedTheme === 'dark' ? 'light' : 'dark'),
+      },
+      {
+        kind: 'action',
+        id: 'lock',
+        label: 'Lock vault',
+        icon: Lock,
+        kbd: modCombo('⇧L'),
+        run: () => {
+          setOpen(false)
+          void lockVault()
+        },
+      },
+    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, query, resolvedTheme, lockVault])
+
   /* One keyboard rail for both scopes. */
   const rows: Row[] = useMemo(() => {
     if (scope === 'files') {
@@ -213,12 +255,16 @@ export function NotesSearch() {
           snippet: note.plainText.slice(0, 96),
           score: 0,
         }))
-    return hits.map((hit) => ({ kind: 'note' as const, hit }))
-  }, [scope, filteredFiles, noteHits, recentNotes])
+    return [
+      ...actions,
+      ...hits.map((hit) => ({ kind: 'note' as const, hit })),
+    ]
+  }, [scope, filteredFiles, noteHits, recentNotes, actions])
 
   const handleSelectRow = (row: Row) => {
     if (row.kind === 'file') handleSelectFile(row.item)
-    else openNote(row.hit)
+    else if (row.kind === 'note') openNote(row.hit)
+    else row.run()
   }
 
   const { activeIndex, setActiveIndex, itemRefs, listRef, handleKeyDown } = useKeyboardNavigation({
@@ -242,21 +288,19 @@ export function NotesSearch() {
           itemRefs.current[itemIndex] = el
         }}
         className={cn(
-          'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors',
-          itemIndex === activeIndex ? 'bg-accent/60' : 'hover:bg-accent/60'
+          'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+          itemIndex === activeIndex ? 'bg-active-surface' : 'hover:bg-active-surface'
         )}
         onClick={() => handleSelectFile(item)}
         onMouseEnter={() => setActiveIndex(itemIndex)}
       >
         {item.type === 'folder' ? (
-          <FolderIcon className="h-[18px] w-[18px] shrink-0 text-blue-500" strokeWidth={1.75} />
+          <FolderIcon className="h-4 w-4 shrink-0 text-blue-500" strokeWidth={1.75} />
         ) : (
-          <File className="text-muted-foreground/50 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+          <File className="text-ghost h-4 w-4 shrink-0" strokeWidth={1.75} />
         )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium">{item.name}</p>
-        </div>
-        <span className="text-muted-foreground/50 text-[11px] tabular-nums">
+        <p className="text-ink min-w-0 flex-1 truncate font-medium">{item.name}</p>
+        <span className="text-muted-foreground shrink-0 text-[12px] tabular-nums">
           {formatBytes(item.size ?? 0)}
         </span>
       </button>
@@ -270,62 +314,81 @@ export function NotesSearch() {
         itemRefs.current[index] = el
       }}
       className={cn(
-        'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors',
-        index === activeIndex ? 'bg-accent/60' : 'hover:bg-accent/60'
+        'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+        index === activeIndex ? 'bg-active-surface' : 'hover:bg-active-surface'
       )}
       onClick={() => openNote(hit)}
       onMouseEnter={() => setActiveIndex(index)}
     >
-      <StickyNote
-        className="text-muted-foreground/50 h-[18px] w-[18px] shrink-0"
-        strokeWidth={1.75}
-        aria-hidden="true"
-      />
+      <StickyNote className="text-ghost h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium">
+        <p className="text-ink truncate font-medium">
           <Highlight text={hit.title || 'Untitled'} tokens={tokens} />
         </p>
         {hit.snippet && (
-          <p className="text-muted-foreground/70 truncate text-[11.5px]">
+          <p className="text-muted-foreground truncate text-[11.5px]">
             <Highlight text={hit.snippet} tokens={tokens} />
           </p>
         )}
       </div>
-      <span className="bg-secondary text-muted-foreground hidden h-5 shrink-0 items-center rounded px-1.5 text-[10px] font-medium capitalize sm:inline-flex">
-        {hit.matchedIn}
+      <span className="text-muted-foreground shrink-0 text-[12px]">
+        {formatNoteTime(recencyOf(hit.noteId, notes))}
       </span>
     </button>
   )
 
+  const renderActionRow = (
+    row: Extract<Row, { kind: 'action' }>,
+    index: number
+  ) => {
+    const Icon = row.icon
+    return (
+      <button
+        key={row.id}
+        ref={(el) => {
+          itemRefs.current[index] = el
+        }}
+        className={cn(
+          'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+          index === activeIndex ? 'bg-active-surface' : 'hover:bg-active-surface'
+        )}
+        onClick={row.run}
+        onMouseEnter={() => setActiveIndex(index)}
+      >
+        <Icon className="text-ghost h-4 w-4 shrink-0" strokeWidth={1.6} />
+        <span className="text-ink flex-1 font-medium">{row.label}</span>
+        {row.kbd && <span className="text-muted-foreground text-[12px] tabular-nums">{row.kbd}</span>}
+      </button>
+    )
+  }
+
   return (
-    <div ref={containerRef} className="absolute inset-0 z-50">
-      <div className="bg-card border-border/60 absolute top-0 right-0 left-0 z-50 flex flex-col overflow-hidden rounded-lg border shadow-xl">
-        <div className="border-border/60 flex h-10 shrink-0 items-center gap-2.5 border-b px-3.5">
-          <Search className="text-muted-foreground/60 h-4 w-4 shrink-0" />
+    <div className="bg-black/25 fixed inset-0 z-50 flex items-start justify-center pt-[8vh] backdrop-blur-[2px]">
+      <div
+        ref={containerRef}
+        className="bg-popover text-popover-foreground animate-scale-in shadow-menu flex w-[min(512px,92vw)] flex-col overflow-hidden rounded-xl"
+        role="dialog"
+        aria-label="Search"
+      >
+        <div className="border-border/60 flex h-11 shrink-0 items-center gap-2.5 border-b px-3.5">
+          <Search className="text-muted-foreground h-4 w-4 shrink-0" strokeWidth={1.75} />
           <input
             ref={inputRef}
             onKeyDown={handleKeyDown}
-            placeholder={
-              scope === 'files'
-                ? 'Search files and folders...'
-                : 'Search note titles and content...'
-            }
-            className="text-foreground placeholder:text-muted-foreground/70 flex-1 bg-transparent text-sm outline-none"
+            placeholder="Search or run a command…"
+            className="text-ink placeholder:text-muted-foreground flex-1 bg-transparent text-[14px] outline-none"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <kbd className="border-border/70 bg-muted text-muted-foreground/50 hidden h-[22px] items-center rounded border px-1.5 text-[11px] font-medium shadow-sm sm:inline-flex">
-            ESC
-          </kbd>
+          <span className="text-muted-foreground shrink-0 text-[12px]">Esc</span>
         </div>
 
-        {/* Scope switch — Files keeps its exact behavior; Notes searches
-            note content. Same pill language as the rest of the app. */}
-        <div className="border-border/60 flex shrink-0 items-center gap-1 border-b px-2.5 py-1.5">
+        {/* Scope switch — the preselected scope follows the page. */}
+        <div className="flex shrink-0 gap-1 px-3 pt-2 pb-1 text-[13px]">
           {(
             [
-              ['files', 'Files'],
               ['notes', 'Notes'],
+              ['files', 'Files'],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -337,10 +400,10 @@ export function NotesSearch() {
                 setActiveIndex(0)
               }}
               className={cn(
-                'flex h-7 items-center rounded-md px-2.5 text-[12px] font-medium transition-colors',
+                'rounded-md px-2.5 py-1 font-medium transition-colors',
                 scope === value
-                  ? 'bg-accent/60 text-foreground'
-                  : 'text-muted-foreground/70 hover:text-foreground'
+                  ? 'bg-active-surface text-ink'
+                  : 'text-muted-foreground hover:text-ink'
               )}
             >
               {label}
@@ -348,15 +411,15 @@ export function NotesSearch() {
           ))}
         </div>
 
-        <div ref={listRef} className="max-h-[320px] overflow-y-auto p-1.5">
+        <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-1.5">
           {scope === 'files' ? (
             isLoading ? (
-              <div className="text-muted-foreground/60 flex items-center justify-center gap-2 py-8 text-[13px]">
+              <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-[13px]">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Indexing your vault...
               </div>
             ) : rows.length === 0 ? (
-              <div className="text-muted-foreground/70 py-8 text-center text-[13px]">
+              <div className="text-muted-foreground py-8 text-center text-[13px]">
                 {isSuggestionMode && allItems.length === 0
                   ? 'Your vault is empty — upload files to get started'
                   : isSuggestionMode
@@ -366,22 +429,19 @@ export function NotesSearch() {
             ) : (
               <>
                 {isSuggestionMode && suggestions.label && (
-                  <div className="text-muted-foreground/50 flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase">
-                    <HeaderIcon className="h-3 w-3" />
+                  <div className="text-muted-foreground flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium">
+                    <HeaderIcon className="h-3.5 w-3.5" />
                     {suggestions.label}
                   </div>
                 )}
                 {filteredFolders.length > 0 && !isSuggestionMode && (
-                  <div className="text-muted-foreground/50 px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase">
+                  <div className="text-muted-foreground px-3 py-1.5 text-[11.5px] font-medium">
                     Folders
                   </div>
                 )}
                 {filteredFolders.map((item) => renderFileRow(item))}
-                {filteredFolders.length > 0 && filteredPlainFiles.length > 0 && !isSuggestionMode && (
-                  <div className="bg-border/60 my-1.5 h-px" />
-                )}
                 {filteredPlainFiles.length > 0 && !isSuggestionMode && (
-                  <div className="text-muted-foreground/50 px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase">
+                  <div className="text-muted-foreground px-3 py-1.5 text-[11.5px] font-medium">
                     Files
                   </div>
                 )}
@@ -389,7 +449,7 @@ export function NotesSearch() {
               </>
             )
           ) : rows.length === 0 ? (
-            <div className="text-muted-foreground/70 py-8 text-center text-[13px]">
+            <div className="text-muted-foreground py-8 text-center text-[13px]">
               {isSuggestionMode
                 ? notes.filter((note) => !note.trashed).length === 0
                   ? 'No notes yet — create one to get started'
@@ -398,31 +458,36 @@ export function NotesSearch() {
             </div>
           ) : (
             <>
-              <div className="text-muted-foreground/50 px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase">
-                {isSuggestionMode ? 'Recent notes' : 'Notes'}
-              </div>
+              {actions.length > 0 && (
+                <div className="text-muted-foreground px-3 py-1.5 text-[11.5px] font-medium">
+                  Actions
+                </div>
+              )}
+              {actions.map((row, index) => renderActionRow(row, index))}
+              {rows.some((row) => row.kind === 'note') && (
+                <div className="text-muted-foreground px-3 py-1.5 text-[11.5px] font-medium">
+                  {isSuggestionMode ? 'Recent' : 'Notes'}
+                </div>
+              )}
               {rows.map((row, index) =>
-                row.kind === 'note' ? renderNoteRow(row.hit, index) : null
+                row.kind === 'note'
+                  ? renderNoteRow(row.hit, index)
+                  : null
               )}
             </>
           )}
         </div>
 
-        <div className="border-border/60 text-muted-foreground/60 flex items-center gap-4 border-t px-4 py-2 text-[11px]">
-          <span className="flex items-center gap-1">
-            <kbd className="border-border/60 bg-muted rounded border px-1 text-[10px]">↑↓</kbd>
-            Navigate
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="border-border/60 bg-muted rounded border px-1 text-[10px]">↵</kbd>
-            Open
-          </span>
-          <span className="ml-auto flex items-center gap-1">
-            <kbd className="border-border/60 bg-muted rounded border px-1 text-[10px]">Esc</kbd>
-            Close
-          </span>
+        <div className="border-border/60 text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-[12px]">
+          <span>↑↓ move</span>
+          <span>↵ open</span>
+          <span className="ml-auto">Esc close</span>
         </div>
       </div>
     </div>
   )
+}
+
+function recencyOf(noteId: string, notes: { id: string; updatedAt: string }[]): string {
+  return notes.find((note) => note.id === noteId)?.updatedAt ?? ''
 }

@@ -1,104 +1,77 @@
-import {
-  ChevronLeft as ChevronLeftIcon,
-  Maximize2,
-  MoreHorizontal,
-  Palette,
-  PanelLeft,
-  Star,
-} from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Lock, MoreHorizontal, PanelLeft, Pin, Plus, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { flushNotes, useNotesStore } from '../../store/notesStore'
-import { countWords } from '../../utils/document'
 import { NoteActionsMenu } from './NoteActionsMenu'
-import type { NoteRecord, NoteView } from '../../types'
+import type { NoteRecord } from '../../types'
 
+/** The note header — the one bar above the editor.
+ *
+ * Always visible: the encryption lock, the breadcrumb, the save state,
+ * the pin and the ⋯ menu. When the tree sidebar is collapsed the three
+ * navigation buttons (sidebar, search, new note) take the left edge. The
+ * save state degrades honestly: Saving…, Not saved · Retry (clickable),
+ * and Offline · kept on this device while the browser is offline. */
 export function NoteHeader({
   note,
-  view,
   focusMode,
   isMobile,
   onExitMobileEditor,
   onOpenStyle,
   onExpandSidebar,
+  onSearch,
+  onCreateNote,
 }: {
   note: NoteRecord
-  view: NoteView
   focusMode: boolean
   isMobile: boolean
   onExitMobileEditor: () => void
   onOpenStyle: () => void
   /** Shown when the tree sidebar is collapsed. */
   onExpandSidebar?: () => void
+  /** Opens the ⌘K search dialog (collapsed-sidebar variant). */
+  onSearch: () => void
+  /** Creates a note (collapsed-sidebar variant). */
+  onCreateNote: () => void
 }) {
   const saveStatus = useNotesStore((state) => state.saveStatus)
-  const setFocusMode = useNotesStore((state) => state.setFocusMode)
-  const toggleStar = useNotesStore((state) => state.toggleStar)
-  const words = countWords(note.plainText)
+  const notes = useNotesStore((state) => state.notes)
+  const [offline, setOffline] = useState(!navigator.onLine)
 
-  // Focus mode keeps its exit bar on EVERY kind: the “‹ Exit focus · esc”
-  // pill is the one guaranteed way out (Escape works too), so fullscreen
-  // can never become a trap. The page-style (theme) button sits right on
-  // the bar — changing the look of the page should not need leaving
-  // fullscreen first.
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine)
+    window.addEventListener('online', sync)
+    window.addEventListener('offline', sync)
+    return () => {
+      window.removeEventListener('online', sync)
+      window.removeEventListener('offline', sync)
+    }
+  }, [])
+
+  const crumbs = useMemo(() => noteCrumbs(note, notes), [note, notes])
+
   if (focusMode) {
     return (
-      <header className="border-border/60 flex h-12 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
-        <button
-          type="button"
-          className="border-border/70 bg-card text-foreground hover:bg-accent flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] font-medium shadow-xs transition-colors duration-150"
-          onClick={() => setFocusMode(false)}
-        >
-          <ChevronLeftIcon className="text-muted-foreground h-3.5 w-3.5" />
-          Exit focus
-          <kbd className="note-kbd">esc</kbd>
-        </button>
-        <span className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            className="note-lite-hbtn"
-            aria-label="Page style"
-            title="Change page style"
-            onClick={onOpenStyle}
-          >
-            <Palette className="h-[16px] w-[16px]" strokeWidth={1.6} />
-          </button>
-          <span className="text-muted-foreground text-[12px]">{words.words} words</span>
-        </span>
+      <header className="note-hint-bar" aria-hidden="true">
+        <span>Header and sidebar hidden · Esc to exit</span>
       </header>
     )
   }
 
-  // Mobile editor back-header (E-Mobile sheet): ‹ Notes · Saved · ⋯.
   if (isMobile) {
     return (
       <header className="note-mobile-edithead">
         <button type="button" className="note-mobile-back" onClick={onExitMobileEditor}>
-          <ChevronLeft />
+          <MobileChevron />
           Notes
         </button>
-        {saveStatus === 'saved' ? (
-          <span className="note-mobile-saved">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.25}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-            Saved
-          </span>
-        ) : (
-          <span className="note-mobile-saved" style={{ color: 'hsl(var(--muted-foreground))' }}>
-            {saveStatus === 'saving' ? 'Saving…' : 'Not saved'}
-          </span>
-        )}
-        <NoteActionsMenu note={note} view={view} onOpenStyle={onOpenStyle} className="note-mobile-more" label="More actions">
+        <SaveState saveStatus={saveStatus} offline={offline} />
+        <NoteActionsMenu
+          note={note}
+          onOpenStyle={onOpenStyle}
+          className="note-mobile-more"
+          label="More actions"
+        >
           <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
         </NoteActionsMenu>
       </header>
@@ -106,67 +79,105 @@ export function NoteHeader({
   }
 
   return (
-    <header className="note-lite-header">
-      {onExpandSidebar && (
-        <button
-          type="button"
-          className="note-lite-hbtn"
-          aria-label="Expand sidebar"
-          title="Expand sidebar"
-          onClick={onExpandSidebar}
-        >
-          <PanelLeft className="h-[17px] w-[17px]" strokeWidth={1.6} />
-        </button>
+    <header className="note-editor-head">
+      {onExpandSidebar ? (
+        <>
+          <HeaderButton label="Open sidebar" onClick={onExpandSidebar}>
+            <PanelLeft className="h-4 w-4" strokeWidth={1.6} />
+          </HeaderButton>
+          <HeaderButton label="Search" onClick={onSearch}>
+            <Search className="h-4 w-4" strokeWidth={1.6} />
+          </HeaderButton>
+          <HeaderButton label="New note" onClick={onCreateNote}>
+            <Plus className="h-4 w-4" strokeWidth={1.6} />
+          </HeaderButton>
+        </>
+      ) : (
+        <span className="note-lock-badge" title="End-to-end encrypted">
+          <Lock className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+        </span>
       )}
-      <span
-        className={cn(
-          'note-lite-savedot',
-          saveStatus === 'saving' && 'is-saving',
-          saveStatus === 'error' && 'is-error'
-        )}
-        title={saveStatus === 'saved' ? 'Saved' : saveStatus}
-      />
-      <button
-        type="button"
-        className={cn('note-lite-hbtn', note.starred && 'is-star')}
-        aria-label={note.starred ? 'Unstar note' : 'Star note'}
-        title={note.starred ? 'Unstar note' : 'Star note'}
-        onClick={() => toggleStar(note.id)}
-      >
-        <Star
-          className={cn('h-[17px] w-[17px]', note.starred && 'fill-current')}
-          strokeWidth={1.6}
-        />
-      </button>
-      <button
-        type="button"
-        className="note-lite-hbtn"
-        aria-label="Page style"
-        title="Change page style"
-        onClick={onOpenStyle}
-      >
-        <Palette className="h-[17px] w-[17px]" strokeWidth={1.6} />
-      </button>
-      <button
-        type="button"
-        className="note-lite-hbtn"
-        aria-label="Focus mode"
-        title="Focus mode"
-        onClick={() => setFocusMode(true)}
-      >
-        <Maximize2 className="h-[17px] w-[17px]" strokeWidth={1.6} />
-      </button>
-      <NoteActionsMenu note={note} view={view} onOpenStyle={onOpenStyle} />
+
+      <nav className="note-crumb" aria-label="Note path">
+        {crumbs.map((crumb) => (
+          <span key={crumb.id} className="note-crumb-step">
+            {crumb.label}
+            <span className="note-crumb-sep" aria-hidden="true">
+              /
+            </span>
+          </span>
+        ))}
+        <span className="note-crumb-current">{note.title || 'Untitled'}</span>
+      </nav>
+
+      <SaveState saveStatus={saveStatus} offline={offline} />
+
+      <PinButton noteId={note.id} />
+
+      <NoteActionsMenu note={note} onOpenStyle={onOpenStyle} />
     </header>
   )
 }
 
-/** Re-exported for the workspace: retry the pending save. */
-export function retrySave() {
-  void flushNotes()
+function SaveState({ saveStatus, offline }: { saveStatus: string; offline: boolean }) {
+  if (offline) {
+    return (
+      <span className="note-hsave is-offline">Offline · kept on this device</span>
+    )
+  }
+  if (saveStatus === 'saving') {
+    return <span className="note-hsave">Saving…</span>
+  }
+  if (saveStatus === 'error') {
+    return (
+      <button type="button" className="note-hsave is-error" onClick={() => void flushNotes()}>
+        Not saved · Retry
+      </button>
+    )
+  }
+  return <span className="note-hsave">Saved</span>
 }
 
-function ChevronLeft() {
+function PinButton({ noteId }: { noteId: string }) {
+  const pinned = useNotesStore((state) => state.notes.find((n) => n.id === noteId)?.pinned)
+  const togglePin = useNotesStore((state) => state.togglePin)
+  return (
+    <button
+      type="button"
+      className={cn('note-editor-hbtn', pinned && 'is-pinned')}
+      aria-label={pinned ? 'Unpin note' : 'Pin note'}
+      aria-pressed={pinned}
+      title={pinned ? 'Unpin note' : 'Pin note'}
+      onClick={() => togglePin(noteId)}
+    >
+      <Pin className={cn('h-4 w-4', pinned && 'fill-current')} strokeWidth={1.8} />
+    </button>
+  )
+}
+
+function HeaderButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="note-editor-hbtn"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+function MobileChevron() {
   return (
     <svg
       width="20"
@@ -182,4 +193,27 @@ function ChevronLeft() {
       <path d="m15 18-6-6 6-6" />
     </svg>
   )
+}
+
+/** Breadcrumb steps above the current note: root … immediate parent.
+ * Deep chains compress to `root / … / parent`, shallow ones show every
+ * step; the current note itself renders after the steps. */
+function noteCrumbs(note: NoteRecord, notes: NoteRecord[]): { id: string; label: string }[] {
+  const byId = new Map(notes.map((n) => [n.id, n]))
+  const chain: NoteRecord[] = []
+  let cursor = note.parentNoteId ? byId.get(note.parentNoteId) : undefined
+  while (cursor && chain.length < 8) {
+    chain.unshift(cursor)
+    cursor = cursor.parentNoteId ? byId.get(cursor.parentNoteId) : undefined
+  }
+  if (chain.length <= 2) {
+    return chain.map((n) => ({ id: n.id, label: n.title || 'Untitled' }))
+  }
+  const steps = [
+    { id: chain[0].id, label: chain[0].title || 'Untitled' },
+    { id: 'ellipsis', label: '…' },
+  ]
+  const parent = chain[chain.length - 1]
+  steps.push({ id: parent.id, label: parent.title || 'Untitled' })
+  return steps
 }

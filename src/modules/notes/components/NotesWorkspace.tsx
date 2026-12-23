@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Image as ImageIcon, Lightbulb, Smile, Trash2, X } from 'lucide-react'
+import { Image as ImageIcon, Smile, Tag as TagIcon, X } from 'lucide-react'
 import { ROUTES } from '@/lib/constants'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/stores/uiStore'
@@ -27,7 +27,6 @@ import {
   NotepadTray,
   PlayfulDock,
   WriterDock,
-  WriterTopStrip,
 } from './kinds/NoteKindChrome'
 import { NoteCover } from './NoteCover'
 import { NoteCoverPicker } from './NoteCoverPicker'
@@ -41,10 +40,6 @@ import type { NoteRecord } from '../types'
 
 /** Kinds that frame the title inside a cover-style card. */
 const CARD_KINDS = ['playful'] as const
-
-const KIND_FALLBACK_ICON: Partial<Record<string, typeof Lightbulb>> = {
-  playful: Lightbulb,
-}
 
 export function NotesWorkspace() {
   const navigate = useNavigate()
@@ -179,16 +174,14 @@ function NoteScreen({
 }) {
   const kind = note.pageStyle.kind
   const isCardKind = (CARD_KINDS as readonly string[]).includes(kind)
-  /* The header owns the exit bar for focus mode, the MOBILE edit header
-     (‹ Notes · Saved · ⋯ — the E-Mobile sheet) and the desktop lite bar;
-     only the writer kind replaces it with its own strip on desktop. */
-  const showLiteHeader = focusMode || isMobile || kind !== 'writer'
-  const FallbackIcon = KIND_FALLBACK_ICON[kind] ?? null
+  /* Every kind shares the one editor header — including writer, whose
+     corner strip is gone now that style and focus live in the ⋯ menu. */
 
   /* Emoji icon picking (page icon) — one shared popover, anchored to the
      tile. No window.prompt anywhere in the module. */
   const [iconPicker, setIconPicker] = useState(false)
   const iconAnchorRef = useRef<HTMLElement | null>(null)
+  const tagInputRef = useRef<HTMLInputElement>(null)
   const pickIcon = (element: HTMLElement | null) => {
     iconAnchorRef.current = element
     setIconPicker(true)
@@ -197,12 +190,12 @@ function NoteScreen({
 
   const removeCover = () => useNotesStore.getState().setPageStyle(note.id, { cover: null })
 
-  /* Notion's quiet "Add icon · Add cover" row above the title. A set cover
-     ALSO gets an always-visible "Remove banner" here — the hover pair only
-     appears under a pointer, and touch needed a way to remove. */
-  const showPageActions = !focusMode && kind !== 'writer' && kind !== 'notepad'
+  /* Notion's quiet hover row over the title: Add icon · Add cover ·
+     Add tag. It appears only while the pointer is over the title block;
+     a set cover keeps its own Change/Remove controls instead. */
+  const showPageActions = !focusMode && kind !== 'notepad'
   const pageActions = showPageActions ? (
-    <div className="note-page-actions">
+    <div className="note-hover-actions">
       {!note.icon && (
         <button
           type="button"
@@ -213,15 +206,20 @@ function NoteScreen({
           Add icon
         </button>
       )}
-      {!note.pageStyle.cover ? (
+      {!note.pageStyle.cover && (
         <button type="button" className="note-page-action" onClick={() => setCoverOpen(true)}>
           <ImageIcon className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
           Add cover
         </button>
-      ) : (
-        <button type="button" className="note-page-action is-quiet" onClick={removeCover}>
-          <Trash2 className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-          Remove banner
+      )}
+      {kind !== 'writer' && (
+        <button
+          type="button"
+          className="note-page-action"
+          onClick={() => tagInputRef.current?.focus()}
+        >
+          <TagIcon className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+          Add tag
         </button>
       )}
     </div>
@@ -238,10 +236,7 @@ function NoteScreen({
         if (event.key === 'Enter' || event.key === ' ') pickIcon(event.currentTarget)
       }}
     >
-      {note.icon ??
-        (FallbackIcon ? (
-          <FallbackIcon className="h-[26px] w-[26px]" strokeWidth={1.6} aria-hidden="true" />
-        ) : null)}
+      {note.icon ?? null}
     </div>
   ) : (
     <span
@@ -254,12 +249,7 @@ function NoteScreen({
         if (event.key === 'Enter' || event.key === ' ') pickIcon(event.currentTarget)
       }}
     >
-      {note.icon ??
-        (FallbackIcon ? (
-          <FallbackIcon className="h-6 w-6" strokeWidth={1.6} aria-hidden="true" />
-        ) : (
-          '•'
-        ))}
+      {note.icon ?? '•'}
     </span>
   )
 
@@ -295,6 +285,7 @@ function NoteScreen({
           tags={note.tags}
           onChange={(tags) => useNotesStore.getState().setTags(note.id, tags)}
           onOpen={onOpenTag}
+          inputRef={tagInputRef}
         />
       )}
     </>
@@ -340,17 +331,18 @@ function NoteScreen({
 
   return (
     <>
-      {showLiteHeader && (
-        <NoteHeader
-          note={note}
-          view="all"
-          focusMode={focusMode}
-          isMobile={isMobile}
-          onExitMobileEditor={onExitMobileEditor}
-          onOpenStyle={() => setStyleOpen(true)}
-          onExpandSidebar={onExpandSidebar}
-        />
-      )}
+      <NoteHeader
+        note={note}
+        focusMode={focusMode}
+        isMobile={isMobile}
+        onExitMobileEditor={onExitMobileEditor}
+        onOpenStyle={() => setStyleOpen(true)}
+        onExpandSidebar={onExpandSidebar}
+        onSearch={() => useUIStore.getState().setSearchOpen(true)}
+        onCreateNote={() => {
+          useNotesStore.getState().createNote()
+        }}
+      />
       {children}
       <NoteEditorProvider
         noteId={note.id}
@@ -358,15 +350,6 @@ function NoteScreen({
         onChange={(id, content) => useNotesStore.getState().setContent(id, content)}
       >
         <div className="note-canvas min-h-0 flex-1 overflow-y-auto" {...canvasAttrs}>
-          {/* Desktop only: on phones the mobile edit header (‹ Notes ·
-              Saved · ⋯) owns the top edge, and a second floating strip
-              would overlap it. Palette = style sheet, maximize = the same
-              focus mode every other mode has; leaving focus never resets
-              the kind (that is what the style sheet is for). */}
-          {kind === 'writer' && !focusMode && !isMobile && (
-            <WriterTopStrip onOpenStyle={() => setStyleOpen(true)} />
-          )}
-
           {coverBlock}
 
           {isCardKind ? (
@@ -433,15 +416,18 @@ function NoteScreen({
               {kind !== 'writer' && (
                 <div className="note-lite-titleblock">
                   {titleBlock}
+                  {pageActions}
                   <TitleInput note={note} />
                 </div>
               )}
+              {kind === 'writer' && <p className="note-writer-date">{formatDate(note.updatedAt)}</p>}
               {kind === 'writer' && (
-                <p className="note-writer-date">{formatDate(note.updatedAt)}</p>
+                <div className="note-lite-titleblock is-writer">
+                  {pageActions}
+                  <TitleInput note={note} />
+                </div>
               )}
-              {kind === 'writer' && <TitleInput note={note} />}
               {metaRow}
-              {pageActions}
               <NoteEditorSurface />
               {/* The dock + word count sit IN FLOW at the end of the
                   writer column (desktop): they overlay nothing — the old
@@ -466,16 +452,12 @@ function NoteScreen({
           {kind === 'notepad' && !isMobile && <NotepadTray note={note} />}
           {kind === 'playful' && !isMobile && <PlayfulDock note={note} />}
 
-          {/* Page style — from the palette icon ON THE TOP BAR (every
-              kind's lite header now), the writer's top-corner palette, or
-              the top-right menu; the cover sheet is separate and opens
-              from every cover control. */}
+          {/* Page style — opened only from the ⋯ menu. The cover sheet is
+              separate and opens from every cover control. */}
           <NotePageStyleMenu
             noteId={note.id}
             open={styleOpen}
             onClose={() => setStyleOpen(false)}
-            onPickIcon={(element) => pickIcon(element)}
-            onOpenCover={() => setCoverOpen(true)}
           />
           {/*Cover sheet — Add cover / Change cover / upload / remove. */}
           <NoteCoverPicker noteId={note.id} open={coverOpen} onClose={() => setCoverOpen(false)} />

@@ -48,6 +48,9 @@ export function NotesFirstRun({
           </button>
         ))}
       </div>
+      <p className="text-blue-ink mt-[22px] cursor-default text-[13px] font-medium">
+        Import Markdown, Notion or Evernote
+      </p>
     </div>
   )
 }
@@ -63,7 +66,7 @@ export function NotesNoSelection({
   const live = sortNotesByDisplay(notes.filter((note) => !note.trashed))
   const recent = live.slice(0, 5)
   const starters = NOTE_TEMPLATES.filter((template) =>
-    ['meeting', 'todo', 'project', 'playful'].includes(template.id)
+    ['meeting', 'todo', 'project'].includes(template.id)
   )
 
   return (

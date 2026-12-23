@@ -77,8 +77,8 @@ export function Sidebar() {
       <aside
         id="app-sidebar"
         className={cn(
-          'bg-sidebar shadow-card - duration - [180ms] ease - out fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(85vw,var(--sidebar-expanded-width))] shrink-0 transform flex-col overflow-hidden px-2.5 pt-3.5 pb-3 transition duration-250 lg:transition-[width,transform] lg:duration-250 lg:ease-out',
-          'lg:relative lg:inset-auto lg:z-40 lg:h-full lg:translate-x-0 lg:transition-[width]',
+          'bg-sidebar shadow-card fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(85vw,var(--sidebar-expanded-width))] shrink-0 transform flex-col overflow-hidden px-2.5 pt-3.5 pb-3 transition-transform duration-250 ease-out lg:transition-[width] lg:duration-250',
+          'lg:relative lg:inset-auto lg:z-40 lg:h-full lg:translate-x-0',
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
           'lg:w-(--sidebar-current-width)'
         )}
