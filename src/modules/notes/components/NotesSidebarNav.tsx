@@ -638,27 +638,6 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
           <span className="nsb-kbd">⌘N</span>
         </button>
 
-        <div className="nsb-search">
-          <Search className="nsb-search-icon" strokeWidth={1.6} aria-hidden="true" />
-          <input
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="Search notes…"
-            aria-label="Search notes"
-            spellCheck={false}
-          />
-          {filter && (
-            <button
-              type="button"
-              className="nsb-search-clear"
-              aria-label="Clear search"
-              onClick={() => setFilter('')}
-            >
-              ×
-            </button>
-          )}
-        </div>
-
         {pinned.length > 0 && (
           <>
             <div className="nsb-label">Pinned</div>
@@ -722,7 +701,11 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
                     <span className="min-w-0 flex-1 text-left">{option.label}</span>
                     <span className="nsb-viewcount">{counts[option.id]}</span>
                     {current && (
-                      <Check className="nsb-viewcheck h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                      <Check
+                        className="nsb-viewcheck h-3.5 w-3.5"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
                     )}
                   </button>
                 )
