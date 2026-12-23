@@ -345,7 +345,7 @@ function ColumnsViewComponent({
   /** Re-lays the block to `count` columns: tail columns merge, new ones start empty. */
   const chooseCount = (count: number) => {
     setMenuOpen(false)
-    /* Re-picking the count you already have is a NO-OP — it used to
+    /* Re-picking the count you already have is a NO-OP — a rebuild would
        re-equalize and silently throw away hand-resized widths. The
        distribute button owns "make them equal" now. */
     if (count === childCount) return
@@ -383,7 +383,7 @@ function ColumnsViewComponent({
   const chromeVisible = !touchUI && (hovered || selected || pinned || menuOpen) && dragRule === null
 
   /* Space-separated conditional classes — the block, the dragged seam and
-     the active menu row ALL used to concatenate (`note-col-blockis-dragging`)
+     the active menu row must never concatenate (`note-col-blockis-dragging`)
      so none of the is-* CSS ever applied: mid-drag the dragged seam itself
      went opacity:0 with the rest (line + pill vanished while the tooltip
      stayed), and the menu never marked the current count. */

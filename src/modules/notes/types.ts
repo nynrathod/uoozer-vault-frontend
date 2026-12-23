@@ -29,11 +29,11 @@ export type PageTextSize = 'small' | 'default' | 'large'
 export type PageWidth = 'normal' | 'medium' | 'full'
 
 /**
- * Page modes. Journal, safe and capsule were removed; any stored record
- * still carrying one of those kinds migrates back to `paper` on load
+ * Page modes. Journal, safe, capsule and playful were removed; any stored
+ * record still carrying one of those kinds migrates back to `paper` on load
  * (see coercePageStyle in validation.ts), so old notes keep opening.
  */
-export type NoteKind = 'paper' | 'writer' | 'notepad' | 'playful'
+export type NoteKind = 'paper' | 'writer' | 'notepad'
 
 export interface PageStyle {
   /** Which note screen this page presents (paper is the default editor). */

@@ -6,6 +6,7 @@ import { templateStarterDocument } from '../data/seedNotes'
 import { localNoteRepository } from '../services/localNoteRepository'
 import type { NotesRepository } from '../services/noteRepository'
 import { plainTextFromDoc, visibleNotes } from '../utils/document'
+import { kindBaseStyle, kindLocksTypography } from '../data/pageStyles'
 import {
   DEFAULT_PAGE_STYLE,
   type NoteKind,
@@ -15,7 +16,6 @@ import {
   type PageStyle,
   type SaveStatus,
 } from '../types'
-import { kindBaseStyle, kindLocksTypography } from '../data/pageStyles'
 
 /* ============================================================================
  * NOTES STORE — the module's single state tree.
@@ -54,8 +54,8 @@ interface NotesState {
   setContent: (id: string, content: JSONContent) => void
   toggleStar: (id: string) => void
   togglePin: (id: string) => void
-  setNoteKind: (id: string, kind: NoteKind) => void
   setPageStyle: (id: string, patch: Partial<PageStyle>) => void
+  setNoteKind: (id: string, kind: NoteKind) => void
   trashNote: (id: string, view: NoteView) => void
   restoreNote: (id: string) => void
   deleteForever: (id: string) => void
@@ -382,29 +382,6 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     schedulePersist()
   },
 
-  setNoteKind: (id, kind) => {
-    const state = get()
-    set(
-      markDirty(state.notes, id, state.dirtyIds, (note) => ({
-        ...note,
-        // Kind defaults fill the gaps; explicit user choices survive —
-        // EXCEPT font/text size on modes whose design fixes them: those
-        // always land on the kind's own typography so a locked mode can
-        // never open with a stale Sans/Mono choice from the last mode.
-        pageStyle: {
-          ...kindBaseStyle(kind),
-          ...note.pageStyle,
-          kind,
-          ...(kindLocksTypography(kind)
-            ? { font: kindBaseStyle(kind).font, textSize: kindBaseStyle(kind).textSize }
-            : {}),
-        },
-        updatedAt: new Date().toISOString(),
-      }))
-    )
-    schedulePersist()
-  },
-
   setTitle: (id, title) => {
     const state = get()
     set(
@@ -481,6 +458,25 @@ export const useNotesStore = create<NotesState>((set, get) => ({
       markDirty(state.notes, id, state.dirtyIds, (note) => ({
         ...note,
         pageStyle: { ...note.pageStyle, ...patch },
+        updatedAt: new Date().toISOString(),
+      }))
+    )
+    schedulePersist()
+  },
+
+  setNoteKind: (id, kind) => {
+    const state = get()
+    set(
+      markDirty(state.notes, id, state.dirtyIds, (note) => ({
+        ...note,
+        pageStyle: {
+          ...kindBaseStyle(kind),
+          ...note.pageStyle,
+          kind,
+          ...(kindLocksTypography(kind)
+            ? { font: kindBaseStyle(kind).font, textSize: kindBaseStyle(kind).textSize }
+            : {}),
+        },
         updatedAt: new Date().toISOString(),
       }))
     )

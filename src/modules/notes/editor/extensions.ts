@@ -127,7 +127,7 @@ const VaultAssetWatch = Extension.create({
 /* ── Whole-module selection on mouse drags ────────────────────────────────
  *
  * A mouse drag that ENTERS a module from outside (from the text above into
- * a columns block, out of a table into the text below, …) used to leave a
+ * a columns block, out of a table into the text below, …) must never leave a
  * text selection clipped at the module's edge — deleting then removed part
  * of the module and stranded an empty shell. This watcher runs only on
  * POINTER-driven selection changes (ProseMirror tags them with the
@@ -464,7 +464,7 @@ function registerModules() {
         run: (editor) => insertBookmark(editor),
       },
       /* Embed stays REGISTERED above (existing embeds keep rendering) but
-         is no longer offered in the slash menu. */
+         stays out of the slash menu. */
     ],
   })
 

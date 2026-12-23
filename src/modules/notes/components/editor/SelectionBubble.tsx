@@ -72,8 +72,8 @@ export function SelectionBubble() {
   /* Mirror of `openPop` read inside the selection-tracking effect (which
      binds its listeners once): while ANY sub-palette is open the bubble
      must never hide — the link input takes focus from the editor, and the
-     blur → hide → unmount used to kill the pop before a URL could be
-     typed (the "toolbar link is broken" bug). */
+     blur → hide → unmount must never kill the pop before a URL is
+     typed. */
   const openPopRef = useRef<BubblePop | null>(null)
   openPopRef.current = openPop
 
@@ -155,7 +155,7 @@ export function SelectionBubble() {
       }
       // ANY other text selection shows the bubble — single blocks, ranges
       // spanning several blocks, and text inside table cells alike. The old
-      // code used to hide for multi-block ranges, which read as “the
+      // code hides for multi-block ranges, which would read as “the
       // toolbar only works sometimes”.
       try {
         const start = view.coordsAtPos(from)
@@ -172,7 +172,7 @@ export function SelectionBubble() {
       // the palette (link input) owns the focus, and React mounts it in a
       // blur-before-focus window where activeElement is still body for a
       // frame, so a contains()-check there would kill the palette before a
-      // URL can be typed (the old “toolbar link is broken” bug). The
+      // URL can be typed. The
       // palette's own dismissal paths (outside mousedown, Escape, apply)
       // handle closing it — and each of them also resolves the anchor.
       if (openPopRef.current) return

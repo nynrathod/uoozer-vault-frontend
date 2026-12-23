@@ -466,7 +466,7 @@ export function BlockHandle() {
     if (!editor) return
     // Gutter controls are a mouse affordance: they need a fine pointer AND
     // hover. Touch/laptops-with-touch-screens that fail either check skip
-    // them (the + / ⠡ used to overlap the module body on mobile) — settings
+    // them (the + / ⠡ must never overlap the module body on mobile) — settings
     // move to a long-press menu below. Phone-width viewports are ALWAYS touch
     // here (some tablets with a paired pointer still report pointer:fine), so
     // the left-side + / drag never shows on mobile; reordering lives on the

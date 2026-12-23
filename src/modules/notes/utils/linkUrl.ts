@@ -2,7 +2,7 @@
  * LINK URL NORMALIZER — one matcher for every place a link is SAVED or
  * OPENED (bubble setLink, mobile format bar, click-to-open).
  *
- * The bug it kills: typing "example.com" stored an href WITHOUT a scheme,
+ * Typing "example.com" must store an href WITH a scheme,
  * and the DOM's `anchor.href` resolves that against the app origin — the
  * click opened "http://localhost:5173/example.com" ("localhost added to my
  * link"). With this helper the href always carries its real scheme, so the

@@ -288,7 +288,7 @@ export function NotesSearch() {
           itemRefs.current[itemIndex] = el
         }}
         className={cn(
-          'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+          'note-search-row',
           itemIndex === activeIndex ? 'bg-active-surface' : 'hover:bg-active-surface'
         )}
         onClick={() => handleSelectFile(item)}
@@ -314,7 +314,7 @@ export function NotesSearch() {
         itemRefs.current[index] = el
       }}
       className={cn(
-        'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+        'note-search-row',
         index === activeIndex ? 'bg-active-surface' : 'hover:bg-active-surface'
       )}
       onClick={() => openNote(hit)}
@@ -349,7 +349,7 @@ export function NotesSearch() {
           itemRefs.current[index] = el
         }}
         className={cn(
-          'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+          'note-search-row',
           index === activeIndex ? 'bg-active-surface' : 'hover:bg-active-surface'
         )}
         onClick={row.run}

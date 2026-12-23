@@ -32,7 +32,7 @@ export function shadeLabel(name: string | null | undefined): string {
  * “splittableMarks” list only while keepOnSplit is true, and its splitBlock
  * command re-applies splittable marks as stored marks in the new block —
  * that re-apply was exactly the “colors inherit into every new module”
- * bug. Bold/italic etc. are unaffected (their keepOnSplit stays true).
+ * risk. Bold/italic etc. are unaffected (their keepOnSplit stays true).
  */
 function createShadeMark(markName: string, className: string, dataAttr: string) {
   return Mark.create({

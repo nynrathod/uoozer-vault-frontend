@@ -55,7 +55,7 @@ function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
   const language = String(node.attrs.language || 'text')
 
   /* Close the language popover on outside interaction / Escape. The LANG
-     BUTTON itself counts as inside: its mousedown used to run this handler
+     BUTTON itself counts as inside: its mousedown runs this handler
      first (close) and its click second (toggle) — re-opening instantly, so
      the dropdown could never be closed from its own button. */
   useEffect(() => {
@@ -254,7 +254,7 @@ export const VaultCodeBlock = CodeBlockLowlight.extend({
 
   /* Ctrl/Cmd+A inside the block selects ONLY the code (first press). The
      default Mod-a maps to selectAll, which grabs the WHOLE note — so
-     “select all + delete” in a code block used to wipe the page. Here the
+     “select all + delete” in a code block must never wipe the page. Here the
      first press spans just this block's inner content (so Backspace deletes
      exactly the code); a second press, or one pressed outside a block,
      falls through to the editor-wide select-all. */

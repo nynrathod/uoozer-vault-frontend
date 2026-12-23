@@ -81,7 +81,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: [
-    // ─── FIX: redirect the broken relative import to the real file ─────────
+    // ─── Redirect libsodium-wrappers' relative import to the ESM build ────
     {
       name: 'fix-libsodium-wrappers',
       enforce: 'pre',
@@ -114,9 +114,19 @@ export default defineConfig({
     target: 'es2023',
     sourcemap: true,
     rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        preview: path.resolve(__dirname, 'preview.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            // The emoji catalog loads on first picker open — its own chunk,
+            // never on the page's critical path.
+            if (id.includes('emoji-picker-react')) {
+              return 'emoji-data'
+            }
+
             // Core React stuff
             if (
               id.includes('react') ||

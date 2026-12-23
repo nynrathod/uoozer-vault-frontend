@@ -104,7 +104,7 @@ export function NoteEditorProvider({
   const editorRef = useRef<Editor | null>(null)
   onChangeRef.current = onChange
   const extensions = useMemo(() => createNoteEditorExtensions(), [])
-  // Stored documents may contain block types the module no longer ships;
+  // Stored documents may contain block types outside this module's registry;
   // they are dropped/degraded before the schema ever sees them.
   const safeContent = useMemo(() => sanitizeDocumentContent(content), [content])
   /* The paste-as chooser state (bare URL pasted → choose once). */
@@ -122,7 +122,7 @@ export function NoteEditorProvider({
            click that ends a text selection does not. The href is taken
            from the raw ATTRIBUTE and normalized — the DOM's .href property
            resolves scheme-less values against the app origin (the
-           "localhost/" prefix bug); the attribute is what the user wrote. */
+           the attribute is what the user wrote. */
         handleDOMEvents: {
           click: (view, event) => {
             const target = event.target as Element | null
@@ -255,7 +255,7 @@ export function NoteEditorProvider({
  *
  * EMPTY-SPACE SELECTION: the content column is
  * centered, so the canvas keeps wide empty margins left and right — and
- * clicking them used to do NOTHING (no caret, no selection dissolve).
+ * clicking them places a caret and dissolves the selection.
  * Now a mousedown on the canvas's empty space (outside the editor body
  * and outside every piece of chrome) places the caret at the nearest text
  * position via ProseMirror's own hit-testing, focuses the editor, and as

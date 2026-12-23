@@ -453,7 +453,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     if (tr.docChanged) editor.view.dispatch(tr)
   }, [editor, tablePos, bodyRows])
 
-  /* ── the <colgroup> — THE resize fix ────────────────────────────────────
+  /* ── the <colgroup> — this view owns it ────────────────────────────────
      prosemirror-tables' columnResizing reaches the colgroup through
      `tableEl.firstChild`. The renderer appends its <tbody> (the contentDOM)
      into our <table>, so without this view's colgroup the plugin would

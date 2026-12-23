@@ -1,8 +1,30 @@
+/* ============================================================================
+   NOTES MODULE STYLESHEET
+   ----------------------------------------------------------------------------
+   Styling policy for this module (keep it true for every change):
+
+   1. Tailwind first. A rule that can live as utility classes in the TSX
+      (flex, spacing, type scale, hover colors) belongs there — the design
+      tokens in src/index.css power the utilities, so utility classes are
+      never "hardcoded".
+   2. Custom CSS only where utilities cannot express the design:
+      · ProseMirror / Tiptap content (selector-driven, attribute-driven),
+      · the canvas system (data-background / data-font / data-kind hooks),
+      · hover-gated chrome, scrollbars, keyframes, print and reduced motion.
+   3. Reusable groups live in §2 and src/index.css @layer components — pick
+      an existing class before repeating a utility stack, and add a group
+      when the same stack appears three times or more. When a §2 rule can
+      be plain utilities in the TSX (no states, no pseudo-elements), move
+      it there and delete the rule — the file only keeps what utilities
+      cannot express.
+   4. Comments describe the design the rule implements — never the change
+      that introduced it.
+   ==========================================================================*/
+
 /* taskList content box: collapse (the <li>s are the layout).
    The CODE block content box is deliberately NOT collapsed: display:contents
-   removes the box the caret anchors to — the cursor rendered OUTSIDE the
-   block and keystrokes landed in the wrong place (the “code block is
-   broken” bug). A real block box with inherited font keeps the caret inside. */
+   removes the box the caret anchors to — a real block box with inherited
+   font keeps the caret inside the block. */
 .note-prosemirror ul[data-type='taskList'] > [data-node-view-content-react] {
   display: contents;
 }
@@ -959,8 +981,7 @@ body.note-table-dragging {
 }
 
 /* The seam between two tracks. The reveal model is Notion's:
-     · a RESTING block draws nothing — no fences around text it never
-       asked for (the old full-height blue line lived always-on)
+     · a RESTING block draws nothing — no fences around resting text
      · hovering the BLOCK draws every seam as a quiet 1px hairline
        (border token) — the resize affordance is finally DISCOVERABLE:
        you can see where the columns meet before you hunt for a handle
@@ -1236,17 +1257,17 @@ body.note-col-resizing {
 :root {
   --page-bg-default: hsl(var(--card));
   --page-ink-default: hsl(var(--foreground));
-  --page-bg-sand: #fbf6ec;
+  --page-bg-sand: #faf6ea;
   --page-ink-sand: #3b2f0b;
   --page-bg-mist: #f3f5f9;
   --page-ink-mist: #111827;
-  --page-bg-rose: #fdf1f4;
+  --page-bg-rose: #fdf0f3;
   --page-ink-rose: #4a1230;
   --page-bg-mint: #eef8f2;
   --page-ink-mint: #064e3b;
-  --page-bg-sky: #eef4fd;
+  --page-bg-sky: #eef3fe;
   --page-ink-sky: #1e3a8a;
-  --page-bg-lilac: #f4f1ff;
+  --page-bg-lilac: #f3f1fe;
   --page-ink-lilac: #3b2a7a;
   --page-bg-night: #0d1220;
   --page-ink-night: #f3f4f8;
@@ -1278,6 +1299,30 @@ body.note-col-resizing {
    them with plain utilities; tailwind-merge resolves conflicts.
    ============================================================================ */
 @layer components {
+  /* Row label — the flex child that carries a row's text: it takes the
+     remaining width, truncates, and stays left-aligned. */
+  .note-row-label {
+    @apply min-w-0 flex-1 truncate text-left;
+  }
+
+  /* Search result row — the 40px result/action row every Ctrl-⌘F hit
+     renders (Notes-Header-Menus Ctrl-K sheet). */
+  .note-search-row {
+    @apply flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors;
+  }
+
+  /* Header icon button — the lite header's 32px quiet square (pin, ⋯,
+     collapsed-sidebar nav). States ride is-pinned / is-more. */
+  .note-editor-hbtn {
+    @apply text-gray-ui hover:bg-accent hover:text-foreground flex h-8 w-8 flex-none items-center justify-center rounded-lg border-0 bg-transparent;
+    transition:
+      background var(--transition-fast),
+      color var(--transition-fast);
+  }
+  .note-editor-hbtn.is-pinned {
+    color: hsl(var(--warning));
+  }
+
   /* Quiet icon button — the most repeated control in the Notes UI.
      28px · radius 6 · ghost color · accent hover. */
   /* 32px variant for header / mobile actions. */
@@ -1309,6 +1354,55 @@ body.note-col-resizing {
     @apply text-muted-foreground/70 px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase;
   }
 
+  /* Menu sheet — the popover chrome every dropdown shares: 12px radius,
+     menu elevation, 6px padding (Notes-Header-Menus `.mn`). Compose with
+     positioning utilities; anchored menus also carry .note-pop. */
+  .note-menu-sheet {
+    border: 0;
+    border-radius: 12px;
+    background: hsl(var(--popover));
+    box-shadow: var(--shadow-menu);
+    padding: 6px;
+  }
+
+  /* Menu row — a quiet 32px row with a 10px inset and a 13.5px label
+     (Notes-Header-Menus `.mi`): the ⋯ menu, the style panel's Full width
+     and Reset rows, and the tag menu all render it. */
+  .note-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    font-size: 13.5px;
+    color: hsl(var(--foreground));
+    transition:
+      background var(--transition-fast),
+      color var(--transition-fast);
+  }
+  .note-menu-row:hover {
+    background: hsl(var(--accent));
+  }
+  .note-menu-row.is-muted {
+    color: hsl(var(--muted-foreground));
+  }
+  .note-menu-row.is-muted:hover {
+    color: hsl(var(--foreground));
+  }
+
+  /* Menu separator — the 1px hairline between a menu's sections. */
+  .note-menu-sep {
+    display: block;
+    height: 1px;
+    margin: 5px 8px;
+    background: hsl(var(--border) / 0.55);
+  }
 }
 
 /* ============================================================================
@@ -1322,13 +1416,6 @@ body.note-col-resizing {
   flex-direction: column;
   background: var(--page-bg-default, hsl(var(--background)));
   animation: fade-in 120ms ease-out;
-}
-/* The scroll fix: a column-flex item refuses to shrink below its content
-   (min-height:auto), so without this the section grew to the document's
-   full height inside the fixed overlay — the canvas never scrolled and
-   everything below the fold was unreachable. */
-.note-focus > .note-lite-main {
-  min-height: 0;
 }
 
 /* Toolbar buttons EVERYWHERE (media · columns · code · table menus):
@@ -1359,18 +1446,13 @@ body.note-col-resizing {
    §4 FLOATING SURFACES — popovers anchored to a trigger (menu elevation
    replaces borders entirely) ================================================= */
 /* The page-style panel is a TOP-LEVEL sheet: it renders in a PORTAL to
-   document.body (so no ancestor scroll/transform can clip it) and carries
-   BOTH classes — this two-class rule must out-rank `.note-pop` (which is
-   defined later in the file and would otherwise win the cascade, turning
-   the panel into an absolutely-positioned child of the canvas that opens
-   BELOW the fold — the "Change cover does nothing" bug).
+   document.body (so no ancestor scroll or transform can clip it) and
+   carries BOTH classes — the two-class selector keeps it ahead of
+   `.note-pop` in the cascade.
 
-   `left` is deliberately NOT set on `.note-pop`: a fixed left on the base
-   class used to fight every consumer's own horizontal anchor (the actions
-   menu's right-0, the style panel's right:16px — in LTR `left` wins
-   over-constrained boxes, so both were dragged to the screen's left edge).
-   Anchored dropdowns that need left alignment set their own left / rely on
-   their static position. */
+   `left` is deliberately NOT set on `.note-pop`: anchored dropdowns carry
+   their own horizontal alignment (the actions menu's right-0, the style
+   panel's right:16px), and a base-class left would override it. */
 .note-pop {
   position: absolute;
   top: calc(100% + 6px);
@@ -1384,115 +1466,87 @@ body.note-col-resizing {
   animation: scale-in 120ms ease-out;
 }
 
-/* ── Page style panel v2 — minimal, fast, one calm column ─────────────────
-   A 300px sheet: four compact mode cards, tight one-line rows, dot
-   swatches, segments, a reset. Escape, the close button and an outside
-   click all dismiss it. The component carries no inline styles — every
-   value lives here and rides the §1 page tokens, so light and dark stay
-   in sync automatically. */
+/* ── Page style panel — the sheet the ⋯ menu opens (Notes-Header-Menus) ────
+   264px, radius 12, menu elevation, one calm column of label + control.
+   Light and dark stay in sync through the §1 page tokens. */
 .note-style-panel {
   position: fixed;
   top: 52px;
   right: 16px;
-  padding: 4px 0 6px;
-  /* Above the focus-mode overlay (z 80): the palette button on the focus
-     bar opens this sheet directly, so it must render over fullscreen. */
   z-index: 90;
-  width: 280px;
+  width: 264px;
   max-height: calc(100vh - 72px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 0;
-  border-radius: 14px;
-  background: hsl(var(--popover));
-  box-shadow: var(--shadow-menu);
-  padding: 0;
   animation: scale-in 120ms ease-out;
 }
-/* Section headers (Notes-Pickers sheet `.h`): 12px / 500 / muted, each
-   starting its own ruled section. */
+/* Section labels — 11.5px / 500 / muted, each starting its own section. */
 .note-style-label {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 8px 16px 6px;
-  border-top: 1px solid hsl(var(--border) / 0.55);
-  font-size: 12px;
+  padding: 8px 10px 4px;
+  font-size: 11.5px;
   font-weight: 500;
   color: hsl(var(--muted-foreground));
 }
-.note-style-fixed {
-  margin-left: auto;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: hsl(var(--muted-foreground) / 0.9);
-}
 
+/* The segmented control — Font · Text size (`.seg`). */
 .note-style-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 28px;
+  display: flex;
+  margin: 0 4px;
+  padding: 3px;
   border-radius: 8px;
   background: hsl(var(--secondary));
-  padding: 2px;
 }
-.note-style-seg[data-disabled='true'] {
-  opacity: 0.75;
+/* The mode row — Paper · Writer · Notepad; taller than the value segments
+   so the three surface names read as the panel's primary choice. */
+.note-style-seg--wide {
+  padding: 3px;
+}
+.note-style-seg--wide .note-style-seg-btn {
+  height: 28px;
+}
+.note-style-seg.is-locked {
+  opacity: 0.7;
   pointer-events: none;
 }
 .note-style-seg-btn {
-  height: 24px;
-  padding: 0 9px;
+  flex: 1;
+  height: 26px;
+  border: 0;
   border-radius: 6px;
-  font-size: 12px;
-  font-weight: 400;
+  padding: 0;
+  background: transparent;
+  font-size: 12.5px;
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
   transition:
     background var(--transition-fast),
-    color var(--transition-fast);
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 .note-style-seg-btn.is-active {
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   font-weight: 500;
-  box-shadow: 0 1px 2px rgb(17 24 39 / 0.1);
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.12);
 }
-.note-style-seg--wide {
-  display: flex;
-  width: calc(100% - 32px);
-  margin: 0 16px 6px;
-}
-.note-style-seg--wide .note-style-seg-btn {
-  flex: 1;
-}
-.note-style-rowline {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: calc(100% - 32px);
-  margin: 4px 16px 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  font-size: 13.5px;
-  color: hsl(var(--foreground));
-}
+/* The Full width row's trailing switch. */
 .note-style-switch {
   margin-left: auto;
   width: 28px;
   height: 16px;
   border-radius: 8px;
-  background: hsl(var(--secondary));
+  background: #d5dae3;
   display: inline-flex;
   align-items: center;
   padding: 2px;
   transition: background 140ms ease;
+}
+.dark .note-style-switch {
+  background: hsl(var(--secondary));
 }
 .note-style-switch.is-on {
   background: hsl(var(--brand));
@@ -1508,34 +1562,64 @@ body.note-col-resizing {
 .note-style-switch.is-on .note-style-switch-knob {
   transform: translateX(12px);
 }
-/* Footer — the one-tap way back to the default style (text-only row). */
-.note-style-foot {
-  position: sticky;
-  bottom: 0;
-  padding: 6px 16px 8px;
-  background: hsl(var(--popover));
-  border-top: 1px solid hsl(var(--border) / 0.55);
-  border-radius: 0 0 14px 14px;
-}
-.note-style-reset {
+
+/* ── The tag menu — the popover the title's "Add tag" button opens ─────────
+   The shared menu sheet (§2) plus one field on top and a scrolling list of
+   the vault's tags under it. */
+.note-tagmenu {
+  position: fixed;
+  z-index: 91;
+  width: 264px;
+  max-height: 340px;
+  overflow: hidden;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  width: 100%;
-  height: 30px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 400;
-  color: hsl(var(--muted-foreground));
-  background: transparent;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
+  flex-direction: column;
+  animation: scale-in 120ms ease-out;
 }
-.note-style-reset:hover {
-  background: hsl(var(--accent));
+.note-tagmenu-input {
+  height: 32px;
+  margin: 0 4px 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: hsl(var(--secondary));
   color: hsl(var(--foreground));
+  font-size: 13px;
+  outline: none;
+}
+.note-tagmenu-input::placeholder {
+  color: hsl(var(--placeholder, var(--muted-foreground)));
+}
+.note-tagmenu-input:focus {
+  background: hsl(var(--accent));
+}
+.note-tagmenu-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 2px 0;
+}
+.note-tagmenu-list .note-menu-row {
+  color: hsl(var(--muted-foreground));
+}
+.note-tagmenu-list .note-menu-row.is-on {
+  color: hsl(var(--foreground));
+}
+.note-tagmenu-list .note-menu-row.is-on svg {
+  color: hsl(var(--brand));
+}
+.note-tagmenu-create {
+  color: hsl(var(--foreground));
+}
+.note-tagmenu-create b {
+  font-weight: 600;
+}
+.note-tagmenu-empty {
+  margin: 0;
+  padding: 10px;
+  text-align: center;
+  font-size: 12.5px;
+  color: hsl(var(--muted-foreground));
 }
 
 /* ── Cover picker sheet — gallery, solids, upload, remove ──────────────────
@@ -1738,14 +1822,6 @@ body.note-col-resizing {
   width: 100%;
   object-fit: cover;
   display: block;
-}
-
-/* The quiet "Remove banner" page action. */
-.note-page-action.is-quiet {
-  color: hsl(var(--muted-foreground));
-}
-.note-page-action.is-quiet:hover {
-  color: hsl(var(--destructive));
 }
 
 .note-pop-item {
@@ -2098,7 +2174,7 @@ body.note-col-resizing {
    declarative — no class juggling, no duplicated tint classes.
    ============================================================================ */
 /* The tint is a VARIABLE (--note-surface), not a direct background: every
-   kind consumes it (writer canvas, playful canvas, the notepad's paper),
+   kind consumes it (the writer canvas, the notepad's paper),
    so the Background picker works on ALL modes — not just paper. */
 .note-canvas {
   --note-surface: var(--page-bg-default);
@@ -2170,13 +2246,10 @@ body.note-col-resizing {
 }
 
 /* Kind chrome follows the dark canvas instead of its light-paper
-   defaults: the pad's ink flips on night paper, and the playful card
+   defaults: the pad's ink flips on night paper, and the card
    lifts to the Raised surface instead of white under light ink. */
 .note-canvas[data-kind='notepad'][data-background='night'] {
   color: var(--page-ink-night);
-}
-.note-canvas[data-kind='playful'][data-background='night'] .note-card {
-  background: hsl(var(--surface-raised));
 }
 
 /* The notepad's PAPER takes the tint too (the desk stays warm wood) so a
@@ -2213,28 +2286,28 @@ body.note-col-resizing {
 }
 
 /* Page font — Sans / Serif / Mono (existing families, never new ones).
-   The :not([data-kind='notepad']) guard beats every kind rule below
-   (higher specificity), so the pick applies in EVERY unlocked mode —
-   paper, writer and playful alike — and reaches every module that
-   inherits from the editor root, tables and callouts included. The
-   notepad is excluded on purpose: its ruled grid fixes the type. */
-.note-canvas:not([data-kind='notepad'])[data-font='sans'] .note-prosemirror {
+   The :not() guards beat every kind rule below (higher specificity), so
+   the pick applies in every unlocked mode — paper — and reaches every
+   module that inherits from the editor root, tables and callouts included.
+   The notepad (ruled grid) and the writer (serif voice) fix their own
+   type on purpose; their segments render disabled in the style panel. */
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='sans'] .note-prosemirror {
   font-family: var(--font-sans);
 }
-.note-canvas:not([data-kind='notepad'])[data-font='serif'] .note-prosemirror {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='serif'] .note-prosemirror {
   font-family: var(--font-serif);
 }
-.note-canvas:not([data-kind='notepad'])[data-font='mono'] .note-prosemirror {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='mono'] .note-prosemirror {
   font-family: var(--font-mono);
 }
 /* Titles: the pick applies only where no kind fixes the display title —
-   the kind rules (writer Newsreader, playful rounded, notepad Caveat) sit
-   later at equal specificity and win, so display titles keep their
-   identity and PAPER titles follow the pick. */
-.note-canvas[data-font='serif'] .note-title-input {
+   the kind rules (writer Newsreader, notepad Caveat) sit later at equal
+   specificity and win, so display titles keep their identity and PAPER
+   titles follow the pick. */
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='serif'] .note-title-input {
   font-family: var(--font-serif);
 }
-.note-canvas[data-font='mono'] .note-title-input {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='mono'] .note-title-input {
   font-family: var(--font-mono);
 }
 
@@ -2265,11 +2338,10 @@ body.note-col-resizing {
    --note-content-w is the writing column (700px on Normal); Stretch is
    the responsive medium — min(92vw, 940px), larger than Normal but never
    the whole canvas; Full spans everything. Every kind derives its sheet
-   from the same tokens, so paper, writer, notepad and playful ALWAYS sit
+   from the same tokens, so paper, writer and notepad ALWAYS sit
    on the same text measure at the same level: the pad adds 84px of sheet
    overhead (108px rail + 56px edge − the 80px the plain columns spend on
-   their own padding), the playful card adds its 160px body padding minus
-   the same 80px. The pad/card base rules below consume the variables. */
+   their own padding). The pad's base rules below consume the variables. */
 .note-canvas {
   --note-content-w: 700px;
   --note-content-half: 350px;
@@ -2287,7 +2359,7 @@ body.note-col-resizing {
 }
 /* Full — the whole canvas with a breathing margin. The notepad's pad
    grows past its old desk cap too (one uniform level beats the
-   floating-sheet look), the playful card keeps just 12px of edge. */
+   floating-sheet look). */
 .note-canvas[data-width='full'] .note-page,
 .note-canvas[data-width='full'] .note-writer-col {
   max-width: none;
@@ -2301,53 +2373,23 @@ body.note-col-resizing {
 .note-canvas[data-width='full'] .note-pad-tray {
   left: max(14px, calc(4vw - 68px));
 }
-/* Playful — the card is capped to the shared measure + its 80px body
-   padding and centers like every other column. Desktop only: phones keep
-   the card's full-bleed mobile layout (their own media query wins). */
-@media (min-width: 768px) {
-  .note-canvas[data-kind='playful'] .note-card {
-    width: min(calc(100% - 48px), calc(var(--note-content-w) + 80px));
-    margin: 28px auto 28px;
-  }
-  .note-canvas[data-kind='playful'][data-width='full'] .note-card {
-    width: calc(100% - 24px);
-    margin: 28px 12px 28px;
-  }
-  /* The cover IS the card's cap — it tracks the SAME width/margins so the
-     privacy badge stays inside the art. The extra [data-width] keeps this
-     ahead of the ≤900px full-bleed override between 768–900px. */
-  .note-canvas[data-kind='playful'][data-cover][data-width] .note-cover-holder {
-    width: min(calc(100% - 48px), calc(var(--note-content-w) + 80px));
-    margin: 28px auto 0;
-  }
-  .note-canvas[data-kind='playful'][data-cover][data-width='full'] .note-cover-holder {
-    width: calc(100% - 24px);
-    margin: 28px 12px 0;
-  }
-}
 
 /* Page cover — a color band above the title (Page-Style sheet). */
 
-/* Page-style swatches in the style panel (24px circles · brand ring on the
-   active one — per the Notes-Pickers sheet). */
+/* Page-style swatches — 26px circles, hairline ring, brand ring on the
+   active one (Notes-Header-Menus sheet). */
 .note-style-swatch {
-  height: 24px;
-  width: 24px;
+  height: 26px;
+  width: 26px;
+  border: 0;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px rgb(17 24 39 / 0.12);
-  transition:
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.note-style-swatch:hover {
-  transform: scale(1.08);
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(17 24 39 / 0.14);
+  transition: box-shadow var(--transition-fast);
 }
 
 .note-style-swatch.is-active {
-  box-shadow:
-    0 0 0 2px hsl(var(--popover)),
-    0 0 0 3.5px hsl(var(--brand));
+  box-shadow: 0 0 0 2px hsl(var(--brand));
 }
 
 .note-style-swatch-sand {
@@ -2381,14 +2423,17 @@ body.note-col-resizing {
 /* Default swatch: the plain canvas colour, ringed like the tinted ones. */
 .note-style-swatch-default {
   background: hsl(var(--card));
-  box-shadow: inset 0 0 0 1px hsl(var(--border) / 0.8);
 }
 
-/* The swatch strip (background tints) — eight dots spread edge to edge. */
+.dark .note-style-swatch-default {
+  background: hsl(var(--card));
+}
+
+/* The swatch strip (background tints) — the dots spread edge to edge. */
 .note-style-swatches {
   display: flex;
   justify-content: space-between;
-  padding: 4px 16px 10px;
+  padding: 4px 10px 6px;
   gap: 4px;
 }
 
@@ -2780,7 +2825,7 @@ body.note-col-resizing {
 /* The FIRST block owns the top edge: a heading picked on a blank page
    renders exactly where the blank-page placeholder was, not one
    heading-margin lower (the "added heading sits slightly below the
-   placeholder" bug — h1 used to arrive with a 25.6px top margin). The
+   placeholder). The
    notepad keeps its ruled-grid margins. */
 .note-canvas:not([data-kind='notepad']) .note-prosemirror > :first-child {
   margin-top: 0;
@@ -2844,8 +2889,7 @@ body.note-col-resizing {
        <div>text</div>
    The nodeview builds the <li> by hand and only sets data-checked, so
    every item style is scoped through the taskList <ul>: li[data-checked].
-   (The old li[data-type='taskItem'] selectors matched NOTHING — that is
-   why the checkbox used to render as a raw native glyph.)
+   (The checkbox is a real control, never a raw native glyph.)
 
    The visible checkbox is painted on the LABEL itself:
    · ::after — the 18px rounded box (hairline; brand ring on hover)
@@ -3110,7 +3154,7 @@ body.note-col-resizing {
    §13 EDITOR BLOCKS / WIDGETS
    Callout · Media · Video · Code · File · Pill · Bookmark · Image toolbar ·
    Secret · Time capsule · Audio · Embed · Mention · Date
-   (2026-12 cut: Sticky, Equation, Outline/TOC and the Ask AI panel are gone.)
+   (Sticky, Equation, Outline/TOC and the Ask AI panel are not shipped.)
    ============================================================================ */
 
 /* --- Callout: flat tint, no border. Click the icon to change tone. ------ */
@@ -3208,7 +3252,7 @@ body.note-col-resizing {
 .note-prosemirror .note-media-frame.is-selected .note-media-resolving {
   /* A hairline BRAND RING only — never a fill — and it hugs the MEDIA
      itself, not the frame: a resized image / video never wears a border
-     over the empty space beside it (the old frame-wide ring did). The
+     over the empty space beside it. The
      ring still marks the selection without touching a single pixel of
      the media. */
   box-shadow: 0 0 0 2px hsl(var(--brand) / 0.85);
@@ -4559,7 +4603,7 @@ body.note-col-resizing {
   transform: rotate(90deg);
 }
 
-/* (The old grid-based column rules were removed — the Column layouts
+/* (The Column layouts
    section near the top of this file owns .note-columns/.note-column now.) */
 
 /* ============================================================================
@@ -4597,35 +4641,33 @@ body.note-col-resizing {
   cursor: pointer;
 }
 /* Tabs — “Emoji” active at left, “Remove” right-aligned (Notes-Pickers
-   sheet). Replaces the old footer Remove button. */
+   sheet). */
 .note-emoji-tabs {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 0 12px;
-  border-bottom: 1px solid hsl(var(--border) / 0.7);
+  height: 44px;
 }
 .note-emoji-tab {
   display: flex;
   align-items: center;
-  height: 36px;
+  height: 28px;
   font-size: 13px;
   color: hsl(var(--muted-foreground));
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   transition: color var(--transition-fast);
 }
 .note-emoji-tab:hover {
   color: hsl(var(--foreground));
 }
+/* The active tab is plain text at full ink, like Notion's sheet. */
 .note-emoji-tab.is-active {
   color: hsl(var(--foreground));
-  font-weight: 500;
-  border-bottom-color: hsl(var(--foreground));
+  font-weight: 600;
 }
 .note-emoji-tab.is-remove {
   margin-left: auto;
-  border-bottom-color: transparent;
+  color: hsl(var(--foreground));
 }
 .note-emoji-tab.is-remove:hover {
   color: hsl(var(--destructive));
@@ -4643,6 +4685,10 @@ body.note-col-resizing {
   padding: 0 10px;
   margin-bottom: 8px;
   transition: background-color var(--transition-fast);
+}
+.note-emoji.is-card {
+  width: 384px;
+  padding: 0 0 6px;
 }
 .note-emoji.is-card .note-emoji-search {
   height: 34px;
@@ -4667,9 +4713,23 @@ body.note-col-resizing {
   color: hsl(var(--placeholder));
 }
 .note-emoji-groups {
-  max-height: 288px;
+  max-height: 308px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+}
+.note-emoji-groups::-webkit-scrollbar {
+  width: 8px;
+}
+.note-emoji-groups::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: hsl(var(--muted-foreground) / 0.3);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.note-emoji-groups::-webkit-scrollbar-track {
+  background: transparent;
 }
 /* Each group is its own paint/lay barrier: off-screen groups cost
    nothing, so the first paint after open is immediate. scroll-margin keeps
@@ -4681,22 +4741,23 @@ body.note-col-resizing {
 }
 .note-emoji-group-title {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  padding: 8px 2px 4px;
+  padding: 10px 12px 4px;
 }
 .note-emoji-grid {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 2px;
+  padding: 0 10px;
 }
 .note-emoji-item {
   display: flex;
-  height: 32px;
+  height: 38px;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  font-size: 20px;
+  font-size: 23px;
   line-height: 1;
   transition: background-color var(--transition-fast);
   /* Long-press (skin-tone flyout) must not trip the text-selection callout. */
@@ -4706,6 +4767,10 @@ body.note-col-resizing {
 }
 .note-emoji-item:hover {
   background: hsl(var(--accent));
+}
+/* Glyph cells (Icons tab) — the Lucide icon sits centered at 20px. */
+.note-emoji-item.is-glyph {
+  color: hsl(var(--foreground));
 }
 
 /* Skin tones, Notion-style: on DESKTOP a tiny caret appears in the corner
@@ -4836,31 +4901,45 @@ body.note-col-resizing {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 36px;
+  height: 34px;
   flex: none;
-  margin: 2px 12px 0;
-  padding: 0;
+  margin: 0 10px;
+  padding: 0 0 3px;
   border-bottom: 1px solid hsl(var(--border) / 0.7);
 }
 .note-emoji-cat {
   flex: 1 1 0;
   display: flex;
-  height: 26px;
+  height: 30px;
   align-items: center;
   justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
   border-radius: 6px;
+  font-size: 17px;
+  line-height: 1;
   color: hsl(var(--muted-foreground));
+  border-bottom: 2px solid transparent;
   transition:
     background-color var(--transition-fast),
-    color var(--transition-fast);
+    border-color var(--transition-fast);
+}
+/* The rail's Lucide glyph — a 21px line icon, the same family the Icons
+   tab renders, so the rail and the sheet speak one language. */
+.note-emoji-cat-icon {
+  display: block;
+  width: 21px;
+  height: 21px;
+  flex: none;
 }
 .note-emoji-cat:hover {
   background: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
+/* The active category carries a 2px ink underline, like Notion's rail. */
 .note-emoji-cat.is-active {
-  background: hsl(var(--accent));
-  color: hsl(var(--foreground));
+  border-bottom-color: hsl(var(--foreground));
 }
 
 /* Keyboard focus ring on every picker control (the same token ring the
@@ -4885,7 +4964,7 @@ body.note-col-resizing {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 12px 4px;
+  padding: 2px 12px 8px;
 }
 .note-emoji-searchrow .note-emoji-search {
   flex: 1;
@@ -4917,27 +4996,20 @@ body.note-col-resizing {
   top: calc(100% + 6px);
   right: 0;
 }
+/* The tint flyout — the icon's color variants (Icons tab). */
+.note-tint-strip button {
+  width: 28px;
+  height: 28px;
+}
 .note-tone-strip button.is-active {
   background: hsl(var(--accent));
   outline: 1px solid hsl(var(--ring));
   outline-offset: -1px;
 }
-/* The Icons tab — the SAME catalog as monochrome glyphs (the shared icon
-   sheet): a grayscale pull quiets the color emoji into icons, so the
-   colored tone flyout pops by contrast. Tap any icon for its tones. */
-.note-emoji-item.is-icon {
-  filter: grayscale(1) brightness(0.5) contrast(1.2);
-}
-.note-emoji.is-dark .note-emoji-item.is-icon {
-  filter: grayscale(1) brightness(1.8) contrast(0.9);
-}
-.note-emoji-item.is-icon:hover {
-  background: hsl(var(--accent));
-}
 /* Instant skeleton — paints before the data chunk decodes, so the popup
    NEVER shows an empty card. */
 .note-emoji-skel {
-  padding-top: 8px;
+  padding: 8px 10px 0;
 }
 .note-emoji-skel-row {
   height: 12px;
@@ -4985,17 +5057,25 @@ body.note-col-resizing {
   color: hsl(var(--muted-foreground));
   font-size: 12.5px;
 }
+/* The retry affordance when a data chunk failed to arrive. */
+.note-emoji-retry {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font: inherit;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+.note-emoji-retry:hover {
+  background: hsl(var(--accent));
+}
 
 /* ============================================================================
    §16 MOBILE — E-Mobile sheet (list cards · FAB · accessory bar · compact
    slash). Activated under 768px by the workspace layout.
    ============================================================================ */
-
-/* Mobile list rows become quiet cards: white surface, hairline border. */
-@media (max-width: 767px) {
-}
-
-/* Floating New-note action (56 · radius 18 · brand shadow). */
 
 /* Keyboard accessory toolbar (52 high · insert-block leads in brand). */
 .note-accessory {
@@ -5140,8 +5220,8 @@ body.note-col-resizing {
 }
 
 /* ============================================================================
-   §17 NOTE KINDS — the four screens (Paper · Writer · Notepad · Playful,
-   the Note-A…F sheets). Per the Notes-Page-Style sheet the editor itself
+   §17 NOTE KINDS — the three screens (Paper · Writer · Notepad, the
+   Note-A…E sheets). Per the Notes-Page-Style sheet the editor itself
    never changes: a kind sets canvas chrome, cover, display font and the
    floating toolbars around the same content. Every value below is copied
    1:1 from its sheet. (Journal, safe and capsule were removed.)
@@ -5151,36 +5231,21 @@ body.note-col-resizing {
 
 /* ── Writer (Note-C) — focus column, date eyebrow, bottom dock ───────────── */
 /* Ink is THEME-DRIVEN (page-ink token): in dark mode the writer canvas
-   turns dark and the text flips to light with it — the old hardcoded
-   #111827 kept headings/body near-black on the dark canvas (the "writer
-   heading stays dark" bug). It also lets every Background tint recolor
-   the writer's ink like every other mode. */
+   turns dark and the text flips to light with it, and every Background
+   tint recolors the writer's ink like every other mode. */
 .note-canvas[data-kind='writer'] {
   background: var(--note-surface);
   color: var(--page-ink-default);
 }
-/* Key chip (header + ask-AI "esc" hints) — token-based twin of .note-kbd-esc. */
-.note-kbd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 16px;
-  color: hsl(var(--muted-foreground));
-  background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
-  border-radius: 5px;
-  padding: 1px 6px;
-  white-space: nowrap;
-}
-.note-kbd-esc {
-  font-size: 11px;
-  font-weight: 500;
-  background: #eef1f6;
-  border-radius: 6px;
-  padding: 1px 6px;
+/* One typeface for the whole writer page: the title and the body share the
+   kind's serif voice (Newsreader), so they can never disagree. The style
+   panel's Font segment is disabled here — this mode's typography is its
+   identity, like the notepad's ruled grid. */
+.note-canvas[data-kind='writer'] .note-title-input,
+.note-canvas[data-kind='writer'] .note-prosemirror {
+  font-family: 'Newsreader', Georgia, serif;
 }
 .note-canvas[data-kind='writer'] .note-title-input {
-  font-family: 'Newsreader', Georgia, serif;
   font-size: 54px;
   line-height: 56px;
   font-weight: 600;
@@ -5194,16 +5259,12 @@ body.note-col-resizing {
   letter-spacing: 0.08em;
   color: hsl(var(--muted-foreground));
   text-transform: uppercase;
-  margin: 0 0 2px;
+  margin: 0 0 6px;
 }
 .note-canvas[data-kind='writer'] .note-tagrow {
-  margin-top: 2px;
+  margin-top: 6px;
 }
-/* Writer body — the FONT FAMILY lives in the guarded data-font rules
-   (§7): Newsreader is the SERIF pick in this mode, and Sans / Mono
-   switch it on request instead of being silently overridden. */
 .note-canvas[data-kind='writer'] .note-prosemirror {
-  font-family: 'Newsreader', Georgia, serif;
   font-size: 22px;
   line-height: 37px;
 }
@@ -5706,129 +5767,6 @@ body.note-col-resizing {
   margin: 2px 0;
 }
 
-/* ── Playful (Note-F) — cover, big icon, colored dock ────────────────────── */
-.note-canvas[data-kind='playful'] {
-  background: var(--note-surface);
-  color: #1f2937;
-}
-.note-card {
-  position: relative;
-  /* Content-sized floating sheet: NO full-height stretch (the empty
-     white expanse below a short note read as one bad bg-white margin).
-     The card keeps its exact 28px top offset — the page never moves —
-     gains a matching bottom margin with rounded corners, and the body's
-     own padding keeps the breathing space INSIDE, so the colored canvas
-     shows under the sheet instead of plain white. */
-  margin: 28px 24px 28px;
-  border-radius: 28px;
-  background: #ffffff;
-  box-shadow: 0 24px 60px rgba(76, 56, 160, 0.14);
-  overflow: hidden;
-}
-.note-cover-art {
-  position: relative;
-  width: 100%;
-  display: block;
-}
-.note-cover-badge {
-  position: absolute;
-  right: 20px;
-  top: 16px;
-  height: 30px;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #047857;
-  padding: 0 12px 0 10px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.note-icon-badge {
-  margin: -34px 0 0 0;
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  background: #ffd166;
-  border: 5px solid #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 30px;
-  line-height: 1;
-  position: relative;
-  z-index: 2;
-}
-/* Playful card body — mockup F: the writing column sits on 80px of air.
-   Centralized here so the components never carry layout paddings inline. */
-.note-card-body {
-  position: relative;
-  padding: 0 80px 40px;
-}
-.note-canvas[data-kind='playful'] .note-title-input {
-  font-family: 'Nunito', sans-serif;
-  font-size: 46px;
-  line-height: 54px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.note-playful-dock {
-  /* STICKY like the writer's frame: the pill floats at the viewport
-     bottom through the whole card and settles at its end — with the
-     word count on its LEFT, one row. */
-  position: sticky;
-  bottom: 28px;
-  margin-top: 18px;
-  z-index: 5;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  pointer-events: none;
-}
-.note-playful-words {
-  font-size: 12px;
-  color: hsl(var(--muted-foreground));
-}
-.note-playful-dock > .note-playful-dock-bar {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 52px;
-  border-radius: 26px;
-  background: #ffffff;
-  border: 1px solid #e4defa;
-  box-shadow: 0 14px 36px rgba(76, 56, 160, 0.16);
-  padding: 0 10px;
-}
-.note-playful-dock button {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.note-playful-dock button[data-tone='blue'] {
-  background: #e3ecfe;
-  color: #1d4ed8;
-}
-.note-playful-dock button[data-tone='yellow'] {
-  background: #ffe9a8;
-  color: #6b4e00;
-}
-.note-playful-dock button[data-tone='green'] {
-  background: #ddf7ea;
-  color: #047857;
-}
-.note-playful-dock button[data-tone='pink'] {
-  background: #ffe4ec;
-  color: #9d174d;
-}
-
 /* ── Kind chrome on small screens — 100% responsive ─────────────────────
    Every screen keeps its character: titles step down, wide chrome wraps
    or scrolls, docks ride above the mobile accessory bar. */
@@ -5845,10 +5783,6 @@ body.note-col-resizing {
     font-size: 34px;
     line-height: 42px;
   }
-  .note-canvas[data-kind='playful'] .note-title-input {
-    font-size: 32px;
-    line-height: 40px;
-  }
   /* The handwritten title keeps its TWO ruling cells (72px) at every
      width — only the glyph size steps down, so the meta row below still
      opens exactly on a rule. */
@@ -5861,9 +5795,6 @@ body.note-col-resizing {
   }
 
   /* Card body — the 80px/64px of side air becomes 20px. */
-  .note-card-body {
-    padding: 0 20px 28px;
-  }
 
   /* Notepad — the pen tray is desktop chrome now, so phones just keep a
      comfortable frame of desk around the pad: 16px left, 12px right. Full
@@ -5921,27 +5852,17 @@ body.note-col-resizing {
   }
 }
 
-/* Covers render above the writing column for kinds that show them. */
+/* Covers render above the writing column for kinds that show them. The
+   cover may sit wider than the writing column; card-like kinds would cap
+   it at the card's own width, but every current kind stretches the art —
+   the negative margins below widen it past the column so the privacy
+   badge sits INSIDE the art, never clipped by the canvas's overflow edge. */
 .note-canvas[data-cover] .note-cover-holder {
   margin: 0 -80px;
-}
-/* Card kinds (Playful F): the cover IS the card's cap — the same width
-   and side margins as the card itself, so the privacy badge sits INSIDE
-   the art exactly like the sheet, never clipped by the canvas's overflow
-   edge. The card's own top margin folds into the cover's when one is
-   set. */
-.note-canvas[data-kind='playful'][data-cover] .note-cover-holder {
-  margin: 28px 24px 0;
-}
-.note-canvas[data-kind='playful'][data-cover] .note-card {
-  margin-top: 0;
 }
 @media (max-width: 900px) {
   .note-canvas[data-cover] .note-cover-holder {
     margin: 0 -24px;
-  }
-  .note-canvas[data-kind='playful'][data-cover] .note-cover-holder {
-    margin: 12px 0 0;
   }
 }
 
@@ -5952,87 +5873,12 @@ body.note-col-resizing {
    tokens), so the module ships no sidebar CSS of its own — nothing here can
    duplicate or conflict with the Files sidebar.
    ============================================================================ */
-.note-lite {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-}
-.note-lite-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-}
-.note-editor-head {
-  height: 48px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 14px;
-  font-size: 13.5px;
-}
-.note-editor-hbtn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: #374151;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-.note-editor-hbtn:hover {
-  background: hsl(var(--accent));
-  color: hsl(var(--foreground));
-}
-.note-editor-hbtn.is-pinned {
-  color: #b45309;
-}
-.note-lock-badge {
-  display: flex;
-  color: #047857;
-  margin-right: 2px;
-  flex: none;
-}
-.note-crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: #6b7280;
-  overflow: hidden;
-}
-.note-crumb-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.note-crumb-sep {
-  color: #9ca3af;
-}
-.note-crumb-current {
-  color: hsl(var(--foreground));
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .note-hsave {
   margin-left: auto;
   margin-right: 8px;
   flex: none;
   font-size: 12.5px;
-  color: #6b7280;
+  color: hsl(var(--muted-foreground));
   border: 0;
   background: transparent;
   padding: 2px 4px;
@@ -6048,16 +5894,6 @@ body.note-col-resizing {
 .note-hsave.is-error:hover {
   background: hsl(var(--accent));
 }
-.note-hint-bar {
-  height: 44px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 16px;
-  font-size: 12.5px;
-  color: #8a93a3;
-}
 /* Title block: 44px icon tile + 40px title, meta row under (Lite sheet). */
 .note-lite-titleblock {
   display: flex;
@@ -6065,28 +5901,20 @@ body.note-col-resizing {
   align-items: stretch;
   gap: 0;
 }
-.note-lite-titlerow {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
+/* The icon tile — shown only when an icon is set. The glyph (emoji or
+   Lucide icon) sits centered; no tinted placeholder square. */
 .note-lite-icontile {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #fef3c7;
-  color: #b45309;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1;
   cursor: pointer;
-}
-.note-canvas[data-background='night'] .note-lite-icontile {
-  background: #1e293b;
-  color: #fbbf24;
+  margin-bottom: 2px;
 }
 .note-lite-title-input {
   font-size: 40px;
@@ -6100,17 +5928,23 @@ body.note-col-resizing {
   min-width: 0;
   flex: 1;
 }
-/* Notion's quiet "Add icon · Add cover" row above the title. */
+/* The quiet "Add icon · Add cover · Add tag" row above the title. The row
+   is ALWAYS in the flow — its space is reserved, so the title never shifts
+   when it appears. Hovering the title block, focusing into it, or opening
+   one of its sheets (icon picker, cover picker, tag menu) reveals it. */
 .note-hover-actions {
   display: flex;
   align-items: center;
   gap: 18px;
-  margin: 0 0 4px;
+  margin: 8px 0 10px;
+  visibility: hidden;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity 120ms ease-out;
 }
 .note-lite-titleblock:hover .note-hover-actions,
-.note-hover-actions:focus-within {
+.note-lite-titleblock:focus-within .note-hover-actions,
+.note-lite-titleblock[data-sheet-open] .note-hover-actions {
+  visibility: visible;
   opacity: 1;
 }
 .note-hover-actions:empty {
@@ -6221,8 +6055,7 @@ body.note-col-resizing {
 }
 
 /* The variant picker — a small centered pill that materializes on hover or
-   while open/selected. It used to render as an ALWAYS-VISIBLE row of plain
-   unstyled buttons (the “unformatted” divider bug). */
+   while open/selected — never a permanent row of plain buttons. */
 .note-prosemirror .note-divider-ctl {
   position: absolute;
   left: 50%;
@@ -6278,7 +6111,7 @@ body.note-col-resizing {
   display: none;
 }
 
-/* (The old .note-code-chrome rules were removed — VaultCodeBlock renders
+/* (VaultCodeBlock renders
    the .note-code-head header with the language popover + copy button.) */
 /* Quote block attribution line. */
 
@@ -6305,15 +6138,6 @@ body.note-col-resizing {
   font-size: 15px;
   font-weight: 500;
 }
-.note-mobile-saved {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #047857;
-  font-weight: 500;
-}
 .note-mobile-more {
   width: 40px;
   height: 40px;
@@ -6324,18 +6148,8 @@ body.note-col-resizing {
   justify-content: center;
 }
 @media (max-width: 767px) {
-  .note-card {
-    margin: 12px 0 0;
-    border-radius: 0;
-  }
   .note-cover-art {
     height: 120px !important;
-  }
-  .note-icon-badge {
-    margin: -24px 0 0 20px;
-    width: 56px;
-    height: 56px;
-    font-size: 24px;
   }
   .note-pad-body {
     padding: 0 24px 0 40px;
@@ -6419,14 +6233,10 @@ body.note-col-resizing {
   flex: 1;
   padding: 0 12px 10px;
 }
-/* (The old footer Remove button is now the right-aligned “Remove” tab in
+/* (The right-aligned “Remove” tab lives in
    .note-emoji-tabs — the rule set for .note-emoji-remove is retired.) */
 
 /* ---- (the Gallery block + lightbox were removed from the module) ---- */
-
-/* ---- 17.7 To-do polish — now handled by the §11 rebuild above (one
-   painted checkbox, full-label hit target); the old 17px span overrides
-   targeted the a11y <span> the nodeview keeps hidden, so they are gone. */
 
 /* Reduced motion additions. */
 @media (prefers-reduced-motion: reduce) {
@@ -7002,7 +6812,7 @@ body.note-col-resizing {
 }
 
 /* ============================================================================
-   §20 — BLOCK CUT v3 (2026-11): the removed blocks' chrome is gone and the
+   §20 — BLOCK CUT: the removed blocks' chrome is gone and the
    remaining blocks gained their Notion-feel surfaces. Every value below is
    themed through hsl(var(--…)) tokens or the Blocks-sheet hexes; nothing is
    hardcoded in TSX. Sections: media picker · block menu (⠿) · board view ·
@@ -7276,8 +7086,8 @@ body.note-col-resizing {
 }
 
 /* ============================================================================
-   §21 — DARK TOKENS: SINGLE SOURCE (round 22)
-   This used to carry the module's own dark lift (brighter muted grays,
+   §21 — DARK TOKENS: SINGLE SOURCE
+   Dark values are owned centrally; the module does not lift its own grays.
    Night-hued hover washes) because the app's `.dark` block predated the
    richer token set — and being `html.dark` it beat the design system's
    values no matter the stylesheet order, so the two palettes fought.
@@ -7288,7 +7098,7 @@ body.note-col-resizing {
    ============================================================================ */
 
 /* ============================================================================
-   §22 — HEADER SEARCH: NOTES SCOPE HIGHLIGHT (2026-12)
+   §22 — HEADER SEARCH: NOTES SCOPE HIGHLIGHT
    The NotesSearch overlay (Files | Notes) reuses the app's searchbar
    chrome; this is the ONLY styling it needs from the module — the soft
    highlight behind matched title/content tokens.
@@ -7306,7 +7116,7 @@ html.dark .notesn-hl {
 
 /* ============================================================================
    §24 — SIDEBAR VIEW MENU (All · Starred · Pinned)
-   The old inline block sat in the flow and pushed the whole note list
+   The scope popover floats over the list instead of pushing it
    down whenever it opened. This popover anchors to the ".nsb-fixed"
    strip (position: relative above) and overlays the tree — zero layout
    shift, same tokens as the app menus, live counts per view, and the
@@ -7371,7 +7181,7 @@ html.dark .notesn-hl {
 
 /* ============================================================================
    §25 — KIND SURFACES IN DARK MODE
-   The writer dock, the playful card + dock and the notepad's desk, paper
+   The writer dock and the notepad's desk, paper
    and tray were hard-coded light and stayed bright on the dark canvas.
    Every kind now ships a dark counterpart: real surfaces via theme
    tokens, washes as low-alpha tints so they read on any page tint.
@@ -7396,50 +7206,6 @@ html.dark .note-writer-dock button.is-active {
 }
 html.dark .note-writer-dock-split {
   background: hsl(var(--border));
-}
-html.dark .note-kbd-esc {
-  background: hsl(var(--secondary));
-}
-
-/* Playful — the card, the badges and the round dock go night. */
-html.dark .note-canvas[data-kind='playful'] {
-  color: #e7eaf2;
-}
-html.dark .note-card {
-  background: hsl(var(--card));
-  box-shadow:
-    inset 0 0 0 1px hsl(var(--border) / 0.55),
-    0 24px 60px rgb(0 0 0 / 0.45);
-}
-html.dark .note-cover-badge {
-  background: hsl(var(--card));
-  color: #34d399;
-}
-html.dark .note-icon-badge {
-  border-color: hsl(var(--card));
-}
-html.dark .note-playful-dock > .note-playful-dock-bar {
-  background: hsl(var(--card));
-  border-color: hsl(var(--border) / 0.9);
-  box-shadow:
-    0 14px 36px rgb(0 0 0 / 0.42),
-    0 2px 8px rgb(0 0 0 / 0.3);
-}
-html.dark .note-playful-dock button[data-tone='blue'] {
-  background: rgb(59 130 246 / 0.22);
-  color: #9db9f8;
-}
-html.dark .note-playful-dock button[data-tone='yellow'] {
-  background: rgb(250 204 21 / 0.2);
-  color: #fde68a;
-}
-html.dark .note-playful-dock button[data-tone='green'] {
-  background: rgb(16 185 129 / 0.2);
-  color: #6ee7b7;
-}
-html.dark .note-playful-dock button[data-tone='pink'] {
-  background: rgb(236 72 153 / 0.2);
-  color: #f9a8d4;
 }
 
 /* Notepad — warm night desk, dark paper, dark tray; the ruling grid and
@@ -7733,27 +7499,6 @@ html.dark .note-code {
   height: 2px;
   background: hsl(var(--brand));
   transition: width 160ms linear;
-}
-
-/* ============================================================================
-   §29 SMALL FIXES — shared header button outside the lite bar (focus-mode
-   palette), and the duplicate-tag feedback pulse.
-   ============================================================================ */
-/* Duplicate tag: the existing chip pulses once so “Enter did nothing”
-   visibly means “it's already there”. */
-.is-flash {
-  animation: note-tag-flash 900ms ease;
-}
-@keyframes note-tag-flash {
-  0% {
-    box-shadow: 0 0 0 0 hsl(var(--brand) / 0.55);
-  }
-  35% {
-    box-shadow: 0 0 0 4px hsl(var(--brand) / 0.35);
-  }
-  100% {
-    box-shadow: 0 0 0 0 hsl(var(--brand) / 0);
-  }
 }
 
 /* ============================================================================

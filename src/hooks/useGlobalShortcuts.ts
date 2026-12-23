@@ -11,6 +11,7 @@ import { ROUTES } from '@/lib/constants'
  *
  * Registered here — and working:
  *   ⌘K   Search             (opens the search overlay)
+ *   ⌘F   Search             (same overlay — in-page find stays a browser tool)
  *   ⌘N   New note           (creates a real note and opens Notes)
  *   ⌘⇧F  Focus mode         (enters the real notes focus mode)
  *   ⌘/   All shortcuts      (opens the shortcuts dialog)
@@ -45,6 +46,13 @@ export function useGlobalShortcuts() {
 
       // ⌘K — search
       if (key === 'k') {
+        e.preventDefault()
+        ui.setSearchOpen(true)
+        return
+      }
+
+      // ⌘F — search (the browser's in-page find is replaced by the popup)
+      if (!e.shiftKey && !e.altKey && key === 'f') {
         e.preventDefault()
         ui.setSearchOpen(true)
         return

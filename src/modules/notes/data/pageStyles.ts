@@ -24,6 +24,8 @@ export interface NoteKindSpec {
   defaults: Partial<PageStyle>
   /** Tint used by the picker preview card. */
   previewTint: PageBackground
+  /** Font family is fixed by the kind (the Font segment renders disabled). */
+  fontLocked: boolean
   /**
    * Font and text size are editable in every kind EXCEPT the notepad —
    * its ruled 36px grid depends on fixed line heights, so the controls
@@ -39,16 +41,18 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     description: 'The classic editor',
     defaults: {},
     previewTint: 'default',
+    fontLocked: false,
     typographyLocked: false,
   },
   {
     id: 'writer',
     label: 'Writer',
-    description: 'Focus column, date, bottom dock',
+    description: 'Serif focus column with a date eyebrow',
     defaults: { font: 'serif' },
     previewTint: 'default',
-    // Font + text size ARE editable in writer (the user's pick overrides
-    // the editorial serif via the guarded data-font rules in notes.css).
+    // The writer's serif voice is its identity: title and body always
+    // share Newsreader, so the font family is fixed (text size is not).
+    fontLocked: true,
     typographyLocked: false,
   },
   {
@@ -57,8 +61,9 @@ export const NOTE_KIND_OPTIONS: readonly NoteKindSpec[] = [
     description: 'Cozy desk, pen tray, ruled pad',
     defaults: {},
     previewTint: 'sand',
-    // The ONLY locked kind: every module must keep landing on the ruled
-    // 36px grid, so font size/family changes are disabled here by design.
+    // Every module must keep landing on the ruled 36px grid, so font
+    // family and size changes are disabled here by design.
+    fontLocked: true,
     typographyLocked: true,
   },
 ]
@@ -74,6 +79,12 @@ export function kindLocksTypography(kind: NoteKind): boolean {
   return NOTE_KIND_OPTIONS.find((option) => option.id === kind)?.typographyLocked ?? false
 }
 
+/** True when the kind fixes its own font family (Font renders disabled). */
+export function kindLocksFont(kind: NoteKind): boolean {
+  const spec = NOTE_KIND_OPTIONS.find((option) => option.id === kind)
+  return spec ? spec.typographyLocked || spec.fontLocked : false
+}
+
 /* ── New-note templates ── */
 
 export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
@@ -82,6 +93,13 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
     label: 'Blank',
     description: 'Start from an empty page',
     pageStyle: { ...DEFAULT_PAGE_STYLE },
+    starter: 'blank',
+  },
+  {
+    id: 'writer',
+    label: 'Writer',
+    description: 'Serif focus column',
+    pageStyle: { ...kindBaseStyle('writer') },
     starter: 'blank',
   },
   {

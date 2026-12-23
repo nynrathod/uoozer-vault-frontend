@@ -52,7 +52,7 @@ export function NoteHeader({
 
   if (focusMode) {
     return (
-      <header className="note-hint-bar" aria-hidden="true">
+      <header className="text-ghost flex h-11 flex-none items-center justify-end px-4 text-[12.5px]" aria-hidden="true">
         <span>Header and sidebar hidden · Esc to exit</span>
       </header>
     )
@@ -79,7 +79,7 @@ export function NoteHeader({
   }
 
   return (
-    <header className="note-editor-head">
+    <header className="flex h-12 flex-none items-center gap-1.5 px-3.5 text-[13.5px]">
       {onExpandSidebar ? (
         <>
           <HeaderButton label="Open sidebar" onClick={onExpandSidebar}>
@@ -93,21 +93,21 @@ export function NoteHeader({
           </HeaderButton>
         </>
       ) : (
-        <span className="note-lock-badge" title="End-to-end encrypted">
+        <span className="text-success mr-0.5 flex flex-none" title="End-to-end encrypted">
           <Lock className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
         </span>
       )}
 
-      <nav className="note-crumb" aria-label="Note path">
+      <nav className="text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden" aria-label="Note path">
         {crumbs.map((crumb) => (
-          <span key={crumb.id} className="note-crumb-step">
+          <span key={crumb.id} className="inline-flex items-center gap-1.5 truncate">
             {crumb.label}
-            <span className="note-crumb-sep" aria-hidden="true">
+            <span className="text-ghost" aria-hidden="true">
               /
             </span>
           </span>
         ))}
-        <span className="note-crumb-current">{note.title || 'Untitled'}</span>
+        <span className="text-foreground truncate font-medium">{note.title || 'Untitled'}</span>
       </nav>
 
       <SaveState saveStatus={saveStatus} offline={offline} />

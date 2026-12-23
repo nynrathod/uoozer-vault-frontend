@@ -27,7 +27,7 @@ export const PAGE_TEXT_SIZES: readonly PageTextSize[] = ['small', 'default', 'la
 export const PAGE_WIDTHS: readonly PageWidth[] = ['normal', 'medium', 'full'] as const
 
 /** The modes that ship. Stored records with a removed kind migrate to paper. */
-export const NOTE_KINDS: readonly NoteKind[] = ['paper', 'writer', 'notepad', 'playful'] as const
+export const NOTE_KINDS: readonly NoteKind[] = ['paper', 'writer', 'notepad'] as const
 
 /** Max title length before it is clamped (list rows stay readable). */
 export const NOTE_TITLE_MAX = 200
@@ -97,10 +97,9 @@ export function addTag(tags: string[], raw: string): string[] {
 /**
  * Coerces anything (loaded JSON, form state) into a valid PageStyle. Unknown
  * or missing members fall back to the defaults, so bad data can never crash
- * the canvas. Removed kinds (`journal`, `safe`, `capsule` from older
- * versions) reopen as plain `paper`, and the removed burn/lock/mood/prompt
- * fields are simply dropped. The pre-width `fullWidth: true` flag migrates
- * onto the new three-level `width` as `full`.
+ * the canvas. Retired kinds (`journal`, `safe`, `capsule`, `playful`) reopen
+ * as plain `paper`; the pre-width `fullWidth: true` flag migrates onto the
+ * three-level `width` as `full`.
  */
 export function coercePageStyle(value: unknown): PageStyle {
   if (!value || typeof value !== 'object') return { ...DEFAULT_PAGE_STYLE }

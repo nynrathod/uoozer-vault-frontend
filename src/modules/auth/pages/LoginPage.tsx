@@ -65,7 +65,7 @@ export function LoginPage() {
           )}
 
           <div>
-            <Label htmlFor="email" className="text-meta text-gray-ui mb-1.5 block font-medium">
+            <Label htmlFor="email">
               Email
             </Label>
             <Input
@@ -79,12 +79,12 @@ export function LoginPage() {
               className="uv-input"
             />
             {errors.email && (
-              <p className="text-section-label text-failed mt-1.5">{errors.email.message}</p>
+              <p className="uv-field-error">{errors.email.message}</p>
             )}
           </div>
 
           <div>
-            <Label htmlFor="password" className="text-meta text-gray-ui mb-1.5 block font-medium">
+            <Label htmlFor="password">
               Password
             </Label>
             <PasswordInput
@@ -96,7 +96,7 @@ export function LoginPage() {
               className="uv-input"
             />
             {errors.password && (
-              <p className="text-section-label text-failed mt-1.5">{errors.password.message}</p>
+              <p className="uv-field-error">{errors.password.message}</p>
             )}
           </div>
 
@@ -145,7 +145,7 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="text-meta text-muted-foreground mt-6 text-center">
+        <p className="uv-auth-note">
           New to Uoozer?{' '}
           <Link to={ROUTES.SIGNUP} className="text-blue-ink font-medium hover:underline">
             Create a vault

@@ -9,7 +9,6 @@ import {
   CornerUpLeft,
   FileText,
   Layers,
-  Lightbulb,
   MoreHorizontal,
   PencilLine,
   Pin,
@@ -30,6 +29,7 @@ import { noteCounts } from '../utils/document'
 import { searchNotes } from '../utils/searchNotes'
 import { useNotesStore } from '../store/notesStore'
 import { EmojiPopover } from './editor/EmojiPopover'
+import { NoteIconGlyph } from './NoteIconGlyph'
 import type { NoteKind, NoteRecord, NoteView } from '../types'
 
 /** The sheet shows 2 children + "Show 3 more" under Project Ideas. */
@@ -39,11 +39,10 @@ const ROOT_PREVIEW = 6
 const EXPANDED_KEY = 'uoozer.notes.tree.expanded'
 const PINNED_PREVIEW = 3
 
-/** Fallback glyph per kind . */
+/** Fallback glyph per kind. */
 const KIND_ICON: Partial<Record<NoteKind, typeof FileText>> = {
   writer: RefreshCw,
   notepad: StickyNote,
-  playful: Lightbulb,
 }
 
 /** The All · Starred · Pinned popover — icon, label and a LIVE count per
@@ -62,12 +61,8 @@ const VIEW_OPTIONS: {
 function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {
   const Icon = KIND_ICON[note.pageStyle.kind] ?? FileText
   return note.icon ? (
-    <span
-      className="flex-none leading-none"
-      style={{ width: size, fontSize: Math.max(12, size - 2) }}
-      aria-hidden="true"
-    >
-      {note.icon}
+    <span className="flex-none leading-none" aria-hidden="true">
+      <NoteIconGlyph value={note.icon} size={Math.max(12, size - 2)} />
     </span>
   ) : (
     <Icon style={{ width: size, height: size, strokeWidth: 1.6 }} aria-hidden="true" />
@@ -299,7 +294,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
     const { note, children, depth } = node
     const expandedNow = isOpen(node)
     /* While a quick-search filter is active NOTHING may be hidden behind
-       preview caps — the 3rd+ child or the 7th+ root result used to sit
+       preview caps — the 3rd+ child or the 7th+ root result must not sit
        behind "Show more", which made search look broken (matches the
        user typed for were on screen's cutting room floor). Searching
        shows every hit at once. */
@@ -364,7 +359,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
             <RowIcon note={note} />
             {open && (
               <>
-                <span className="min-w-0 flex-1 truncate text-left">
+                <span className="note-row-label">
                   {note.title || 'Untitled'}
                 </span>
                 <span className="nsb-acts">
@@ -634,7 +629,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
       <div className="nsb-fixed">
         <button type="button" className="nsb-row mt-px w-full text-left" onClick={createRootNote}>
           <Plus className="h-4 w-4 flex-none" strokeWidth={1.6} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-left">New note</span>
+          <span className="note-row-label">New note</span>
           <span className="nsb-kbd">⌘N</span>
         </button>
 
@@ -670,7 +665,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
                 onClick={() => openNote(note.id)}
               >
                 <RowIcon note={note} />
-                <span className="min-w-0 flex-1 truncate text-left">
+                <span className="note-row-label">
                   {note.title || 'Untitled'}
                 </span>
               </button>
@@ -812,7 +807,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
                       }}
                     >
                       <span className="nsb-tagdash">#</span>
-                      <span className="min-w-0 flex-1 truncate text-left">{tag.name}</span>
+                      <span className="note-row-label">{tag.name}</span>
                       <span className="nsb-kbd">{tag.count}</span>
                       {active && (
                         <span
@@ -834,7 +829,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
       <div className="nsb-bottom">
         <button type="button" className="nsb-row w-full text-left" onClick={openTrash}>
           <Trash2 className="h-4 w-4 flex-none" strokeWidth={1.6} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-left">Trash</span>
+          <span className="note-row-label">Trash</span>
           {counts.trash > 0 && <span className="nsb-kbd">{counts.trash}</span>}
         </button>
       </div>
@@ -846,8 +841,9 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
         onClose={() => setIconPicker(null)}
         anchorEl={iconPicker?.anchor ?? null}
         label="Change icon"
-        onSelect={(char) => {
-          if (iconPicker) useNotesStore.getState().setIcon(iconPicker.note.id, char)
+        allowIcons
+        onSelect={(value) => {
+          if (iconPicker) useNotesStore.getState().setIcon(iconPicker.note.id, value)
         }}
         onRemove={() => {
           if (iconPicker) useNotesStore.getState().setIcon(iconPicker.note.id, null)

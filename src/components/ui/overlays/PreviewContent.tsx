@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Archive } from 'lucide-react'
 import { toast } from 'sonner'
-import { PdfPreview } from './PdfPreview'
+const PdfPreview = lazy(() => import('./PdfPreview').then((m) => ({ default: m.PdfPreview })))
 import { FilePreviewer } from './FilePreviewer'
 import { ZipPreview } from './ZipPreview'
 import { PreviewEmpty } from './PreviewEmpty'
@@ -345,14 +345,22 @@ export function PreviewContent({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cn('uv-preview-viewer', detailsOpen && 'uv-preview-viewer-open')}>
         {pdfData ? (
-          <PdfPreview
-            data={pdfData}
-            fileName={file.name}
-            onDownload={handleDownload}
-            onPageCount={(count: number) =>
-              onDetailLoaded(`${count} ${count === 1 ? 'page' : 'pages'}`)
+          <Suspense
+            fallback={
+              <div className="text-muted-foreground flex h-full items-center justify-center text-[13px]">
+                Loading PDF…
+              </div>
             }
-          />
+          >
+            <PdfPreview
+              data={pdfData}
+              fileName={file.name}
+              onDownload={handleDownload}
+              onPageCount={(count: number) =>
+                onDetailLoaded(`${count} ${count === 1 ? 'page' : 'pages'}`)
+              }
+            />
+          </Suspense>
         ) : (
           <FilePreviewer
             fileName={file.name}

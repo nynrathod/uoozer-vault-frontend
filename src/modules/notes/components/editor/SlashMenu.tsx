@@ -59,7 +59,7 @@ export function SlashMenu() {
   }, [flat.length])
 
   /* Every (re)open starts the highlight back at the FIRST item — the menu
-     used to remember the last highlighted row across opens. */
+     starts on the first row of every open. */
   useEffect(() => {
     if (open) setIndex(0)
   }, [open])
@@ -302,12 +302,12 @@ export function SlashMenu() {
                        the ProseMirror caret) in the editor: without it the
                        button steals focus, the editor's blur handler closes
                        the menu BEFORE the click fires, and the "/" stays in
-                       the text with nothing inserted (the reported bug). */
+                       the text with nothing inserted. */
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => apply(command)}
                   >
                     <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                    <span className="min-w-0 flex-1 truncate text-left">{command.label}</span>
+                    <span className="note-row-label">{command.label}</span>
                     {command.shortcut && (
                       <span className="note-slash-hint">{command.shortcut}</span>
                     )}

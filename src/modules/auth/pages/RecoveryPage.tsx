@@ -133,7 +133,7 @@ export function RecoveryPage() {
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-meta text-gray-ui font-medium">
+              <Label htmlFor="email">
                 Email
               </Label>
               <Input
@@ -147,12 +147,12 @@ export function RecoveryPage() {
                 className="uv-input"
               />
               {step1Errors.email && (
-                <p className="text-meta text-failed mt-1">{step1Errors.email.message}</p>
+                <p className="uv-field-error">{step1Errors.email.message}</p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="recoveryKey" className="text-meta text-gray-ui font-medium">
+              <Label htmlFor="recoveryKey">
                 Recovery key
               </Label>
               <Input
@@ -166,7 +166,7 @@ export function RecoveryPage() {
                 className="uv-input font-mono"
               />
               {step1Errors.recoveryKey && (
-                <p className="text-meta text-failed mt-1">{step1Errors.recoveryKey.message}</p>
+                <p className="uv-field-error">{step1Errors.recoveryKey.message}</p>
               )}
             </div>
 
@@ -195,7 +195,7 @@ export function RecoveryPage() {
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="password" className="text-meta text-gray-ui font-medium">
+              <Label htmlFor="password">
                 New password
               </Label>
               <div className="relative">
@@ -219,12 +219,12 @@ export function RecoveryPage() {
                 </button>
               </div>
               {step2Errors.password && (
-                <p className="text-meta text-failed mt-1">{step2Errors.password.message}</p>
+                <p className="uv-field-error">{step2Errors.password.message}</p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="confirmPassword" className="text-meta text-gray-ui font-medium">
+              <Label htmlFor="confirmPassword">
                 Confirm new password
               </Label>
               <Input
@@ -237,7 +237,7 @@ export function RecoveryPage() {
                 className="uv-input"
               />
               {step2Errors.confirmPassword && (
-                <p className="text-meta text-failed mt-1">{step2Errors.confirmPassword.message}</p>
+                <p className="uv-field-error">{step2Errors.confirmPassword.message}</p>
               )}
             </div>
 
@@ -272,7 +272,7 @@ export function RecoveryPage() {
           </form>
         )}
 
-        <p className="text-meta text-muted-foreground mt-6 text-center">
+        <p className="uv-auth-note">
           Remembered your password?{' '}
           <Link
             to={ROUTES.LOGIN}

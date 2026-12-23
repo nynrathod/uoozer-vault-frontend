@@ -2,7 +2,7 @@
 
 import * as Comlink from 'comlink'
 import * as _sodiumModule from 'libsodium-wrappers'
-import { createBLAKE3 } from 'hash-wasm'
+import { argon2id, createBLAKE3 } from 'hash-wasm'
 
 import type {
   Argon2Params,
@@ -63,7 +63,6 @@ const api: CryptoApi = {
   ): Promise<DerivedKeys> {
     assertReady()
     const salt = await this.base64ToBytes(saltB64)
-    const { argon2id } = await import('hash-wasm')
 
     const masterKey = await argon2id({
       password,

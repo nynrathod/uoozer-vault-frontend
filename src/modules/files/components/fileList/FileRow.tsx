@@ -90,7 +90,7 @@ export const FileRow = memo(function FileRow({
         isDragOver
           ? 'bg-secondary ring-primary/40 z-20 ring-2 ring-inset'
           : isSelected
-            ? 'bg-active'
+            ? 'bg-active-surface'
             : !isDragging
               ? 'hover:bg-accent'
               : '',
@@ -232,7 +232,7 @@ export const FileRow = memo(function FileRow({
             <button
               type="button"
               onClick={handleRestore}
-              className="text-ghost hover:bg-active hover:text-label flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-120"
+              className="uv-icon-ghost"
               title="Restore"
             >
               <RotateCcw className="h-4 w-4" />
@@ -240,7 +240,7 @@ export const FileRow = memo(function FileRow({
             <button
               type="button"
               onClick={handleDownload}
-              className="text-ghost hover:bg-active hover:text-label flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-120"
+              className="uv-icon-ghost"
               title="Download"
             >
               <Download className="h-4 w-4" />
@@ -251,7 +251,7 @@ export const FileRow = memo(function FileRow({
             <button
               type="button"
               onClick={handleDownload}
-              className="text-ghost hover:bg-active hover:text-label flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-120"
+              className="uv-icon-ghost"
               title="Download"
             >
               <Download className="h-4 w-4" />
@@ -260,7 +260,7 @@ export const FileRow = memo(function FileRow({
               <button
                 type="button"
                 onClick={() => handleCopyLink()}
-                className="text-ghost hover:bg-active hover:text-label flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-120"
+                className="uv-icon-ghost"
                 title="Copy Link"
               >
                 {copied ? (
@@ -270,16 +270,6 @@ export const FileRow = memo(function FileRow({
                 )}
               </button>
             )}
-            {/* {!isShareMode && (
-              <button
-                type="button"
-                onClick={() => onShare(item, isFolder)}
-                className="text-ghost hover:bg-active hover:text-label flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-[120ms]"
-                title="Share"
-              >
-                <Share2 className="h-4 w-4" />
-              </button>
-            )} */}
             <FileActionsMenu
               item={item}
               isFolder={isFolder}
@@ -296,7 +286,7 @@ export const FileRow = memo(function FileRow({
               trigger={
                 <button
                   type="button"
-                  className="text-ghost hover:bg-active hover:text-label flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-120"
+                  className="uv-icon-ghost"
                   title="More"
                 >
                   <MoreHorizontal className="h-4 w-4" />

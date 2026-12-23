@@ -2,12 +2,11 @@
 @import 'tailwindcss';
 @import './modules/notes/notes.css';
 /* ============================================================================
-   THEME TRANSITION FLICKER FIX
+   THEME SWITCHING
    ============================================================================ */
 
-/* When switching themes, temporarily disable ALL transitions to prevent
-   the ugly color-flicker across every element. We add this class via JS
-   during theme change, then remove it after 50ms. */
+/* While a theme switch paints, transitions are paused (the class is added
+   by JS for the switch, then removed) so colors land in one frame. */
 
 html.theme-switching,
 html.theme-switching *,
@@ -888,6 +887,23 @@ body.theme-switching *::after {
     padding: 1px 7px;
     min-width: 24px;
     text-align: center;
+  }
+
+  /* Auth switch note — the "Already have an account? Sign in" line every
+     auth form closes with. */
+  .uv-auth-note {
+    @apply text-meta text-muted-foreground mt-6 text-center;
+  }
+
+  /* Field error — the message under an invalid field (Components sheet). */
+  .uv-field-error {
+    @apply text-section-label text-failed mt-1.5;
+  }
+
+  /* Ghost icon button — 28px square, ghost glyph, Active wash on hover.
+     The same control FileRow and the pickers use for quiet actions. */
+  .uv-icon-ghost {
+    @apply text-ghost hover:bg-active-surface hover:text-ink flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm transition-colors duration-120;
   }
 
   /* =====================================================================

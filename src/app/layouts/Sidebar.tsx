@@ -194,7 +194,7 @@ export function Sidebar() {
               setSearchOpen(true)
               closeMobileMenu()
             }}
-            title="Search (⌘K)"
+            title="Search (⌘F)"
             className={cn(
               'text-gray-strong hover:bg-hover-surface mt-3 flex h-7.5 w-full shrink-0 items-center gap-2.5 rounded-sm text-[13.5px] leading-7.5 transition-colors duration-120',
               isExpanded ? 'px-2' : 'justify-center px-0'
@@ -205,7 +205,7 @@ export function Sidebar() {
             {isExpanded && (
               <>
                 <span className="flex-1 truncate text-left">Search</span>
-                <span className="text-muted-foreground text-[11.5px] tabular-nums">⌘K</span>
+                <span className="text-muted-foreground text-[11.5px] tabular-nums">⌘F</span>
               </>
             )}
           </button>
@@ -239,27 +239,6 @@ export function Sidebar() {
             </>
           )}
         </div>
-
-        {/* Storage usage */}
-        {/* {isExpanded && (
-          <div className="px-2 pt-1 pb-2.5">
-            <div className="text-muted-foreground flex items-baseline justify-between text-[12px] leading-4">
-              <span className="tabular-nums">
-                {usedLabel} of {quotaLabel}
-              </span>
-              <span>Free plan</span>
-            </div>
-
-            <div className="bg-line mt-1.5 h-[3px] w-full overflow-hidden rounded-[2px]">
-              <div
-                className="bg-primary h-full rounded-[2px] transition-[width] duration-200"
-                style={{
-                  width: `${Math.max(usedPercent, usedBytes > 0 ? 1 : 0)}%`,
-                }}
-              />
-            </div>
-          </div>
-        )} */}
 
         {/* Account */}
         <div className="shrink-0">

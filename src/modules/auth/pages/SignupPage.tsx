@@ -156,7 +156,7 @@ export function SignupPage() {
           )}
 
           <div>
-            <Label htmlFor="fullName" className="text-meta text-gray-ui mb-1.5 block font-medium">
+            <Label htmlFor="fullName">
               Full name
             </Label>
             <Input
@@ -169,12 +169,12 @@ export function SignupPage() {
               className="uv-input"
             />
             {errors.fullName && (
-              <p className="text-section-label text-failed mt-1.5">{errors.fullName.message}</p>
+              <p className="uv-field-error">{errors.fullName.message}</p>
             )}
           </div>
 
           <div>
-            <Label htmlFor="email" className="text-meta text-gray-ui mb-1.5 block font-medium">
+            <Label htmlFor="email">
               Email
             </Label>
             <Input
@@ -187,12 +187,12 @@ export function SignupPage() {
               className="uv-input"
             />
             {errors.email && (
-              <p className="text-section-label text-failed mt-1.5">{errors.email.message}</p>
+              <p className="uv-field-error">{errors.email.message}</p>
             )}
           </div>
 
           <div>
-            <Label htmlFor="password" className="text-meta text-gray-ui mb-1.5 block font-medium">
+            <Label htmlFor="password">
               Password
             </Label>
             <PasswordInput
@@ -204,7 +204,7 @@ export function SignupPage() {
               className="uv-input"
             />
             {errors.password && (
-              <p className="text-section-label text-failed mt-1.5">{errors.password.message}</p>
+              <p className="uv-field-error">{errors.password.message}</p>
             )}
             {password.length > 0 && (
               <div className="mt-2 flex gap-1" aria-label="Password strength indicator">
@@ -228,7 +228,7 @@ export function SignupPage() {
           <div>
             <Label
               htmlFor="confirmPassword"
-              className="text-meta text-gray-ui mb-1.5 block font-medium"
+             
             >
               Confirm password
             </Label>
@@ -241,7 +241,7 @@ export function SignupPage() {
               className="uv-input"
             />
             {errors.confirmPassword && (
-              <p className="text-section-label text-failed mt-1.5">
+              <p className="uv-field-error">
                 {errors.confirmPassword.message}
               </p>
             )}
@@ -273,7 +273,7 @@ export function SignupPage() {
               </label>
             </div>
             {errors.acceptTerms && (
-              <p className="text-section-label text-failed mt-1.5">{errors.acceptTerms.message}</p>
+              <p className="uv-field-error">{errors.acceptTerms.message}</p>
             )}
           </div>
 
@@ -296,7 +296,7 @@ export function SignupPage() {
           </Button>
         </form>
 
-        <p className="text-meta text-muted-foreground mt-6 text-center">
+        <p className="uv-auth-note">
           Already have an account?{' '}
           <Link to={ROUTES.LOGIN} className="text-blue-ink font-medium hover:underline">
             Sign in
