@@ -194,7 +194,7 @@ export function Sidebar() {
               setSearchOpen(true)
               closeMobileMenu()
             }}
-            title="Search (⌘F)"
+            title="Search (⌘K)"
             className={cn(
               'text-gray-strong hover:bg-hover-surface mt-3 flex h-7.5 w-full shrink-0 items-center gap-2.5 rounded-sm text-[13.5px] leading-7.5 transition-colors duration-120',
               isExpanded ? 'px-2' : 'justify-center px-0'
@@ -205,7 +205,7 @@ export function Sidebar() {
             {isExpanded && (
               <>
                 <span className="flex-1 truncate text-left">Search</span>
-                <span className="text-muted-foreground text-[11.5px] tabular-nums">⌘F</span>
+                <span className="text-muted-foreground text-[11.5px] tabular-nums">⌘K</span>
               </>
             )}
           </button>

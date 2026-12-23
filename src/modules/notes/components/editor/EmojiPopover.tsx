@@ -1,7 +1,21 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import { Bus, Clock, Flag, Hand, Music, Pizza, Search, Shirt, Smile, Volleyball, X } from 'lucide-react'
+import {
+  Bus,
+  Clock,
+  Flag,
+  Hand,
+  Music,
+  Pizza,
+  Search,
+  Shirt,
+  Smile,
+  Volleyball,
+  X,
+} from 'lucide-react'
 import { buildIconGlyph, ICON_TINTS, isIconGlyph } from '../../editor/iconTints'
+import { ICON_GROUPS, IconGlyphView } from '../../editor/iconGlyph'
+import type { IconGroup } from '../../editor/iconGlyph'
 
 /* ============================================================================
  * THE PICKER — Notion's two-tab sheet ("Emoji" / "Icons").
@@ -11,11 +25,14 @@ import { buildIconGlyph, ICON_TINTS, isIconGlyph } from '../../editor/iconTints'
  * is hand-maintained — groups, names, skin tones and popularity all arrive
  * with a library bump.
  *
- * Icon data: Lucide's line icons (editor/iconGlyph.tsx), also a separate
- * chunk. Tapping an icon opens the tint flyout — Notion's ten-step palette —
- * and the pick is stored as a glyph reference (editor/iconTints.ts).
+ * Icon data: Lucide's line icons (editor/iconGlyph.tsx). The catalog is a
+ * few kilobytes of data over icons the bundle already carries, so it is
+ * part of this chunk — the Icons tab renders the moment the sheet opens,
+ * with no load step of its own. Tapping an icon opens the tint flyout —
+ * Notion's ten-step palette — and the pick is stored as a glyph reference
+ * (editor/iconTints.ts).
  *
- * Both chunks are prefetched on trigger pointer-down and cached at module
+ * The emoji chunk is prefetched on trigger pointer-down and cached at module
  * level, so by the time the click lands the sheet is ready and every tab
  * switch afterwards is instant.
  * ==========================================================================*/
@@ -59,12 +76,12 @@ function unifiedToEmoji(unified: string): string {
   return out
 }
 
-/* The dataset chunks — loaded ONLY when the picker can actually be needed.
-   Module-level caches: the first import fetches the chunk, every later call
-   (next open, shuffle, prefetch) resolves instantly. A rejected load clears
-   the slot so the next attempt retries instead of caching the failure. */
+/* The emoji dataset chunk — loaded ONLY when the picker can actually be
+   needed. Module-level cache: the first import fetches the chunk, every
+   later call (next open, shuffle, prefetch) resolves instantly. A rejected
+   load clears the slot so the next attempt retries instead of caching the
+   failure. */
 let emojiPromise: Promise<EmojiGroup[]> | null = null
-let iconPromise: Promise<typeof import('../../editor/iconGlyph')> | null = null
 
 function loadEmoji(): Promise<EmojiGroup[]> {
   if (!emojiPromise) {
@@ -95,25 +112,12 @@ function loadEmoji(): Promise<EmojiGroup[]> {
   return emojiPromise
 }
 
-function loadIcons(): Promise<typeof import('../../editor/iconGlyph')> {
-  if (!iconPromise) {
-    iconPromise = import('../../editor/iconGlyph')
-    iconPromise.catch(() => {
-      iconPromise = null
-    })
-  }
-  return iconPromise
-}
-
-/** Warm both catalogs without opening anything — called on pointer-down
+/** Warm the emoji catalog without opening anything — called on pointer-down
  *  over a trigger and once the notes screen goes idle, so by the time the
  *  click lands the sheet is ready. */
 export function prefetchEmojiData(): void {
   void loadEmoji().catch(() => {
     /* a prefetch must never surface an error; the open path retries */
-  })
-  void loadIcons().catch(() => {
-    /* same */
   })
 }
 
@@ -191,7 +195,8 @@ function saveTone(tone: number): void {
  * GEOMETRY — the card is 384 wide, capped at 420 tall; emoji sections render
  * three rows (27 cells) at first and grow six rows per approach, so the
  * first paint is a few hundred nodes instead of the whole 1,900-emoji
- * catalog. The Icons tab renders its ~230 glyphs at once — they are cheap.
+ * catalog. The Icons tab renders its ~230 glyphs from this chunk — the
+ * catalog is data the bundle already carries.
  * ==========================================================================*/
 
 const CARD_WIDTH = 384
@@ -203,25 +208,13 @@ const ROWS_PER_EXPAND = 6
 
 type PickerTab = 'emoji' | 'icons'
 
-/** A group of icon catalog entries (the lazy iconGlyph module's shape). */
-interface IconGroupRef {
-  id: string
-  title: string
-  items: { name: string }[]
-}
-
 /* ---- flyout placement — the one rule both flyouts share ----------------
    Above the tapped cell; when the cell sits too close to the card's top
    (the first grid rows) the flyout opens BELOW it instead, so it never
    crowds the search row. Horizontally it centers on the cell, clamped
    inside the card. */
 
-function flyoutLeft(
-  cellRect: DOMRect,
-  cardRect: DOMRect,
-  width: number,
-  inset: number
-): number {
+function flyoutLeft(cellRect: DOMRect, cardRect: DOMRect, width: number, inset: number): number {
   return Math.max(
     inset,
     Math.min(
@@ -231,12 +224,7 @@ function flyoutLeft(
   )
 }
 
-function flyoutTop(
-  cellRect: DOMRect,
-  cardRect: DOMRect,
-  above: number,
-  below: number
-): number {
+function flyoutTop(cellRect: DOMRect, cardRect: DOMRect, above: number, below: number): number {
   return cellRect.top - cardRect.top > 52
     ? cellRect.top - cardRect.top - above
     : cellRect.bottom - cardRect.top + below
@@ -285,9 +273,9 @@ export function EmojiPopover({
   const scrollRef = useRef<HTMLDivElement>(null)
   /* Which tab the sheet is on — Emoji first, like Notion. */
   const [tab, setTab] = useState<PickerTab>('emoji')
-  /* The catalogs (null until the chunks land → skeleton paints instantly). */
+  /* The emoji catalog (null until its chunk lands → skeleton paints
+     instantly; the icon catalog is part of this chunk, always ready). */
   const [groups, setGroups] = useState<EmojiGroup[] | null>(null)
-  const [iconCatalog, setIconCatalog] = useState<typeof import('../../editor/iconGlyph') | null>(null)
   const [query, setQuery] = useState('')
   const [tone, setTone] = useState(0)
   const [toneStripOpen, setToneStripOpen] = useState(false)
@@ -307,7 +295,7 @@ export function EmojiPopover({
   /* A chunk that failed to arrive — the sheet offers a retry row. */
   const [loadFailed, setLoadFailed] = useState(false)
 
-  /* ---- data — two chunks, cached; prefetched on trigger pointer-down ---- */
+  /* ---- data — the emoji chunk, cached; prefetched on trigger pointer-down ---- */
 
   useEffect(() => {
     let alive = true
@@ -324,21 +312,10 @@ export function EmojiPopover({
       .catch(() => {
         if (alive) setLoadFailed(true)
       })
-    if (allowIcons) {
-      void loadIcons()
-        .then((loaded) => {
-          if (!alive) return
-          setIconCatalog(loaded)
-          setLoadFailed(false)
-        })
-        .catch(() => {
-          if (alive) setLoadFailed(true)
-        })
-    }
     return () => {
       alive = false
     }
-  }, [allowIcons])
+  }, [])
 
   const retryLoad = () => {
     setLoadFailed(false)
@@ -351,11 +328,6 @@ export function EmojiPopover({
         setHand(loaded[0]?.items.find((item) => item.char === '\u{270B}') ?? null)
       })
       .catch(() => setLoadFailed(true))
-    if (allowIcons) {
-      void loadIcons()
-        .then(setIconCatalog)
-        .catch(() => setLoadFailed(true))
-    }
   }
 
   useEffect(() => {
@@ -456,7 +428,7 @@ export function EmojiPopover({
     return hits.slice(0, 150)
   }, [query, groups])
 
-  const icons = iconCatalog?.ICON_GROUPS ?? null
+  const icons = ICON_GROUPS
 
   /* The icon hits while filtering the Icons tab (name match). */
   const iconResults = useMemo(() => {
@@ -522,23 +494,20 @@ export function EmojiPopover({
     setToneStripOpen((prev) => !prev)
   }
 
-  const openVariants = useCallback(
-    (record: EmojiRecord, cell: HTMLElement) => {
-      setToneStripOpen(false)
-      const card = rootRef.current
-      if (!card) return
-      const cardRect = card.getBoundingClientRect()
-      const cellRect = cell.getBoundingClientRect()
-      const count = record.variants.length + 1
-      const width = count * 32 + (count - 1) * 2 + 10
-      setVariants({
-        record,
-        left: flyoutLeft(cellRect, cardRect, width, 10),
-        top: flyoutTop(cellRect, cardRect, 44, 8),
-      })
-    },
-    []
-  )
+  const openVariants = useCallback((record: EmojiRecord, cell: HTMLElement) => {
+    setToneStripOpen(false)
+    const card = rootRef.current
+    if (!card) return
+    const cardRect = card.getBoundingClientRect()
+    const cellRect = cell.getBoundingClientRect()
+    const count = record.variants.length + 1
+    const width = count * 32 + (count - 1) * 2 + 10
+    setVariants({
+      record,
+      left: flyoutLeft(cellRect, cardRect, width, 10),
+      top: flyoutTop(cellRect, cardRect, 44, 8),
+    })
+  }, [])
 
   /* ---- tint flyout — the icon's color variants, clamped inside the card -- */
 
@@ -579,7 +548,7 @@ export function EmojiPopover({
 
   /* Searching: one flat, ranked grid — the rail hides, like Notion. */
   const searching = Boolean(tab === 'emoji' ? results : iconResults)
-  const showSkeleton = tab === 'emoji' ? !groups && !searching : !icons && !searching
+  const showSkeleton = tab === 'emoji' && !groups && !searching
 
   /* The frequently-used section: values may be emoji or glyph references. */
   const recentValues = useMemo(
@@ -618,7 +587,7 @@ export function EmojiPopover({
   return (
     <div
       ref={rootRef}
-      className={`note-emoji is-card${dark ? ' is-dark' : ''}`}
+      className={`note-emoji is-card${dark ? 'is-dark' : ''}`}
       style={{ top, left, maxHeight: CARD_MAX_HEIGHT }}
       role="dialog"
       aria-label={label}
@@ -637,7 +606,7 @@ export function EmojiPopover({
               type="button"
               role="tab"
               aria-selected={tab === value}
-              className={`note-emoji-tab${tab === value ? ' is-active' : ''}`}
+              className={`note-emoji-tab${tab === value ? 'is-active' : ''}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => switchTab(value)}
             >
@@ -700,39 +669,6 @@ export function EmojiPopover({
             </button>
           )}
         </div>
-        {hand && tab === 'emoji' && (
-          <div className="note-tone-anchor">
-            <button
-              type="button"
-              className="note-emoji-tone"
-              aria-label="Default skin tone"
-              aria-expanded={toneStripOpen}
-              title="Skin tone"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={toggleToneStrip}
-            >
-              {tone > 0 ? (hand.variants[tone - 1] ?? hand.char) : hand.char}
-            </button>
-            {toneStripOpen && (
-              <div className="note-emoji-variants note-tone-strip" role="menu" aria-label="Skin tone">
-                {[hand.char, ...hand.variants].map((char, index) => (
-                  <button
-                    key={char}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={tone === index}
-                    aria-label={index === 0 ? 'No skin tone' : `Skin tone ${index}`}
-                    className={tone === index ? 'is-active' : undefined}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => chooseTone(index)}
-                  >
-                    {char}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Category rail — Notion's emoji glyph bar under the search; it rides
@@ -745,7 +681,7 @@ export function EmojiPopover({
             aria-selected={activeCat === 'recent'}
             aria-label="Frequently Used"
             title="Frequently Used"
-            className={`note-emoji-cat${activeCat === 'recent' ? ' is-active' : ''}`}
+            className={`note-emoji-cat${activeCat === 'recent' ? 'is-active' : ''}`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => scrollToCat('recent')}
           >
@@ -759,7 +695,7 @@ export function EmojiPopover({
               aria-selected={activeCat === meta.id}
               aria-label={meta.title}
               title={meta.title}
-              className={`note-emoji-cat${activeCat === meta.id ? ' is-active' : ''}`}
+              className={`note-emoji-cat${activeCat === meta.id ? 'is-active' : ''}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => scrollToCat(meta.id)}
             >
@@ -791,12 +727,17 @@ export function EmojiPopover({
         )}
 
         {!showSkeleton && tab === 'emoji' && searching && (
-          <EmojiSearchGrid items={results ?? []} tone={tone} onPick={onCellPick} onOpenVariants={openVariants} />
+          <EmojiSearchGrid
+            items={results ?? []}
+            tone={tone}
+            onPick={onCellPick}
+            onOpenVariants={openVariants}
+          />
         )}
         {!showSkeleton && tab === 'icons' && searching && (
           <IconSearchGrid
             items={iconResults ?? []}
-            GlyphView={iconCatalog?.IconGlyphView}
+            GlyphView={IconGlyphView}
             onOpenTints={openTints}
           />
         )}
@@ -806,14 +747,16 @@ export function EmojiPopover({
             values={recentValues}
             title={recentTitle}
             tone={tone}
-            GlyphView={iconCatalog?.IconGlyphView}
+            GlyphView={IconGlyphView}
             onPick={onCellPick}
             onOpenVariants={openVariants}
             onOpenTints={openTints}
           />
         )}
 
-        {!showSkeleton && !searching && tab === 'emoji' &&
+        {!showSkeleton &&
+          !searching &&
+          tab === 'emoji' &&
           groups?.map((group) => {
             if (group.items.length === 0) return null
             return (
@@ -828,12 +771,14 @@ export function EmojiPopover({
             )
           })}
 
-        {!showSkeleton && !searching && tab === 'icons' &&
+        {!showSkeleton &&
+          !searching &&
+          tab === 'icons' &&
           icons?.map((group) => (
             <IconSection
               key={group.id}
               group={group}
-              GlyphView={iconCatalog?.IconGlyphView}
+              GlyphView={IconGlyphView}
               onOpenTints={openTints}
             />
           ))}
@@ -847,9 +792,7 @@ export function EmojiPopover({
               key={char}
               type="button"
               aria-label={
-                index === 0
-                  ? variants.record.name
-                  : `${variants.record.name} — skin tone ${index}`
+                index === 0 ? variants.record.name : `${variants.record.name} — skin tone ${index}`
               }
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
@@ -865,8 +808,11 @@ export function EmojiPopover({
 
       {/* The tint flyout — floats above the tapped icon cell (Icons tab):
           the same glyph in Notion's ten tints; a tap picks that pairing. */}
-      {tints && iconCatalog && (
-        <div className="note-emoji-variants note-tint-strip" style={{ left: tints.left, top: tints.top }}>
+      {tints && (
+        <div
+          className="note-emoji-variants note-tint-strip"
+          style={{ left: tints.left, top: tints.top }}
+        >
           {ICON_TINTS.map((tint) => (
             <button
               key={tint.id}
@@ -879,7 +825,7 @@ export function EmojiPopover({
                 select(buildIconGlyph(tints.name, tint.id))
               }}
             >
-              <iconCatalog.IconGlyphView name={tints.name} tint={tint.id} size={22} />
+              <IconGlyphView name={tints.name} tint={tint.id} size={22} />
             </button>
           ))}
         </div>
@@ -907,7 +853,7 @@ function recentsRecord(char: string): EmojiRecord {
  * so no parent ref churns them either.
  * ==========================================================================*/
 
-type GlyphView = typeof import('../../editor/iconGlyph').IconGlyphView
+type GlyphView = typeof IconGlyphView
 
 interface EmojiCellProps {
   record: EmojiRecord
@@ -918,12 +864,19 @@ interface EmojiCellProps {
 
 /** One emoji cell: the body inserts, the corner caret opens the tone flyout,
  *  press-and-hold (touch) opens it too. */
-const EmojiCell = memo(function EmojiCell({ record, tone, onPick, onOpenVariants }: EmojiCellProps) {
+const EmojiCell = memo(function EmojiCell({
+  record,
+  tone,
+  onPick,
+  onOpenVariants,
+}: EmojiCellProps) {
   const toneable = record.variants.length > 0
   const pressTimer = useRef<number | null>(null)
   const longPressed = useRef(false)
   const char =
-    tone > 0 && record.variants.length > 0 ? (record.variants[tone - 1] ?? record.char) : record.char
+    tone > 0 && record.variants.length > 0
+      ? (record.variants[tone - 1] ?? record.char)
+      : record.char
 
   const clearPress = () => {
     if (pressTimer.current !== null) {
@@ -935,7 +888,7 @@ const EmojiCell = memo(function EmojiCell({ record, tone, onPick, onOpenVariants
   return (
     <button
       type="button"
-      className={`note-emoji-item${toneable ? ' has-tone' : ''}`}
+      className={`note-emoji-item${toneable ? 'has-tone' : ''}`}
       aria-label={record.name}
       title={record.name}
       onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -1052,7 +1005,7 @@ const EmojiSection = memo(function EmojiSection({
 })
 
 interface IconSectionProps {
-  group: IconGroupRef
+  group: IconGroup
   GlyphView?: GlyphView
   onOpenTints: (name: string, cell: HTMLElement) => void
 }

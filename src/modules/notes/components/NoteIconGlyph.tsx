@@ -1,16 +1,13 @@
-import { lazy, Suspense } from 'react'
 import { parseIconGlyph } from '../editor/iconTints'
+import { IconGlyphView } from '../editor/iconGlyph'
 
 /**
  * Renders a note's icon value everywhere a note is presented: emoji
  * characters render as text, glyph references (`icn:…`) as their Lucide
- * icon. The icon catalog is a lazy chunk, so pages never carry it until a
- * glyph actually appears — then it is cached for every later use.
+ * icon. The icon catalog is a few kilobytes of data over icons the notes
+ * chunk already carries, so every icon renders synchronously wherever a
+ * note is presented — no load step, no fallback gap.
  */
-const IconGlyphView = lazy(() =>
-  import('../editor/iconGlyph').then((mod) => ({ default: mod.IconGlyphView }))
-)
-
 export function NoteIconGlyph({
   value,
   size = 16,
@@ -28,9 +25,5 @@ export function NoteIconGlyph({
       </span>
     )
   }
-  return (
-    <Suspense fallback={<span style={{ display: 'inline-block', width: size, height: size }} />}>
-      <IconGlyphView name={glyph.name} tint={glyph.tint} size={size} className={className} />
-    </Suspense>
-  )
+  return <IconGlyphView name={glyph.name} tint={glyph.tint} size={size} className={className} />
 }

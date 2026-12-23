@@ -1533,35 +1533,6 @@ body.note-col-resizing {
   font-weight: 500;
   box-shadow: 0 1px 2px rgb(17 24 39 / 0.12);
 }
-/* The Full width row's trailing switch. */
-.note-style-switch {
-  margin-left: auto;
-  width: 28px;
-  height: 16px;
-  border-radius: 8px;
-  background: #d5dae3;
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  transition: background 140ms ease;
-}
-.dark .note-style-switch {
-  background: hsl(var(--secondary));
-}
-.note-style-switch.is-on {
-  background: hsl(var(--brand));
-}
-.note-style-switch-knob {
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 6px;
-  background: #fff;
-  transition: transform 140ms ease;
-}
-.note-style-switch.is-on .note-style-switch-knob {
-  transform: translateX(12px);
-}
 
 /* ── The tag menu — the popover the title's "Add tag" button opens ─────────
    The shared menu sheet (§2) plus one field on top and a scrolling list of
@@ -2291,23 +2262,28 @@ body.note-col-resizing {
    module that inherits from the editor root, tables and callouts included.
    The notepad (ruled grid) and the writer (serif voice) fix their own
    type on purpose; their segments render disabled in the style panel. */
-.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='sans'] .note-prosemirror {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='sans']
+  .note-prosemirror {
   font-family: var(--font-sans);
 }
-.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='serif'] .note-prosemirror {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='serif']
+  .note-prosemirror {
   font-family: var(--font-serif);
 }
-.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='mono'] .note-prosemirror {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='mono']
+  .note-prosemirror {
   font-family: var(--font-mono);
 }
 /* Titles: the pick applies only where no kind fixes the display title —
    the kind rules (writer Newsreader, notepad Caveat) sit later at equal
    specificity and win, so display titles keep their identity and PAPER
    titles follow the pick. */
-.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='serif'] .note-title-input {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='serif']
+  .note-title-input {
   font-family: var(--font-serif);
 }
-.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='mono'] .note-title-input {
+.note-canvas:not([data-kind='notepad']):not([data-kind='writer'])[data-font='mono']
+  .note-title-input {
   font-family: var(--font-mono);
 }
 
@@ -4743,13 +4719,12 @@ body.note-col-resizing {
   color: hsl(var(--muted-foreground));
   font-size: 11.5px;
   font-weight: 500;
-  padding: 10px 12px 4px;
+  padding: 10px 0px 4px;
 }
 .note-emoji-grid {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 2px;
-  padding: 0 10px;
 }
 .note-emoji-item {
   display: flex;
@@ -4772,7 +4747,10 @@ body.note-col-resizing {
 .note-emoji-item.is-glyph {
   color: hsl(var(--foreground));
 }
-
+.note-emoji-item.is-glyph svg {
+  width: 20px !important;
+  height: 20px !important;
+}
 /* Skin tones, Notion-style: on DESKTOP a tiny caret appears in the corner
    on hover — clicking it opens the tone flyout (the emoji body itself always
    inserts). On TOUCH there is no hover: the corner dot hints that

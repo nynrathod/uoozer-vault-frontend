@@ -13,7 +13,8 @@ import type { NoteKind, PageBackground } from '../../types'
 /**
  * Page style — the one quiet sheet the ⋯ menu opens. The mode row keeps the
  * three writing surfaces (Paper, Writer, Notepad) reachable; background,
- * font, text size and full width follow. Reset appears only once something
+ * font, text size and width follow. Width is the resize control: Normal ·
+ * Stretch · Full. Reset appears only once something
  * actually deviates from the default style. Escape and an outside click
  * dismiss it.
  */
@@ -150,20 +151,34 @@ export function NotePageStyleMenu({
         ))}
       </div>
 
-      <span className="note-menu-sep" />
-
-      <button
-        type="button"
-        role="switch"
-        aria-checked={style.width === 'full'}
-        className="note-menu-row"
-        onClick={() => setPageStyle(note.id, { width: style.width === 'full' ? 'normal' : 'full' })}
-      >
-        Full width
-        <span className={`note-style-switch${style.width === 'full' ? ' is-on' : ''}`}>
-          <span className="note-style-switch-knob" />
-        </span>
-      </button>
+      <p className="note-style-label">Width</p>
+      <div className="note-style-seg">
+        {(
+          [
+            ['normal', 'Normal'],
+            ['medium', 'Stretch'],
+            ['full', 'Full'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={style.width === value}
+            title={
+              value === 'normal'
+                ? 'The classic 700px column'
+                : value === 'medium'
+                  ? 'Responsive — larger than Normal, never the whole canvas'
+                  : 'Use the whole canvas width'
+            }
+            className={`note-style-seg-btn${style.width === value ? ' is-active' : ''}`}
+            onClick={() => setPageStyle(note.id, { width: value })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       {changed && (
         <>
