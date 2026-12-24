@@ -1,3 +1,4 @@
+
 /* ============================================================================
    NOTES MODULE STYLESHEET
    ----------------------------------------------------------------------------
@@ -5060,12 +5061,13 @@ body.note-col-resizing {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 52px;
+  height: calc(52px + env(safe-area-inset-bottom));
   flex: none;
   overflow-x: auto;
   border-top: 1px solid hsl(var(--border));
   background: hsl(var(--hover-surface));
   padding: 0 10px;
+  padding-bottom: env(safe-area-inset-bottom);
   scrollbar-width: none;
 }
 .note-accessory::-webkit-scrollbar {
@@ -5076,7 +5078,7 @@ body.note-col-resizing {
   position: fixed; /* the bar scrolls horizontally; this panel must not clip */
   left: 10px;
   right: 10px;
-  bottom: 56px;
+  bottom: calc(56px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -6098,12 +6100,13 @@ body.note-col-resizing {
    PINNED/EARLIER groups, bottom tab bar, editor back-header.
    ============================================================================ */
 .note-mobile-edithead {
-  height: 56px;
+  height: calc(56px + env(safe-area-inset-top));
   flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 8px 12px 0 10px;
+  padding-top: max(8px, env(safe-area-inset-top));
 }
 .note-mobile-back {
   height: 40px;

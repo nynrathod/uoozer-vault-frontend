@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:wght@400;600&family=Caveat:wght@600&display=swap');
 @import 'tailwindcss';
 @import './modules/notes/notes.css';
@@ -1323,4 +1324,24 @@ body.theme-switching *::after {
 }
 .markdown-body input[type='checkbox'] {
   margin-right: 0.5em;
+}
+/* ============================================================================
+   TOUCH DEVICES — larger hit areas for the quiet icon controls, and 16px
+   form text so iOS Safari never auto-zooms into a focused field.
+   ============================================================================ */
+@media (hover: none) and (pointer: coarse) {
+  .uv-icon-ghost,
+  .uv-preview-ghost,
+  .uv-preview-zoom-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  textarea,
+  select {
+    font-size: max(1em, 16px);
+  }
 }

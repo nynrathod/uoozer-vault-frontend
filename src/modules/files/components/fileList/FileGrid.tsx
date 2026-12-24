@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { FileCard } from './FileCard'
 import { useFileStore } from '@/modules/files/store/fileStore'
@@ -14,15 +15,32 @@ interface FileGridProps {
   onFolderClick?: (folder: Folder) => void
 }
 
+export function columnsForWidth(width: number): number {
+  if (width < 640) return 2
+  if (width < 768) return 3
+  if (width < 1024) return 4
+  if (width < 1280) return 5
+  return 6
+}
+
 /** Virtualized grid of file/folder cards. */
 export function FileGrid({ files, folders, folderCounts, onFolderClick }: FileGridProps) {
   const parentRef = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(6)
+
+  useEffect(() => {
+    const parent = parentRef.current
+    if (!parent || typeof ResizeObserver === 'undefined') return
+    const update = () => setColumns(columnsForWidth(parent.clientWidth))
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(parent)
+    return () => observer.disconnect()
+  }, [])
+
   // Folders always appear before files
   const allItems = [...folders, ...files]
 
-  // Fixed column count for virtualizer row calculation;
-  // responsive column count is handled by CSS grid-cols at each breakpoint
-  const columns = 6
   const rows = Math.ceil(allItems.length / columns)
 
   // Virtualize rows of cards rather than individual cards to keep grid layout intact
@@ -49,8 +67,9 @@ export function FileGrid({ files, folders, folderCounts, onFolderClick }: FileGr
           return (
             <div
               key={virtualRow.key}
-              className="absolute top-0 left-0 grid w-full grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+              className="absolute top-0 left-0 grid w-full gap-3"
               style={{
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
                 height: `${virtualRow.size}px`,
                 transform: `translateY(${virtualRow.start}px)`,
               }}

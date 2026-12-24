@@ -1,3 +1,4 @@
+
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -20,10 +21,11 @@ function Dialog({ open, onOpenChange, children, className }: DialogProps) {
         className="animate-fade-in fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
       />
-      <div className="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center p-4">
+      <div className="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div
           className={cn(
-            'border-border/60 bg-card pointer-events-auto w-full max-w-lg rounded-2xl border p-6 shadow-xl',
+            'border-border/60 bg-card pointer-events-auto w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border p-6 shadow-xl',
+            'max-h-[calc(100dvh-2rem)]',
             'animate-scale-in',
             className
           )}

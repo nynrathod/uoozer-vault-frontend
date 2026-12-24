@@ -1,3 +1,4 @@
+
 import { memo } from 'react'
 import { FileIcon } from './FileIcon'
 import { cn, formatBytes } from '@/lib/utils'
@@ -192,9 +193,10 @@ export const FileCard = memo(function FileCard({
           trigger={
             <button
               className={cn(
-                'text-muted-foreground hover:bg-accent hover:text-foreground bg-background/50 flex h-7 w-7 items-center justify-center rounded-md backdrop-blur-sm transition-opacity',
-                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                'text-muted-foreground hover:bg-accent hover:text-foreground bg-background/50 flex h-9 w-9 items-center justify-center rounded-md backdrop-blur-sm transition-opacity md:h-7 md:w-7',
+                isSelected ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
               )}
+              aria-label="More actions"
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>

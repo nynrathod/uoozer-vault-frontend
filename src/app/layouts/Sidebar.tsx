@@ -1,3 +1,4 @@
+
 import { type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
@@ -77,8 +78,9 @@ export function Sidebar() {
       <aside
         id="app-sidebar"
         className={cn(
-          'bg-sidebar shadow-card fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(85vw,var(--sidebar-expanded-width))] shrink-0 transform flex-col overflow-hidden px-2.5 pt-3.5 pb-3 transition-transform duration-250 ease-out lg:transition-[width] lg:duration-250',
+          'bg-sidebar shadow-card fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(85vw,var(--sidebar-expanded-width))] shrink-0 transform flex-col overflow-hidden px-2.5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-250 ease-out lg:transition-[width] lg:duration-250',
           'lg:relative lg:inset-auto lg:z-40 lg:h-full lg:translate-x-0',
+          'lg:pt-3.5 lg:pb-3',
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
           'lg:w-(--sidebar-current-width)'
         )}

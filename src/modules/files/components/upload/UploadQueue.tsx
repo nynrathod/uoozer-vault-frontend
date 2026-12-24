@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   X,
@@ -149,12 +150,12 @@ function UploadRow({ upload }: { upload: UploadFile }) {
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+      <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
         {canPause && (
           <Button
             variant="ghost"
             size="icon-sm"
-            className="h-6 w-6 rounded-md"
+            className="h-8 w-8 rounded-md md:h-6 md:w-6"
             onClick={() => pauseUpload(upload.id)}
             title="Pause"
           >
@@ -165,7 +166,7 @@ function UploadRow({ upload }: { upload: UploadFile }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="h-6 w-6 rounded-md"
+            className="h-8 w-8 rounded-md md:h-6 md:w-6"
             onClick={() => resumeUpload(upload.id)}
             title="Resume"
           >
@@ -176,7 +177,7 @@ function UploadRow({ upload }: { upload: UploadFile }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="h-6 w-6 rounded-md"
+            className="h-8 w-8 rounded-md md:h-6 md:w-6"
             onClick={() => retryUpload(upload.id)}
             title="Retry"
           >
@@ -187,7 +188,7 @@ function UploadRow({ upload }: { upload: UploadFile }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-6 w-6 rounded-md"
+            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-8 w-8 rounded-md md:h-6 md:w-6"
             onClick={() =>
               cancelUpload(upload.id, upload.fileId || undefined, upload.versionId || undefined)
             }
@@ -200,7 +201,7 @@ function UploadRow({ upload }: { upload: UploadFile }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:bg-accent hover:text-primary h-6 w-6 rounded-md"
+            className="text-muted-foreground hover:bg-accent hover:text-primary h-8 w-8 rounded-md md:h-6 md:w-6"
             onClick={handleCopyClick}
             loading={isGeneratingLink}
             title={justCopied ? 'Link copied' : 'Copy link'}
@@ -264,7 +265,7 @@ export function UploadQueue() {
   const currentProcessingIndex = completed.length + active.length
 
   return (
-    <div className="border-border/60 bg-card shadow-dialog fixed right-5 bottom-5 z-50 w-[380px] max-w-[calc(100vw-40px)] overflow-hidden rounded-2xl border transition-all duration-300 ease-out dark:shadow-black/40">
+    <div className="border-border/60 bg-card shadow-dialog fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 w-[380px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border transition-all duration-300 ease-out sm:right-5 sm:max-w-[calc(100vw-40px)] dark:shadow-black/40">
       <div
         className="border-border flex cursor-pointer items-center justify-between border-b px-4 py-2"
         onClick={() => setIsMinimized(!isMinimized)}
@@ -290,7 +291,7 @@ export function UploadQueue() {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground hover:bg-accent h-7 w-7 rounded-lg"
+            className="text-muted-foreground hover:bg-accent h-8 w-8 rounded-lg md:h-7 md:w-7"
             onClick={(e: React.MouseEvent) => {
               e.stopPropagation()
               setIsMinimized(!isMinimized)
@@ -303,7 +304,7 @@ export function UploadQueue() {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground hover:bg-accent hover:text-destructive h-7 w-7 rounded-lg"
+              className="text-muted-foreground hover:bg-accent hover:text-destructive h-8 w-8 rounded-lg md:h-7 md:w-7"
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation()
                 clearCompleted()

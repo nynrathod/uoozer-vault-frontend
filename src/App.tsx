@@ -1,3 +1,4 @@
+
 import { useEffect } from 'react'
 import { Router } from '@/app/router'
 import { useAuthStore } from '@/modules/auth/store/authStore'
@@ -18,7 +19,7 @@ function App() {
 
   if (isInitializing) {
     return (
-      <div className="bg-background flex h-screen w-screen items-center justify-center">
+      <div className="bg-background flex h-dvh w-full items-center justify-center">
         <VaultLoader size={48} />
       </div>
     )

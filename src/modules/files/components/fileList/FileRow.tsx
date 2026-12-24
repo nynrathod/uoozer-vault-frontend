@@ -1,3 +1,4 @@
+
 import { memo } from 'react'
 import { Check, Clock, MoreHorizontal, Download, Link2, Loader2, RotateCcw } from 'lucide-react'
 import { cn, formatBytes, formatRelativeDate } from '@/lib/utils'
@@ -85,7 +86,7 @@ export const FileRow = memo(function FileRow({
   return (
     <div
       className={cn(
-        'group relative grid h-11 grid-cols-[40px_40px_minmax(0,1fr)] items-center gap-2 rounded-md border border-transparent px-0 transition-colors duration-120 ease-out md:grid-cols-[40px_40px_minmax(0,1fr)_180px_100px_150px]',
+        'group relative grid h-11 grid-cols-[40px_40px_minmax(0,1fr)_40px] items-center gap-2 rounded-md border border-transparent px-0 transition-colors duration-120 ease-out md:grid-cols-[40px_40px_minmax(0,1fr)_180px_100px_150px]',
 
         isDragOver
           ? 'bg-secondary ring-primary/40 z-20 ring-2 ring-inset'
@@ -219,16 +220,16 @@ export const FileRow = memo(function FileRow({
       </div>
       <div
         className={cn(
-          'relative z-40 hidden h-full w-full min-w-0 items-center justify-end gap-1 pr-2 md:flex',
-          'pointer-events-none translate-x-1 opacity-0 transition-all duration-150',
-          'group-hover:pointer-events-auto group-hover:translate-x-0 group-hover:opacity-100',
-          'group-focus-within:pointer-events-auto group-focus-within:translate-x-0 group-focus-within:opacity-100',
+          'relative z-40 flex h-full w-full min-w-0 items-center justify-end gap-1 pr-2',
+          'md:pointer-events-none md:translate-x-1 md:opacity-0 md:transition-all md:duration-150',
+          'md:group-hover:pointer-events-auto md:group-hover:translate-x-0 md:group-hover:opacity-100',
+          'md:group-focus-within:pointer-events-auto md:group-focus-within:translate-x-0 md:group-focus-within:opacity-100',
           isMenuActive && 'pointer-events-auto translate-x-0 opacity-100'
         )}
         onClick={(e) => e.stopPropagation()}
       >
         {isTrash ? (
-          <>
+          <span className="hidden items-center gap-1 md:flex">
             <button
               type="button"
               onClick={handleRestore}
@@ -245,9 +246,9 @@ export const FileRow = memo(function FileRow({
             >
               <Download className="h-4 w-4" />
             </button>
-          </>
+          </span>
         ) : (
-          <>
+          <span className="hidden items-center gap-1 md:flex">
             <button
               type="button"
               onClick={handleDownload}
@@ -270,31 +271,31 @@ export const FileRow = memo(function FileRow({
                 )}
               </button>
             )}
-            <FileActionsMenu
-              item={item}
-              isFolder={isFolder}
-              onRenameRequest={() => setEditingId(item.id)}
-              onDelete={handleDelete}
-              onRestore={handleRestore}
-              onDownload={handleDownload}
-              onShare={() => setShareTarget(item.id)}
-              copied={copied}
-              onCopyLink={() => handleCopyLink()}
-              onVersions={() => !isFolder && setVersionFileId(item.id)}
-              open={isMenuActive}
-              onOpenChange={(open) => setActiveMenuId(open ? item.id : null)}
-              trigger={
-                <button
-                  type="button"
-                  className="uv-icon-ghost"
-                  title="More"
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
-              }
-            />
-          </>
+          </span>
         )}
+        <FileActionsMenu
+          item={item}
+          isFolder={isFolder}
+          onRenameRequest={() => setEditingId(item.id)}
+          onDelete={handleDelete}
+          onRestore={handleRestore}
+          onDownload={handleDownload}
+          onShare={() => setShareTarget(item.id)}
+          copied={copied}
+          onCopyLink={() => handleCopyLink()}
+          onVersions={() => !isFolder && setVersionFileId(item.id)}
+          open={isMenuActive}
+          onOpenChange={(open) => setActiveMenuId(open ? item.id : null)}
+          trigger={
+            <button
+              type="button"
+              className="uv-icon-ghost"
+              title="More"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+          }
+        />
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+
 import {
   ArrowUpDown,
   FolderPlus,
@@ -129,7 +130,7 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
         <Button
           variant="ghost"
           size="icon-sm"
-          className="text-ghost hover:bg-hover-surface hover:text-ink h-8 w-8 shrink-0 rounded-lg lg:hidden"
+          className="text-ghost hover:bg-hover-surface hover:text-ink h-10 w-10 shrink-0 rounded-lg lg:h-8 lg:w-8"
           aria-label="Open menu"
           onClick={() => useUIStore.getState().setMobileMenuOpen(true)}
         >
@@ -141,8 +142,9 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="h-8 w-8 rounded-lg"
+                className="h-10 w-10 rounded-lg lg:h-8 lg:w-8"
                 onClick={clearFileSelection}
+                aria-label="Clear selection"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -154,7 +156,7 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 gap-1.5 rounded-lg text-[13px]"
+                    className="h-10 gap-1.5 rounded-lg px-3 text-[13px] lg:h-8 lg:px-2.5"
                     onClick={handleRestoreSelected}
                   >
                     <RotateCcw className="h-4 w-4" />{' '}
@@ -163,7 +165,7 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-destructive hover:bg-destructive/10 h-8 gap-1.5 rounded-lg text-[13px]"
+                    className="text-destructive hover:bg-destructive/10 h-10 gap-1.5 rounded-lg px-3 text-[13px] lg:h-8 lg:px-2.5"
                     onClick={handleBulkDelete}
                     disabled={isDeleting}
                   >
@@ -176,7 +178,7 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 gap-1.5 rounded-lg text-[13px]"
+                    className="h-10 gap-1.5 rounded-lg px-3 text-[13px] lg:h-8 lg:px-2.5"
                     onClick={handleBulkDownload}
                   >
                     <Download className="h-4 w-4" />{' '}
@@ -185,7 +187,7 @@ export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: Vau
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-destructive hover:bg-destructive/10 h-8 gap-1.5 rounded-lg text-[13px]"
+                    className="text-destructive hover:bg-destructive/10 h-10 gap-1.5 rounded-lg px-3 text-[13px] lg:h-8 lg:px-2.5"
                     onClick={handleBulkDelete}
                     disabled={isDeleting}
                   >

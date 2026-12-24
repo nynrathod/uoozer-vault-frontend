@@ -303,14 +303,14 @@ export function PublicSharePage() {
 
   if (view === 'loading')
     return (
-      <div className="bg-background flex h-screen items-center justify-center">
+      <div className="bg-background flex h-dvh w-full items-center justify-center">
         <VaultLoader size={48} />
       </div>
     )
 
   if (view === 'error')
     return (
-      <div className="bg-background text-destructive flex h-screen flex-col items-center justify-center gap-3 p-4">
+      <div className="bg-background text-destructive flex h-dvh w-full flex-col items-center justify-center gap-3 p-4">
         <AlertCircle className="h-10 w-10" />
         <p className="text-lg font-medium">{error}</p>
         {isPaused && (
@@ -330,7 +330,7 @@ export function PublicSharePage() {
 
   if (view === 'auth')
     return (
-      <div className="bg-background text-foreground flex h-screen flex-col items-center justify-center gap-4 p-4">
+      <div className="bg-background text-foreground flex h-dvh w-full flex-col items-center justify-center gap-4 p-4">
         <Lock className="text-primary h-8 w-8" />
         <h1 className="text-xl font-semibold">Login Required</h1>
         <Button onClick={() => navigate(ROUTES.LOGIN)}>Go to Login</Button>
@@ -339,7 +339,7 @@ export function PublicSharePage() {
 
   if (view === 'file') {
     return (
-      <div className="bg-background flex h-screen flex-col">
+      <div className="bg-background flex h-dvh w-full flex-col">
         <div className="border-border/60 bg-background/80 fixed top-0 right-0 left-0 z-10 flex h-14 items-center justify-between border-b px-4 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-2">
             <FileText className="text-muted-foreground h-5 w-5 shrink-0" />
@@ -384,7 +384,7 @@ export function PublicSharePage() {
   const shareContextValue = { shareId: shareId!, shareKey, treeData, isShareMode: true }
   return (
     <ShareContext.Provider value={shareContextValue}>
-      <div className="bg-background text-foreground flex h-screen flex-col">
+      <div className="bg-background text-foreground flex h-dvh w-full flex-col">
         <div className="border-border/60 bg-background/80 fixed top-0 right-0 left-0 z-10 border-b backdrop-blur-xl">
           <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
             <div className="flex items-center gap-2 overflow-hidden">
