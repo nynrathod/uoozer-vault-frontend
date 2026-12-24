@@ -23,7 +23,7 @@ export const CRYPTO_CONFIG = {
  * Every number comes from the design system (`@config/design-tokens`) —
  * the single source of truth. Do not hardcode sizes in components.
  */
-import { TOKENS } from './design-tokens'
+import { TOKENS } from './design-tokens.ts'
 
 export const UI_CONFIG = {
   /** Sidebar 240 wide, no divider, collapses to an icon rail. */

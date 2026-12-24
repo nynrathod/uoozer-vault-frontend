@@ -10,6 +10,7 @@ import {
   wrapDek,
 } from '@/lib/crypto'
 import { validateFile, sanitizeFileName } from '@/lib/fileValidation'
+import { randomUUID } from '@/lib/uuid'
 import { UPLOAD_CONFIG } from '@/modules/files/config'
 import { uploadSync } from '@/modules/files/api/uploadSync'
 import type { CreateFileRequest, ChunkPlan, CreateFileResponse } from '@/modules/files/types/files'
@@ -377,7 +378,7 @@ export async function uploadFile(file: File, options: UploadOptions): Promise<Up
   }
 
   const persistedState: PersistedUploadState = {
-    uploadId: resumeState?.uploadId || crypto.randomUUID(),
+    uploadId: resumeState?.uploadId || randomUUID(),
     fileId,
     versionId,
     folderId,

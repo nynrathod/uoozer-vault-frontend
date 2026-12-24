@@ -1,4 +1,6 @@
+
 import { uploadDb, type PersistedUploadState } from './uploadDatabase'
+import { randomUUID } from '@/lib/uuid'
 
 const CHANNEL_NAME = 'uoozer-vault-uploads'
 const STORAGE_KEY = 'vault:upload_sync_epoch'
@@ -11,7 +13,7 @@ type SyncMessage =
 
 class UploadSync {
   private channel: BroadcastChannel | null = null
-  private epoch = crypto.randomUUID()
+  private epoch = randomUUID()
 
   constructor() {
     if (typeof window === 'undefined') return

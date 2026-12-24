@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/lib/constants'
@@ -8,7 +9,7 @@ import type { NoteView } from '../types'
 /* ============================================================================
  * NOTE ID ↔ URL — path style, like Notion's /p/<32-hex>
  *
- * Each note carries a random UUIDv4 (crypto.randomUUID, 122 random bits).
+ * Each note carries a random UUIDv4 (122 random bits).
  * That is the zero-knowledge-optimal identifier — the Notion/Google/Apple
  * pattern: random, opaque, non-enumerable, and it carries NO metadata
  * (unlike UUIDv1/UUIDv7, which embed a timestamp the server could mine).

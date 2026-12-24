@@ -1,3 +1,4 @@
+
 import { useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -7,6 +8,7 @@ import { uploadFile } from '@/modules/files/api/uploadOrchestrator'
 import { validateFile, isJunkFile } from '@/lib/fileValidation'
 import { UPLOAD_CONFIG } from '@/modules/files/config'
 import { QUERY_KEYS } from '@/lib/constants'
+import { randomUUID } from '@/lib/uuid'
 import { folderService } from '@/modules/files/api/folderService'
 import { fileService } from '@/modules/files/api/fileService'
 import { encryptMetadataObject } from '@/lib/crypto'
@@ -55,7 +57,7 @@ export function useFileUpload() {
 
       const uploadIdByFile = new Map<File, string>()
       for (const file of validFiles) {
-        const uploadId = crypto.randomUUID()
+        const uploadId = randomUUID()
         uploadIdByFile.set(file, uploadId)
         const estimatedChunks = Math.max(1, Math.ceil(file.size / UPLOAD_CONFIG.CHUNK_SIZE))
         addUpload({
@@ -135,7 +137,7 @@ export function useFileUpload() {
           )
           const bulkReqs: CreateFolderRequest[] = foldersToCreate.map((f, i) => {
             const parentId = f.parentPath ? folderMap.get(f.parentPath) : currentFolderId
-            const newFolderId = crypto.randomUUID()
+            const newFolderId = randomUUID()
             folderMap.set(f.path, newFolderId)
             return {
               encrypted_metadata: encryptedMetas[i].encryptedMetadata,

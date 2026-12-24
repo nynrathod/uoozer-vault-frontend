@@ -1,3 +1,4 @@
+
 import { useCallback, useRef, useState } from 'react'
 import { useParams, useNavigate, generatePath, useLocation } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
@@ -10,6 +11,7 @@ import {
 } from '@/modules/files/store/fileStore'
 import { QUERY_KEYS, ROUTES } from '@/lib/constants'
 import { cn, formatBytes } from '@/lib/utils'
+import { randomUUID } from '@/lib/uuid'
 import {
   Clock,
   File,
@@ -209,7 +211,7 @@ export function VaultPage({ trashed = false }: { trashed?: boolean }) {
   const folderInputRef = useRef<HTMLInputElement>(null)
 
   const handleNewFolder = useCallback(() => {
-    const tempId = `temp-${crypto.randomUUID()}`
+    const tempId = `temp-${randomUUID()}`
     const newFolder: Folder = {
       id: tempId,
       uid: tempId,

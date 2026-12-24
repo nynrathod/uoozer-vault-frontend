@@ -1,5 +1,7 @@
+
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { randomUUID } from './uuid'
 
 /** Merges Tailwind class values with clsx, resolving conflicts via tailwind-merge. */
 export function cn(...inputs: ClassValue[]) {
@@ -44,9 +46,9 @@ export function formatRelativeDate(date: string | Date): string {
   return formatDate(date)
 }
 
-/** Generates a cryptographically random UUID v4. */
+/** Generates a cryptographically random UUID v4 (secure-context safe). */
 export function generateId(): string {
-  return crypto.randomUUID()
+  return randomUUID()
 }
 
 /** Returns a promise that resolves after the given number of milliseconds. */

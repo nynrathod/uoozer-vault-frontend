@@ -1,5 +1,7 @@
+
 import { create } from 'zustand'
 import type { JSONContent } from '@tiptap/core'
+import { randomUUID } from '@/lib/uuid'
 import { SealedSyncConflictError } from '@/modules/notes/services/sealedSync'
 import { NOTES_ACTIVE_KEY, NOTE_SAVE_DELAY_MS, ORDER_STEP } from '../constants'
 import { templateStarterDocument } from '../data/seedNotes'
@@ -220,7 +222,7 @@ function buildNote(
 ): NoteRecord {
   const now = new Date().toISOString()
   return {
-    id: crypto.randomUUID(),
+    id: randomUUID(),
     title: template && template.id !== 'blank' ? template.label : 'Untitled',
     tags: [],
     starred: false,
@@ -326,7 +328,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     }
     const copy: NoteRecord = {
       ...source,
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       title: source.title ? `${source.title} copy` : 'Untitled',
       pinned: false,
       order: source.order - ORDER_STEP / 2,

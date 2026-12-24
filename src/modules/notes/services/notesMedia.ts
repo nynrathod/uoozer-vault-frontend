@@ -1,5 +1,7 @@
+
 import { useAuthStore } from '@/modules/auth/store/authStore'
 import { encryptMetadataObject } from '@/lib/crypto'
+import { randomUUID } from '@/lib/uuid'
 import { validateFile } from '@/lib/fileValidation'
 import { UPLOAD_CONFIG } from '@/modules/files/config'
 import { fileService } from '@/modules/files/api/fileService'
@@ -163,7 +165,7 @@ export async function uploadNoteAsset(
 const pendingFiles = new Map<string, File>()
 
 export function registerPendingNoteFile(file: File): string {
-  const id = crypto.randomUUID()
+  const id = randomUUID()
   pendingFiles.set(id, file)
   return id
 }

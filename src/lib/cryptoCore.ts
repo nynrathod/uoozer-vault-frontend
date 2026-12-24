@@ -17,6 +17,7 @@
 
 import * as _sodiumModule from 'libsodium-wrappers'
 import { argon2id, createBLAKE3 } from 'hash-wasm'
+import { randomUUID } from './uuid'
 
 import type {
   Argon2Params,
@@ -207,7 +208,7 @@ export const cryptoCore = {
   async initFileEncryption(key: Uint8Array): Promise<EncryptedFileHeader> {
     assertReady()
     const { state, header } = sodium.crypto_secretstream_xchacha20poly1305_init_push(owned(key))
-    const streamId = crypto.randomUUID()
+    const streamId = randomUUID()
     _encryptStates.set(streamId, state)
     return { header, streamId }
   },
@@ -247,7 +248,7 @@ export const cryptoCore = {
 
   async initFileDecryption(header: Uint8Array, key: Uint8Array): Promise<string> {
     assertReady()
-    const streamId = crypto.randomUUID()
+    const streamId = randomUUID()
     const state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(owned(header), owned(key))
     _decryptStates.set(streamId, state)
     return streamId
