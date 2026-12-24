@@ -1,3 +1,4 @@
+
 import { apiClient } from '@/lib/api/client'
 import { tokenManager } from './tokenManager'
 import {
@@ -41,17 +42,8 @@ class AuthService {
   private _cryptoInitialized = false
   async ensureCryptoReady(): Promise<void> {
     if (!this._cryptoInitialized) {
-      try {
-        await initCrypto()
-
-        this._cryptoInitialized = true
-      } catch (err) {
-        if (err instanceof Error) {
-        }
-
-        throw err
-      }
-    } else {
+      await initCrypto()
+      this._cryptoInitialized = true
     }
   }
 

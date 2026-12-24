@@ -1,3 +1,4 @@
+
 import { ZipWriter, BlobWriter, BlobReader } from '@zip.js/zip.js'
 import { fileService } from './fileService'
 import { folderService } from '@/modules/files/api/folderService'
@@ -5,6 +6,7 @@ import {
   initFileDecryption,
   decryptFileChunk,
   cleanupFileStream,
+  finalizeFileDecryption,
   decryptMetadataObject,
   base64ToBytes,
   unwrapDek,
@@ -90,7 +92,6 @@ export async function downloadFile(options: DownloadOptions): Promise<Blob> {
   try {
     for (const chunkInfo of sortedChunks) {
       if (signal?.aborted) {
-        await cleanupFileStream(streamId)
         throw new DownloadError('CANCELLED', 'Download cancelled')
       }
       const response = await fetch(chunkInfo.presigned_url, { signal })
@@ -108,7 +109,16 @@ export async function downloadFile(options: DownloadOptions): Promise<Blob> {
       downloadedBytes += plaintext.byteLength
       onProgress?.(downloadedBytes, totalBytes)
     }
-    await cleanupFileStream(streamId)
+    // The secretstream FINAL tag is the end-to-end proof that the whole
+    // file arrived: without it the plaintext is truncated. Verified before
+    // the stream is dropped so a truncated download can never be mistaken
+    // for a complete one.
+    if (!(await finalizeFileDecryption(streamId))) {
+      throw new DownloadError(
+        'DECRYPTION_FAILED',
+        'The file ended without its final marker — the download was incomplete. Please retry.'
+      )
+    }
   } catch (error) {
     await cleanupFileStream(streamId)
     throw error
@@ -296,6 +306,13 @@ async function decryptSharedFileToBlob(
       decryptedParts.push(plaintext)
       downloadedBytes += plaintext.byteLength
       onProgress?.(downloadedBytes, manifest.total_size)
+    }
+    // Refuse silently-truncated shared files, same as owner downloads.
+    if (!(await finalizeFileDecryption(streamId))) {
+      throw new DownloadError(
+        'DECRYPTION_FAILED',
+        'The file ended without its final marker — the download was incomplete. Please retry.'
+      )
     }
   } finally {
     await cleanupFileStream(streamId)

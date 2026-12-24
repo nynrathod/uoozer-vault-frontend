@@ -1,3 +1,4 @@
+
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
@@ -10,6 +11,7 @@ import {
   initFileDecryption,
   decryptFileChunk,
   cleanupFileStream,
+  finalizeFileDecryption,
   decryptMetadata,
   initCrypto,
 } from '@/lib/crypto'
@@ -220,14 +222,22 @@ export function PublicSharePage() {
         const sortedChunks = [...sData.chunks].sort(
           (a: any, b: any) => a.chunk_index - b.chunk_index
         )
-        for (const chunk of sortedChunks) {
-          const response = await fetch(chunk.presigned_url)
-          if (!response.ok) throw new Error('Failed to download chunk')
-          const ciphertext = new Uint8Array(await response.arrayBuffer())
-          const plaintext = await decryptFileChunk(streamId, ciphertext)
-          decryptedParts.push(plaintext)
+        try {
+          for (const chunk of sortedChunks) {
+            const response = await fetch(chunk.presigned_url)
+            if (!response.ok) throw new Error('Failed to download chunk')
+            const ciphertext = new Uint8Array(await response.arrayBuffer())
+            const plaintext = await decryptFileChunk(streamId, ciphertext)
+            decryptedParts.push(plaintext)
+          }
+          // Refuse silently-truncated shares: the FINAL tag is the proof the
+          // whole file arrived.
+          if (!(await finalizeFileDecryption(streamId))) {
+            throw new Error('The file ended without its final marker — incomplete download.')
+          }
+        } finally {
+          await cleanupFileStream(streamId)
         }
-        await cleanupFileStream(streamId)
 
         setActiveFileName(fileName)
         const blob = new Blob(decryptedParts as BlobPart[], { type: mimeType })

@@ -1,3 +1,4 @@
+
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
@@ -183,14 +184,6 @@ function loadTone(): number {
   }
 }
 
-function saveTone(tone: number): void {
-  try {
-    window.localStorage.setItem(TONE_KEY, String(tone))
-  } catch {
-    /* same: a preference, never a failure */
-  }
-}
-
 /* ============================================================================
  * GEOMETRY — the card is 384 wide, capped at 420 tall; emoji sections render
  * three rows (27 cells) at first and grow six rows per approach, so the
@@ -278,7 +271,6 @@ export function EmojiPopover({
   const [groups, setGroups] = useState<EmojiGroup[] | null>(null)
   const [query, setQuery] = useState('')
   const [tone, setTone] = useState(0)
-  const [toneStripOpen, setToneStripOpen] = useState(false)
   const [recents, setRecents] = useState<string[]>([])
   /* Progressive sections: how many GRID ROWS each emoji group renders. */
   const [rows, setRows] = useState<Record<string, number>>({})
@@ -287,8 +279,6 @@ export function EmojiPopover({
   const [activeCat, setActiveCat] = useState('recent')
   const [dark, setDark] = useState(false)
   const scrollRafRef = useRef(0)
-  /* The skin-tone hand, drawn from the LIBRARY's catalog (never literal). */
-  const [hand, setHand] = useState<EmojiRecord | null>(null)
   /* Each group's total row count — read by the IntersectionObserver callback
      without re-subscribing, written once when the dataset lands. */
   const groupRowTotals = useRef<Record<string, number>>({})
@@ -307,7 +297,6 @@ export function EmojiPopover({
         const totals: Record<string, number> = {}
         for (const group of loaded) totals[group.id] = Math.ceil(group.items.length / GRID_COLUMNS)
         groupRowTotals.current = totals
-        setHand(loaded[0]?.items.find((item) => item.char === '\u{270B}') ?? null)
       })
       .catch(() => {
         if (alive) setLoadFailed(true)
@@ -325,7 +314,6 @@ export function EmojiPopover({
         const totals: Record<string, number> = {}
         for (const group of loaded) totals[group.id] = Math.ceil(group.items.length / GRID_COLUMNS)
         groupRowTotals.current = totals
-        setHand(loaded[0]?.items.find((item) => item.char === '\u{270B}') ?? null)
       })
       .catch(() => setLoadFailed(true))
   }
@@ -347,7 +335,6 @@ export function EmojiPopover({
     setRecents(loadRecents())
     setVariants(null)
     setTints(null)
-    setToneStripOpen(false)
     setRows({})
     setActiveCat('recent')
     const nightPage = anchorEl?.closest('[data-background="night"]')
@@ -483,19 +470,7 @@ export function EmojiPopover({
     [onSelect, onClose]
   )
 
-  const chooseTone = (value: number) => {
-    setTone(value)
-    saveTone(value)
-    setToneStripOpen(false)
-  }
-
-  const toggleToneStrip = () => {
-    setVariants(null)
-    setToneStripOpen((prev) => !prev)
-  }
-
   const openVariants = useCallback((record: EmojiRecord, cell: HTMLElement) => {
-    setToneStripOpen(false)
     const card = rootRef.current
     if (!card) return
     const cardRect = card.getBoundingClientRect()

@@ -1,3 +1,4 @@
+
 import { fileService } from './fileService'
 import {
   initFileEncryption,
@@ -7,17 +8,14 @@ import {
   cleanupFileStream,
   generateDek,
   wrapDek,
-  base64ToBytes,
-  unwrapDek,
 } from '@/lib/crypto'
 import { validateFile, sanitizeFileName } from '@/lib/fileValidation'
 import { UPLOAD_CONFIG } from '@/modules/files/config'
 import { uploadSync } from '@/modules/files/api/uploadSync'
-import type { CreateFileRequest, ChunkPlan, ResumeInfo, CreateFileResponse } from '@/modules/files/types/files'
+import type { CreateFileRequest, ChunkPlan, CreateFileResponse } from '@/modules/files/types/files'
 import { uploadDb, type PersistedUploadState } from '@/modules/files/api/uploadDatabase'
 import { createBLAKE3 } from 'hash-wasm'
 import { PLAINTEXT_CHUNK_BYTES } from '@/modules/files/constants'
-import { apiClient } from '@/lib/api/client'
 
 export interface UploadProgressCallback {
   (uploadedBytes: number, speedBps: number, etaSeconds: number): void
@@ -245,42 +243,17 @@ export async function uploadFile(file: File, options: UploadOptions): Promise<Up
   let wrappedFileKeyNonceB64 = ''
 
   if (resumeState && resumeState.versionId) {
-    const resumeInfo: ResumeInfo = await fileService.getResumeInfo(resumeState.versionId)
-    fileId = resumeState.fileId!
-    versionId = resumeState.versionId
-    deduplicated = false
-    alreadyUploadedChunks = new Set(resumeInfo.uploaded_chunks)
-    chunkPlans = resumeState.chunkPlans
-
-    const { data: versionData } = await apiClient.get(
-      `/api/v1/files/${fileId}/versions/${versionId}`
+    // A secretstream is strictly sequential: chunks already uploaded belong
+    // to the original stream, while the version stores exactly one header.
+    // Resuming by re-initializing a second stream would produce a version
+    // whose stored ciphertext mixes two incompatible streams — a file that
+    // can never be decrypted again. Refuse to corrupt data; the upload must
+    // restart from the beginning. (Chunk-level resume requires per-segment
+    // headers in the download manifest — a backend protocol change tracked
+    // in the cross-layer findings.)
+    throw new Error(
+      'Resuming an interrupted upload is not supported. Please restart the upload.'
     )
-    const wrappedFileKey = {
-      ciphertext: await base64ToBytes(versionData.wrapped_file_key),
-      nonce: await base64ToBytes(versionData.wrapped_file_key_nonce),
-    }
-    const fileKey = await unwrapDek(wrappedFileKey, dek)
-    if (!fileKey) throw new Error('Failed to unwrap file key for resume.')
-
-    const initResult = await initFileEncryption(fileKey)
-    streamId = initResult.streamId
-    encryptionHeaderB64 = await bytesToBase64(initResult.header)
-
-    const newSegmentIndex = resumeState.chunkPlans[0]?.segment_index
-      ? resumeState.chunkPlans[0].segment_index + 1
-      : 1
-    chunkPlans = chunkPlans.map((plan) => ({
-      ...plan,
-      segment_index: alreadyUploadedChunks.has(plan.chunk_index)
-        ? plan.segment_index
-        : newSegmentIndex,
-    }))
-
-    if (resumeInfo.upload_urls && resumeInfo.upload_urls.length > 0) {
-      uploadUrls = resumeInfo.upload_urls
-    } else {
-      throw new Error('Failed to get resume URLs from server.')
-    }
   } else if (preInitData) {
     fileId = preInitData.file_id
     versionId = preInitData.version_id

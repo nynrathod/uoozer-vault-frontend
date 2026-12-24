@@ -1,7 +1,9 @@
+
 import { useAuthStore } from '@/modules/auth/store/authStore'
 import { flushNotes, setNotesRepository, useNotesStore } from '../store/notesStore'
 import { httpNoteRepository } from './httpNoteRepository'
 import { localNoteRepository } from './localNoteRepository'
+import type { NotesRepository } from './noteRepository'
 
 type PersistenceMode = 'local' | 'backend'
 
@@ -15,6 +17,7 @@ let started = false
 
 async function applyMode(mode: PersistenceMode): Promise<void> {
   if (mode === activeMode) return
+  const previousMode = activeMode
   activeMode = mode
   // The swap must OWN the very first paint. Flipping to the boot loader
   // happens SYNCHRONOUSLY here — before the first `await` — whenever the
@@ -29,8 +32,38 @@ async function applyMode(mode: PersistenceMode): Promise<void> {
   // Land any pending edits in the outgoing repository before switching so
   // nothing is lost on the boundary.
   await flushNotes()
+  if (mode === 'backend' && previousMode === 'local') {
+    await migrateNotes(localNoteRepository, httpNoteRepository)
+  }
   setNotesRepository(mode === 'backend' ? httpNoteRepository : localNoteRepository)
   await useNotesStore.getState().rehydrate()
+}
+
+/**
+ * Notes created while signed out are stored in the clear on this device.
+ * When the vault unlocks, they are sealed with the account key and pushed
+ * to the zero-knowledge backend; only after that push succeeds is the
+ * plaintext copy erased. A failed migration keeps the plaintext (and
+ * retries on the next sign-in) — data is never silently destroyed.
+ */
+export async function migrateNotes(
+  local: NotesRepository,
+  backend: NotesRepository
+): Promise<void> {
+  try {
+    const stored = await local.load()
+    if (stored.notes.length === 0) {
+      await local.clear?.()
+      return
+    }
+    await backend.persist(stored.notes, [], stored.notes)
+    await local.clear?.()
+  } catch (error) {
+    console.warn(
+      'Local notes could not be migrated into the vault; they remain on this device.',
+      error
+    )
+  }
 }
 
 /**

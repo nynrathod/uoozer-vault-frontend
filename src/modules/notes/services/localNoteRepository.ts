@@ -1,9 +1,9 @@
+
 import { NOTES_STORAGE_KEY } from '../constants'
 import { prepareNotesForStorage, withStableOrder } from '../utils/document'
 import { parseStoredNote } from '../utils/parseStoredNote'
 import type { NoteRecord } from '../types'
 import type { NotesLoadResult, NotesRepository } from './noteRepository'
-
 function readStored(): NotesLoadResult {
   try {
     const raw = localStorage.getItem(NOTES_STORAGE_KEY)
@@ -43,5 +43,10 @@ export const localNoteRepository: NotesRepository = {
     const removedIds = new Set(removed)
     const next = prepareNotesForStorage(snapshot.filter((note) => !removedIds.has(note.id)))
     localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify({ version: 1, notes: next }))
+  },
+
+  /** Removes every note stored on this device. */
+  async clear() {
+    localStorage.removeItem(NOTES_STORAGE_KEY)
   },
 }
