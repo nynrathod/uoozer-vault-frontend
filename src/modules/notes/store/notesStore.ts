@@ -1,4 +1,3 @@
-
 import { create } from 'zustand'
 import type { JSONContent } from '@tiptap/core'
 import { randomUUID } from '@/lib/uuid'

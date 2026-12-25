@@ -1,4 +1,3 @@
-
 import { ZipWriter, BlobWriter, BlobReader } from '@zip.js/zip.js'
 import { fileService } from './fileService'
 import { folderService } from '@/modules/files/api/folderService'

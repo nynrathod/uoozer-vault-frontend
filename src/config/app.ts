@@ -2,8 +2,8 @@
 export const APP_CONFIG = {
   name: 'Uoozer Vault',
   version: '0.1.0',
-  description: 'Zero-knowledge encrypted file storage',
-  supportEmail: 'security@uoozer.dev',
+  description: 'Zero-knowledge encrypted files and notes on uoozer.com',
+  supportEmail: 'security@uoozer.com',
 } as const
 
 /** Cryptographic parameters for key derivation and upload limits. */

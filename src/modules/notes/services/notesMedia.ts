@@ -1,4 +1,3 @@
-
 import { useAuthStore } from '@/modules/auth/store/authStore'
 import { encryptMetadataObject } from '@/lib/crypto'
 import { randomUUID } from '@/lib/uuid'

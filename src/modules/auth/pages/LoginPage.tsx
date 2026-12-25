@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, ArrowRight, LockKeyhole, Shield } from 'lucide-react'
+import { AlertCircle, ArrowRight, LockKeyhole } from 'lucide-react'
 
 import { useAuth } from '@/modules/auth/hooks/useAuth'
 import { Button } from '@/components/ui/primitives/Button'
@@ -11,6 +11,7 @@ import { ROUTES } from '@/lib/constants'
 import { type LoginInput, loginSchema } from '@/modules/auth/validation'
 import { PasswordInput } from '@/components/ui/primitives/PasswordInput'
 import { Checkbox } from '@/components/ui/primitives/Checkbox'
+import { BrandMark } from '@/components/ui/brand'
 
 export function LoginPage() {
   const { login, isLoggingIn, loginError, clearLoginError } = useAuth()
@@ -42,7 +43,7 @@ export function LoginPage() {
     <div className="animate-fade-in w-full">
       <main className="text-ink mx-auto w-full max-w-sm">
         <div className="flex items-center gap-2">
-          <Shield className="text-primary size-5" strokeWidth={2} aria-hidden="true" />
+          <BrandMark size={20} glyph="dot" aria-label="Uoozer" />
           <span className="text-ui text-ink font-semibold">Uoozer</span>
         </div>
 

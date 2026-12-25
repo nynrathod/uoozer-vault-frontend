@@ -1,4 +1,3 @@
-
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
@@ -15,7 +14,7 @@ import {
   decryptMetadata,
   initCrypto,
 } from '@/lib/crypto'
-import { VaultLoader } from '@/components/ui/feedback/VaultLoader'
+import { BrandLoader } from '@/components/ui/brand'
 import { Button } from '@/components/ui/primitives/Button'
 import { FilePreviewer } from '@/components/ui/overlays/FilePreviewer'
 import { FilePreviewDialog } from '@/components/ui/overlays/FilePreviewDialog'
@@ -304,7 +303,7 @@ export function PublicSharePage() {
   if (view === 'loading')
     return (
       <div className="bg-background flex h-dvh w-full items-center justify-center">
-        <VaultLoader size={48} />
+        <BrandLoader size={48} />
       </div>
     )
 
@@ -358,7 +357,7 @@ export function PublicSharePage() {
         <div className="flex h-full items-center justify-center p-4 pt-14">
           {isFileLoading && (
             <div className="flex flex-col items-center gap-3">
-              <VaultLoader size={32} />
+              <BrandLoader size={32} />
               <p className="text-muted-foreground text-sm">Decrypting secure file...</p>
             </div>
           )}

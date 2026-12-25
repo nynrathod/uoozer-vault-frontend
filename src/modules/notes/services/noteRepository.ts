@@ -1,4 +1,3 @@
-
 import type { NoteRecord } from '../types'
 
 export interface NotesLoadResult {

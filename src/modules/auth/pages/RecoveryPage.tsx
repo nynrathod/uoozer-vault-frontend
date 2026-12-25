@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Shield,
 } from 'lucide-react'
 import { z } from 'zod'
 
@@ -20,6 +19,7 @@ import { Input } from '@/components/ui/primitives/Input'
 import { Label } from '@/components/ui/primitives/Label'
 import { ROUTES } from '@/lib/constants'
 import { mapErrorToAlert, type ApiErrorAlert } from '@/modules/auth/errorAlerts'
+import { BrandMark } from '@/components/ui/brand'
 
 const step1Schema = z.object({
   email: z.string().min(1, 'Email is required').email('Please enter a valid email address'),
@@ -100,7 +100,7 @@ export function RecoveryPage() {
     <div className="animate-fade-in w-full">
       <main className="text-ink mx-auto w-full max-w-sm">
         <div className="flex items-center gap-2">
-          <Shield className="text-primary h-5 w-5" strokeWidth={2} />
+          <BrandMark size={20} glyph="dot" aria-label="Uoozer" />
           <span className="text-base leading-6 font-semibold">Uoozer</span>
         </div>
 

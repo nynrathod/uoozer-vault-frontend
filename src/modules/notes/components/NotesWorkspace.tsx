@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -6,7 +5,7 @@ import { Image as ImageIcon, Smile, Tag as TagIcon, X } from 'lucide-react'
 import { ROUTES } from '@/lib/constants'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/stores/uiStore'
-import { VaultLoader } from '@/components/ui/feedback'
+import { BrandLoader } from '@/components/ui/brand'
 import { templateById } from '../data/pageStyles'
 import { useNoteKeyboard } from '../hooks/useNoteKeyboard'
 import { useNoteLifecycle } from '../hooks/useNoteLifecycle'
@@ -103,7 +102,7 @@ export function NotesWorkspace() {
   if (!hydrated) {
     return (
       <div className="note-boot">
-        <VaultLoader />
+        <BrandLoader size={44} />
       </div>
     )
   }

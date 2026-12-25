@@ -1,4 +1,3 @@
-
 export interface SheetPlacement {
   top: number
   maxHeight: number

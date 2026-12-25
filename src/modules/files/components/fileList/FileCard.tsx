@@ -1,4 +1,3 @@
-
 import { memo } from 'react'
 import { FileIcon } from './FileIcon'
 import { cn, formatBytes } from '@/lib/utils'

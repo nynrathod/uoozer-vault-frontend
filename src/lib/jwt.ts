@@ -1,4 +1,3 @@
-
 /** JWT payload as issued by the backend. */
 export interface JwtPayload {
   sub: string

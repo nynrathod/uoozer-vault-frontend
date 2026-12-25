@@ -1,4 +1,3 @@
-
 import type { NoteRecord } from '../types'
 import { compareForDisplay } from './document'
 

@@ -1,4 +1,3 @@
-
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mergeAttributes, Node as TiptapNode } from '@tiptap/core'
 import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2, X } from 'lucide-react'

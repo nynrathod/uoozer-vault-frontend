@@ -1,7 +1,7 @@
 import { lazy, Suspense, Component, useEffect, useState, type ReactNode } from 'react'
 import { AlertCircle, File as FileIcon, Minus, Music, Plus, RotateCw } from 'lucide-react'
 import { PreviewEmpty } from './PreviewEmpty'
-import { VaultLoader } from '@/components/ui/feedback/VaultLoader'
+import { BrandLoader } from '@/components/ui/brand'
 
 const ModelViewer = lazy(() => import('./ModelViewer'))
 const LazyPdfPreview = lazy(() => import('./PdfPreview').then((m) => ({ default: m.PdfPreview })))
@@ -170,13 +170,13 @@ export function FilePreviewer({
     if (pdfData) {
       return (
         <div className="h-full w-full overflow-hidden">
-          <Suspense fallback={<VaultLoader size={32} />}>
+          <Suspense fallback={<BrandLoader size={32} />}>
             <LazyPdfPreview data={pdfData} fileName={fileName} onDownload={onDownload} />
           </Suspense>
         </div>
       )
     }
-    if (fileUrl && !pdfFailed) return <VaultLoader size={32} />
+    if (fileUrl && !pdfFailed) return <BrandLoader size={32} />
     return (
       <PreviewEmpty
         icon={FileIcon}
@@ -189,7 +189,7 @@ export function FilePreviewer({
   }
 
   if (isImageName(fileName)) {
-    if (!fileUrl) return <VaultLoader size={32} />
+    if (!fileUrl) return <BrandLoader size={32} />
     return (
       <>
         <div className="h-full w-full overflow-auto">
@@ -276,7 +276,7 @@ export function FilePreviewer({
       >
         <div className="markdown-body h-full w-full overflow-auto px-6 py-5">
           <div className="mx-auto max-w-[560px]">
-            <Suspense fallback={<VaultLoader size={32} />}>
+            <Suspense fallback={<BrandLoader size={32} />}>
               <LazyMarkdown>{displayText}</LazyMarkdown>
             </Suspense>
           </div>
@@ -300,7 +300,7 @@ export function FilePreviewer({
         }
       >
         <div className="h-full w-full overflow-auto rounded-md bg-[#1e1e1e]">
-          <Suspense fallback={<VaultLoader size={32} />}>
+          <Suspense fallback={<BrandLoader size={32} />}>
             <LazyCodeBlock language={EXT_TO_PRISM[ext] ?? 'text'}>{displayText}</LazyCodeBlock>
           </Suspense>
         </div>
@@ -331,7 +331,7 @@ export function FilePreviewer({
           />
         }
       >
-        <Suspense fallback={<VaultLoader size={32} />}>
+        <Suspense fallback={<BrandLoader size={32} />}>
           <ModelViewer url={fileUrl} />
         </Suspense>
       </PreviewErrorBoundary>
@@ -351,7 +351,7 @@ export function FilePreviewer({
           />
         }
       >
-        <Suspense fallback={<VaultLoader size={32} />}>
+        <Suspense fallback={<BrandLoader size={32} />}>
           <div className="h-full w-full bg-popover">
             <EpubViewer url={fileUrl} />
           </div>
@@ -362,7 +362,7 @@ export function FilePreviewer({
 
   /* Still decrypting, or nothing renderable. */
   if (!fileUrl && displayText === null) {
-    return <VaultLoader size={32} />
+    return <BrandLoader size={32} />
   }
 
   return (

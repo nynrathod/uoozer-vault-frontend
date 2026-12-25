@@ -1,4 +1,3 @@
-
 import { useCallback, useRef, useState } from 'react'
 import { useParams, useNavigate, generatePath, useLocation } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
@@ -175,7 +174,7 @@ const folderPickerProps = {
 export function VaultPage({ trashed = false }: { trashed?: boolean }) {
   const { folderId } = useParams<{ folderId?: string }>()
   const location = useLocation()
-  const isTrash = location.pathname.startsWith('/vault/trash')
+  const isTrash = location.pathname.startsWith('/files/trash')
   const isStarred = location.pathname === ROUTES.VAULT_STARRED
   const isShared = location.pathname === ROUTES.VAULT_SHARED
   const isPrivate = location.pathname === ROUTES.VAULT_PRIVATE

@@ -1,6 +1,17 @@
 export const APP_NAME = 'Uoozer Vault'
 export const APP_VERSION = '0.1.0'
 
+/* ── Domains ── uoozer.com is the umbrella domain for every Uoozer product.
+   The files + notes app is hosted on the drive subdomain:
+   drive.uoozer.com/files opens the Files workspace, drive.uoozer.com/notes
+   opens the Notes workspace (ROUTES below). uoozer.com itself (the main
+   product) comes later. */
+export const APP_DOMAINS = {
+  main: 'https://uoozer.com',
+  www: 'https://www.uoozer.com',
+  drive: 'https://drive.uoozer.com',
+} as const
+
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 export const SSE_BASE_URL = import.meta.env.VITE_SSE_BASE_URL || ''
 export const STORAGE_KEYS = {
@@ -32,7 +43,7 @@ export const MOCK_URLS = {
   UNSPLASH_IMAGE:
     'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=2400&auto=format&fit=crop',
   DUMMY_PDF: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-  SHARE_LINK_BASE: 'https://uoozer.app/s/',
+  SHARE_LINK_BASE: `${APP_DOMAINS.drive}/s/`,
 } as const
 
 export const FILE_TYPE_COLORS: Record<string, string> = {
@@ -54,14 +65,16 @@ export const ROUTES = {
   SIGNUP: '/signup',
   RECOVERY: '/recovery',
   UNLOCK: '/unlock',
-  VAULT: '/vault/files',
-  VAULT_RECENT: '/vault/recent',
-  VAULT_STARRED: '/vault/starred',
-  VAULT_SHARED: '/vault/shared',
-  VAULT_PRIVATE: '/vault/private',
-  VAULT_TRASH: '/vault/trash',
-  VAULT_TRASH_FOLDER: '/vault/trash/folder/:folderId',
-  VAULT_FOLDER: '/vault/folder/:folderId',
+  /* Files workspace lives at /files so drive.uoozer.com/files opens it
+     directly (no /vault prefix). Notes already ride at /notes. */
+  VAULT: '/files',
+  VAULT_RECENT: '/files/recent',
+  VAULT_STARRED: '/files/starred',
+  VAULT_SHARED: '/files/shared',
+  VAULT_PRIVATE: '/files/private',
+  VAULT_TRASH: '/files/trash',
+  VAULT_TRASH_FOLDER: '/files/trash/folder/:folderId',
+  VAULT_FOLDER: '/files/folder/:folderId',
   NOTES: '/notes',
   NOTES_STARRED: '/notes/starred',
   NOTES_PINNED: '/notes/pinned',

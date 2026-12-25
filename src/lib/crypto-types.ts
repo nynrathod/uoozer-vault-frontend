@@ -1,4 +1,3 @@
-
 /** Argon2id KDF parameters from server. */
 export interface Argon2Params {
   m_cost: number

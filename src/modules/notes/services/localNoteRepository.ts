@@ -1,4 +1,3 @@
-
 import { NOTES_STORAGE_KEY } from '../constants'
 import { prepareNotesForStorage, withStableOrder } from '../utils/document'
 import { parseStoredNote } from '../utils/parseStoredNote'

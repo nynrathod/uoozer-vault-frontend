@@ -9,7 +9,6 @@ import {
   Check,
   Key,
   LockKeyhole,
-  Shield,
 } from 'lucide-react'
 
 import { useAuth } from '@/modules/auth/hooks/useAuth'
@@ -25,6 +24,7 @@ import { AuthError } from '@/lib/api/errors'
 import { mapErrorToAlert, type ApiErrorAlert } from '@/modules/auth/errorAlerts'
 import { PasswordInput } from '@/components/ui/primitives/PasswordInput'
 import { Checkbox } from '@/components/ui/primitives/Checkbox'
+import { BrandMark } from '@/components/ui/brand'
 
 export function SignupPage() {
   const navigate = useNavigate()
@@ -130,7 +130,7 @@ export function SignupPage() {
     <div className="animate-fade-in w-full">
       <main className="text-ink mx-auto w-full max-w-sm">
         <div className="flex items-center gap-2">
-          <Shield className="text-primary size-5" strokeWidth={2} aria-hidden="true" />
+          <BrandMark size={20} glyph="dot" aria-label="Uoozer" />
           <span className="text-ui text-ink font-semibold">Uoozer</span>
         </div>
 

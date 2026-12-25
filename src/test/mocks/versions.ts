@@ -8,5 +8,5 @@ export const mockDirectory: MockUser[] = [
   { id: 'u2', name: 'Bob Smith', email: 'bob@example.com' },
   { id: 'u3', name: 'Charlie Brown', email: 'charlie@example.com' },
   { id: 'u4', name: 'Diana Prince', email: 'diana@example.com' },
-  { id: 'u5', name: 'Uoozer Support', email: 'support@uoozer.app' },
+  { id: 'u5', name: 'Uoozer Support', email: 'support@uoozer.com' },
 ]

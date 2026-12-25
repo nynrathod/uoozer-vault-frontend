@@ -1,4 +1,3 @@
-
 import { type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
@@ -54,7 +53,7 @@ export function Sidebar() {
       'focus-visible:outline-ring flex h-[30px] items-center gap-2.5 rounded-sm text-[13.5px] leading-[30px] font-medium outline outline-2 outline-offset-2 outline-transparent transition-colors duration-[120ms]',
       isExpanded ? 'px-2' : 'justify-center px-0',
       isActive
-        ? 'bg-active-surface text-ink [&>svg]:text-primary'
+        ? 'bg-primary/10 text-ink [&>svg]:text-primary'
         : 'text-gray-strong hover:bg-hover-surface [&>svg]:text-ghost'
     )
 

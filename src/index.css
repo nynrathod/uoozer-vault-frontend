@@ -1,7 +1,7 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:wght@400;600&family=Caveat:wght@600&display=swap');
 @import 'tailwindcss';
 @import './modules/notes/notes.css';
+@import './components/ui/brand/brand.css';
 /* ============================================================================
    THEME SWITCHING
    ============================================================================ */
@@ -141,6 +141,12 @@ body.theme-switching *::after {
     --brand-foreground: 0 0% 100%;
     --brand-subtle: 221 89% 96.5%;
     --brand-disabled: 221.4 83% 67.3%;
+
+    /* Cipher brand loader (long waits): blocks ride the theme accent,
+       key block is the accent tinted toward white. Exact sheet values
+       for the default theme: #2563EB blocks · #93B4FB key. */
+    --brand-loader-block: 221.2 83% 53.3%;
+    --brand-loader-key: 221 93% 78%;
 
     --cta: 221.2 83% 53.3%;
     --cta-hover: 224.3 76% 48.04%;
@@ -301,6 +307,8 @@ body.theme-switching *::after {
     --cta: 32 95% 50%;
     --cta-hover: 32 95% 43%;
     --cta-active: 32 95% 36%;
+    --brand-loader-block: 32 95% 50%;
+    --brand-loader-key: 32 95% 78%;
   }
   [data-theme='obsidian'] {
     --brand: 217 91% 60%;
@@ -312,6 +320,8 @@ body.theme-switching *::after {
     --cta: 217 91% 60%;
     --cta-hover: 217 91% 66%;
     --cta-active: 217 91% 54%;
+    --brand-loader-block: 217 91% 60%;
+    --brand-loader-key: 217 91% 78%;
   }
   [data-theme='slate'] {
     --brand: 225 70% 50%;
@@ -323,6 +333,8 @@ body.theme-switching *::after {
     --cta: 225 70% 50%;
     --cta-hover: 225 70% 44%;
     --cta-active: 225 70% 38%;
+    --brand-loader-block: 225 70% 50%;
+    --brand-loader-key: 225 70% 78%;
   }
   [data-theme='forest'] {
     --brand: 150 55% 35%;
@@ -334,6 +346,8 @@ body.theme-switching *::after {
     --cta: 150 55% 35%;
     --cta-hover: 150 55% 30%;
     --cta-active: 150 55% 25%;
+    --brand-loader-block: 150 55% 35%;
+    --brand-loader-key: 150 55% 78%;
   }
 
   /* ---- DARK MODE (Night #0D1220 / Raised #1A2236 counterpart) ----
@@ -409,6 +423,11 @@ body.theme-switching *::after {
     --sidebar-accent: 220 12% 16%;
     --sidebar-accent-foreground: 210 15% 90%;
 
+    /* Cipher brand loader on dark backgrounds — the sheet's lighter pair
+       for the default theme (#60A5FA blocks · #BFDBFE key). */
+    --brand-loader-block: 213.1 94% 67.8%;
+    --brand-loader-key: 213.3 97% 87.3%;
+
     --vault: 220 18% 7%;
     --vault-foreground: 210 20% 96%;
     --vault-muted: 220 12% 16%;
@@ -434,6 +453,25 @@ body.theme-switching *::after {
     --shadow-preview-pagenav: 0 1px 6px rgb(0 0 0 / 0.4);
   }
 
+  /* Loader colors per theme on DARK backgrounds — the accent lightened
+     so the animation always reads on graphite (same lift the sheet's
+     #60A5FA applies to the default blue). */
+  .dark[data-theme='uoozer'] {
+    --brand-loader-block: 32 95% 67%;
+    --brand-loader-key: 32 95% 87.5%;
+  }
+  .dark[data-theme='obsidian'] {
+    --brand-loader-block: 217 91% 67%;
+    --brand-loader-key: 217 91% 87.5%;
+  }
+  .dark[data-theme='slate'] {
+    --brand-loader-block: 225 70% 67%;
+    --brand-loader-key: 225 70% 87.5%;
+  }
+  .dark[data-theme='forest'] {
+    --brand-loader-block: 150 55% 67%;
+    --brand-loader-key: 150 55% 87.5%;
+  }
 }
 
 /* ----------------------------------------------------------------------------

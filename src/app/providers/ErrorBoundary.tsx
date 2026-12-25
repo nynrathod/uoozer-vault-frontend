@@ -1,4 +1,3 @@
-
 import { Component, type ReactNode } from 'react'
 import { Button } from '@/components/ui/primitives/Button'
 import { AlertTriangle, RefreshCw } from 'lucide-react'

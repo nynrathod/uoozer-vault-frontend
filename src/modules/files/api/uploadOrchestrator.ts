@@ -1,4 +1,3 @@
-
 import { fileService } from './fileService'
 import {
   initFileEncryption,

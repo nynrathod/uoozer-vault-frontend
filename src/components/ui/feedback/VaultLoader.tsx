@@ -1,40 +1,19 @@
-import { Shield } from 'lucide-react'
+import { BrandLoader } from '@/components/ui/brand'
 import { cn } from '@/lib/utils'
+
+/**
+ * The vault loader IS the Uoozer brand loader ("Cipher · brand loader,
+ * long waits, no tile"): a turn travels the sealed-block U block by block
+ * and the key block hops. Colors follow the theme tokens, so light and
+ * dark backgrounds — and every user theme variant — are covered by the
+ * same component. `BrandLoader` is the canonical import; this alias keeps
+ * every existing call site working with the identical prop shape.
+ */
+export { BrandLoader as VaultLoader }
 
 interface VaultLoaderProps {
   size?: number
   className?: string
-}
-
-/** Spinning shield loader used during vault unlock and decryption. */
-export function VaultLoader({ size = 40, className }: VaultLoaderProps) {
-  return (
-    <div className={cn('flex flex-col items-center gap-3', className)}>
-      <div className="relative" style={{ width: size, height: size }}>
-        <div className="border-border absolute inset-0 rounded-lg border-2"></div>
-        <div
-          className="border-t-primary border-r-primary/50 absolute inset-0 rounded-lg border-2 border-transparent"
-          style={{ animation: 'spin 0.6s linear infinite' }}
-        ></div>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <Shield
-            className="text-primary"
-            style={{
-              width: size / 2.5,
-              height: size / 2.5,
-              animation: 'pulse 0.8s ease-in-out infinite',
-            }}
-          />
-        </div>
-      </div>
-      <div className="bg-border h-[2px] w-12 overflow-hidden rounded-full">
-        <div
-          className="bg-primary h-full w-1/2 rounded-full"
-          style={{ animation: 'vault-slide 0.8s ease-in-out infinite' }}
-        ></div>
-      </div>
-    </div>
-  )
 }
 
 /** Animated bar-chart loader for file-processing states. */

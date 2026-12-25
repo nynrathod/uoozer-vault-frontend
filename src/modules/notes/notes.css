@@ -1,4 +1,3 @@
-
 /* ============================================================================
    NOTES MODULE STYLESHEET
    ----------------------------------------------------------------------------
@@ -6447,8 +6446,10 @@ body.note-col-resizing {
   background-color: hsl(var(--hover-surface));
 }
 .nsb-row.is-active {
-  /* active row: #F3F5F9 / #111827 / weight 500 */
-  background-color: hsl(var(--active-surface));
+  /* Active row: the theme's own accent at 10% opacity (not the fixed
+     blue-gray) so the highlight follows the sidebar colour in every
+     theme — light and dark. #111827 ink / weight 500 stay. */
+  background-color: hsl(var(--brand) / 0.1);
   color: hsl(var(--ink));
   font-weight: 500;
 }

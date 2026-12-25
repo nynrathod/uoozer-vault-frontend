@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect } from 'react'
 import { useUploadStore } from '@/modules/files/store/uploadStore'
 import { useAuthStore } from '@/modules/auth/store/authStore'

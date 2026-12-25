@@ -4,7 +4,7 @@ import { useAuthStore } from '@/modules/auth/store/authStore'
 import { ROUTES } from '@/lib/constants'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { AuthLayout } from '@/app/layouts/AuthLayout'
-import { VaultLoader } from '@/components/ui/feedback/VaultLoader'
+import { BrandLoader } from '@/components/ui/brand'
 import { PublicSharePage } from '@/modules/shares/pages/PublicSharePage'
 
 const LoginPage = lazy(() =>
@@ -44,10 +44,10 @@ function PublicRoute() {
   return !isAuthenticated ? <Outlet /> : <Navigate to={ROUTES.VAULT} replace />
 }
 
-/** Loading spinner shown while lazy-loaded route components are being fetched. */
+/** Loading animation shown while lazy-loaded route components are being fetched. */
 const SuspenseFallback = () => (
   <div className="flex h-full w-full items-center justify-center">
-    <VaultLoader size={48} />
+    <BrandLoader size={48} />
   </div>
 )
 

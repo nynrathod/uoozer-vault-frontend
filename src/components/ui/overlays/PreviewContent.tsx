@@ -18,7 +18,7 @@ import {
   decryptFileChunk,
   cleanupFileStream,
 } from '@/lib/crypto'
-import { VaultLoader } from '@/components/ui/feedback/VaultLoader'
+import { BrandLoader } from '@/components/ui/brand'
 import { getCategory, getPreviewIcon } from './previewCategories'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '@/modules/files/types/files'
@@ -283,13 +283,13 @@ export function PreviewContent({
         {canPreview && (
           <div className="uv-preview-viewer">
             <div className="flex h-full w-full items-center justify-center">
-              <VaultLoader size={32} />
+              <BrandLoader size={32} />
             </div>
           </div>
         )}
         {!canPreview && (
           <div className="flex flex-1 items-center justify-center py-14">
-            <VaultLoader size={32} />
+            <BrandLoader size={32} />
           </div>
         )}
       </div>

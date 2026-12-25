@@ -1,0 +1,186 @@
+/* ============================================================================
+   UOOZER BRAND MOTION — one home for every brand animation.
+
+   Keyframes are lifted 1:1 from the brand sheets:
+   · "Workspace · dot settles in" (Brand-Logo.dc.html, tile a1) — the PWA
+     start-up mark: the U draws itself and the dot pops in. 4.5s on the
+     review sheet, 1.2s in the app, plays once.
+   · "Brand loader · long waits, no tile" (Brand2-3-Cipher.dc.html) — the
+     long-wait loader: a turn travels the sealed-block U block by block
+     (1.9s, staggered 0.11s per block), then the key block hops.
+
+   Pure SVG + CSS — no script, no GIF. All colors come from the theme
+   tokens (--brand / --brand-loader-block / --brand-loader-key), so every
+   animation follows the user's theme and light/dark scheme automatically.
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. UoozerMark — the U that holds a dot (tile + glyph)
+   ---------------------------------------------------------------------------- */
+.brand-mark .u-path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 62 80;
+  stroke-dashoffset: 0;
+}
+
+.brand-mark .u-dot {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.brand-mark .u-file {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.brand-mark .u-note {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* "dot settles in" — plays once, 1.2s in the app. */
+.brand-mark-anim .u-path {
+  animation: brand-mark-draw 1.2s ease-out forwards;
+}
+
+.brand-mark-anim .u-dot,
+.brand-mark-anim .u-file,
+.brand-mark-anim .u-note {
+  animation: brand-mark-pop 1.2s ease-out forwards;
+}
+
+@keyframes brand-mark-draw {
+  0% {
+    stroke-dashoffset: 66;
+  }
+  30%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes brand-mark-pop {
+  0%,
+  32% {
+    transform: scale(0);
+  }
+  44% {
+    transform: scale(1.3);
+  }
+  52%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   2. BrandLoader — Cipher blocks, long waits, no tile
+   ---------------------------------------------------------------------------- */
+.brand-loader .bl {
+  animation: brand-loader-turn 1.9s infinite both;
+}
+
+.brand-loader .blk {
+  animation: brand-loader-key 1.9s infinite;
+}
+
+@keyframes brand-loader-turn {
+  0% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  14% {
+    transform: scale(0.5) rotate(180deg);
+    opacity: 0.35;
+    animation-timing-function: cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+  34%,
+  100% {
+    transform: rotate(360deg);
+    opacity: 1;
+  }
+}
+
+@keyframes brand-loader-key {
+  0%,
+  42% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  62% {
+    transform: translate(-9px, -9px) rotate(130deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  78% {
+    transform: rotate(360deg) scale(1.25, 0.75);
+    animation-timing-function: ease-out;
+  }
+  90%,
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   3. Startup splash overlay fade
+   ---------------------------------------------------------------------------- */
+.brand-splash {
+  animation: brand-splash-in 220ms ease-out both;
+}
+
+.brand-splash-out {
+  animation: brand-splash-out 240ms ease-in forwards;
+}
+
+@keyframes brand-splash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes brand-splash-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   4. Reduced motion — the finished, settled mark in every case
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark-anim .u-path,
+  .brand-mark-anim .u-dot,
+  .brand-mark-anim .u-file,
+  .brand-mark-anim .u-note {
+    animation: none !important;
+    /* Drawn + settled: the visible end state of the animation. */
+    stroke-dashoffset: 0;
+  }
+
+  .brand-loader .bl,
+  .brand-loader .blk {
+    animation: none !important;
+  }
+
+  .brand-splash,
+  .brand-splash-out {
+    animation: none !important;
+  }
+}

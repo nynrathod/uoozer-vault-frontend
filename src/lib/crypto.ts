@@ -1,4 +1,3 @@
-
 /**
  * Zero-Knowledge Cryptography Module (Main Thread Wrapper)
  *

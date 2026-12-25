@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import { NodeSelection, Selection, TextSelection, AllSelection } from '@tiptap/pm/state'

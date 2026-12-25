@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Table } from '@tiptap/extension-table'

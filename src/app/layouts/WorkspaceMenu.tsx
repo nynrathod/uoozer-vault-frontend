@@ -1,24 +1,22 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/Popover'
-import { ChevronsUpDown, FolderOpen, StickyNote } from 'lucide-react'
+import { ChevronsUpDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/lib/constants'
-import { useAuthStore } from '@/modules/auth/store/authStore'
 import { useState } from 'react'
+import { BrandMark } from '@/components/ui/brand'
 
 const APPS = [
   {
     id: 'vault',
     name: 'Files',
     sub: 'Encrypted storage',
-    icon: FolderOpen,
     basePath: ROUTES.VAULT,
   },
   {
     id: 'notes',
     name: 'Notes',
     sub: 'Encrypted notes',
-    icon: StickyNote,
     basePath: ROUTES.NOTES,
   },
 ] as const
@@ -28,10 +26,8 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
 
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const user = useAuthStore((s) => s.user)
 
   const currentApp = APPS.find((app) => pathname.startsWith(app.basePath)) ?? APPS[0]
-  const initial = (user?.email?.charAt(0) || 'U').toUpperCase()
 
   const go = (path: string) => {
     navigate(path)
@@ -50,10 +46,8 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
       >
         {sidebarOpen ? (
           <>
-            {/* Avatar tile — Blue square, radius 6, white initial (22×22) */}
-            <span className="bg-primary text-primary-foreground flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-sm text-[12px] font-semibold">
-              {initial}
-            </span>
+            {/* Brand logo tile — the one UoozerMark, wearing the theme accent */}
+            <BrandMark size={22} glyph="dot" aria-label="Uoozer" />
             <span className="text-ink text-code-inline truncate leading-[20px] font-semibold">
               Uoozer
             </span>
@@ -63,9 +57,7 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
             <ChevronsUpDown className="text-ghost ml-auto h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
           </>
         ) : (
-          <span className="bg-primary text-primary-foreground flex h-5.5 w-5.5 items-center justify-center rounded-sm text-[12px] font-semibold">
-            {initial}
-          </span>
+          <BrandMark size={22} glyph="dot" aria-label="Uoozer" />
         )}
       </PopoverTrigger>
 
@@ -111,13 +103,11 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
 
               className={cn(
                 'focus-visible:outline-ring flex h-11 w-full items-center gap-2.5 rounded-sm px-2.5 text-left outline-2 outline-offset-2 outline-transparent transition-colors duration-120',
-                active ? 'bg-active-surface' : 'hover:bg-active-surface'
+                active ? 'bg-primary/10' : 'hover:bg-hover-surface'
               )}
             >
-              <app.icon
-                className={cn('h-4 w-4 shrink-0', active ? 'text-primary' : 'text-ghost')}
-                strokeWidth={1.6}
-              />
+              {/* The one UoozerMark family: Files holds a file, Notes a line. */}
+              <BrandMark size={22} glyph={app.id === 'vault' ? 'file' : 'note'} />
               <span className="flex min-w-0 flex-1 flex-col leading-4.5">
                 <span
                   className={cn(

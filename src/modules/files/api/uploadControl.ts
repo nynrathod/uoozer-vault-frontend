@@ -1,4 +1,3 @@
-
 export interface UploadControl {
   /** The live transport controller of the in-flight attempt, when one runs. */
   controller: AbortController | null

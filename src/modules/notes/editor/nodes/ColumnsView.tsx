@@ -1,4 +1,3 @@
-
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model'
 import {
   NodeViewContent,

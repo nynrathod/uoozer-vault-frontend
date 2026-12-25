@@ -1,4 +1,3 @@
-
 import { Activity } from 'lucide-react'
 
 import { MobileMenuButton } from '@/app/layouts/MobileMenuButton'

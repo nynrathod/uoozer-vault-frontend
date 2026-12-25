@@ -1,4 +1,3 @@
-
 import {
   ArrowUpDown,
   FolderPlus,
@@ -34,7 +33,7 @@ interface VaultToolbarProps {
 
 export function VaultToolbar({ onUploadFiles, onUploadFolder, onNewFolder }: VaultToolbarProps) {
   const location = useLocation()
-  const isTrash = location.pathname.startsWith('/vault/trash')
+  const isTrash = location.pathname.startsWith('/files/trash')
 
   const files = useFileStore((s) => s.files)
   const folders = useFileStore((s) => s.folders)

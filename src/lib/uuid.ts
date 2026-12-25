@@ -1,4 +1,3 @@
-
 /**
  * RFC 4122 version 4 UUID generation that works in every browser context.
  *
