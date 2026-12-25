@@ -1,4 +1,4 @@
-import type { FileItem } from '@/types/files'
+import type { FileItem } from '@/modules/files/types/files'
 
 export const mockFiles: FileItem[] = [
   {

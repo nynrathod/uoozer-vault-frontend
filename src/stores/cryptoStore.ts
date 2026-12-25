@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { initCrypto } from '@lib/crypto'
+import { initCrypto } from '@/lib/crypto'
 
 interface CryptoState {
   isReady: boolean

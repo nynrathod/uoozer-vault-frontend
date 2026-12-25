@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
-import { Dialog, DialogTitle, DialogDescription } from '@ui/Dialog'
-import { Button } from '@ui/Button'
+import { Dialog, DialogTitle, DialogDescription } from '@/components/ui/primitives/Dialog'
+import { Button } from '@/components/ui/primitives/Button'
 import { Copy, Check, Globe, Lock, Mail, X, ChevronDown, Link2, Loader2 } from 'lucide-react'
-import { DropdownMenu, DropdownItem, DropdownLabel } from '@ui/DropdownMenu'
-import { useClipboard } from '@hooks/useClipboard'
-import { useItemActions } from '@hooks/useItemActions'
+import { DropdownMenu, DropdownItem, DropdownLabel } from '@/components/ui/primitives/DropdownMenu'
+import { useClipboard } from '@/hooks/useClipboard'
+import { useItemActions } from '@/modules/files/hooks/useItemActions'
 import { toast } from 'sonner'
-import type { FileItem } from '@/types/files'
-import type { Folder } from '@/types/folders'
+import type { FileItem } from '@/modules/files/types/files'
+import type { Folder } from '@/modules/files/types/folders'
 
 /** Props for the share dialog overlay. */
 interface ShareDialogProps {

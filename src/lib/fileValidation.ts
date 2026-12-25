@@ -4,7 +4,7 @@ import {
   UPLOAD_CONFIG,
   JUNK_FILES,
   BLOCKED_EXTENSIONS,
-} from '@/config/upload.config'
+} from '@/modules/files/config'
 
 export interface FileValidationError {
   field: string
@@ -23,6 +23,7 @@ export interface FileValidationResult {
 /** Sanitizes filename: removes path traversal, null bytes, control chars, handles Windows reserved names. */
 export function sanitizeFileName(name: string): string {
   let basename = name.replace(/^.*[\\/]/, '')
+  // oxlint-disable-next-line no-control-regex -- stripping control characters here is the point
   basename = basename.replace(/[\x00-\x1f\x7f]/g, '')
   basename = basename.replace(/^\.+/, '')
   basename = basename.trim()

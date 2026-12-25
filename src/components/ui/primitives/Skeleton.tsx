@@ -1,4 +1,4 @@
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 
 /** Props for the Skeleton placeholder component. */
 interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {}

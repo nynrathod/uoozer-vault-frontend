@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { Button } from '@components/ui/primitives/Button'
+import { Button } from '@/components/ui/primitives/Button'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 import type { ErrorInfo } from 'react-dom/client'
 
@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback
       return (
-        <div className="bg-background text-foreground flex min-h-screen flex-col items-center justify-center p-6 text-center">
+        <div className="bg-background text-foreground flex min-h-dvh w-full flex-col items-center justify-center p-6 text-center">
           <div className="bg-destructive/10 text-destructive mb-6 flex h-16 w-16 items-center justify-center rounded-full">
             <AlertTriangle className="h-8 w-8" strokeWidth={1.75} />
           </div>

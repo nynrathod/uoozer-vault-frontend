@@ -1,4 +1,4 @@
-import type { Folder } from '@/types/folders'
+import type { Folder } from '@/modules/files/types/folders'
 
 export const mockFolders: Folder[] = [
   {

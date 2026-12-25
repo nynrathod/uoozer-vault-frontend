@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { unlink } from 'node:fs/promises'
-import { BENCH } from '../bench.config'
+
 import {
   generateTestFile,
   login,

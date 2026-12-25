@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { cn } from '@lib/utils'
+import { cn } from '@/lib/utils'
 
 /** Accessible label element linked to form controls via htmlFor. */
 const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement>>(
@@ -7,7 +7,7 @@ const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLL
     <label
       ref={ref}
       className={cn(
-        'text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+        'text-meta text-gray-ui mb-1.5 block font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
         className
       )}
       {...props}

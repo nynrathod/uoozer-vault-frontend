@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { unlink } from 'node:fs/promises'
-import { BENCH } from '../bench.config'
+
 import { initBlake3, blake3Hex } from '../lib/blake'
 import {
   generateTestFile,

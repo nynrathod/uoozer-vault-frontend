@@ -91,6 +91,8 @@ export interface CryptoApi {
   ): Promise<EncryptedChunkResult>
   initFileDecryption(header: Uint8Array, key: Uint8Array): Promise<string>
   decryptFileChunk(streamId: string, ciphertext: Uint8Array): Promise<Uint8Array>
+  /** Ends the decryption stream: true when the FINAL tag was seen, false when the ciphertext was truncated. */
+  finalizeFileDecryption(streamId: string): Promise<boolean>
   cleanupFileStream(streamId?: string): Promise<void>
 
   // Hashing — BLAKE3 only (replaces blake2b)

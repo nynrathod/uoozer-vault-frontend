@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@ui/Dialog'
-import { Button } from '@ui/Button'
+import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/primitives/Dialog'
+import { Button } from '@/components/ui/primitives/Button'
 
 interface DeleteConfirmDialogProps {
   open: boolean

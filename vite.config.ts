@@ -1,10 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
-import tsconfigPaths from 'vite-tsconfig-paths'
+import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 import fs from 'fs'
 import { createRequire } from 'module'
+import { APP_CONFIG } from './src/config/app.ts'
+import { PALETTE } from './src/config/design-tokens.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -76,9 +78,48 @@ function findLibsodiumMjs(): string {
 
 const LIBSODIUM_MJS = findLibsodiumMjs()
 
+// ─── PWA identity, derived from the app's own config (single source) ─────
+const APP_SHORT_NAME = APP_CONFIG.name.split(/\s+/)[0] ?? APP_CONFIG.name
+
+// ─── iOS home-screen tags the manifest cannot express ────────────────────
+function injectPwaMetaTags(): Plugin {
+  return {
+    name: 'inject-pwa-meta-tags',
+    apply: 'build',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'link',
+          attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+          injectTo: 'head',
+        },
+        {
+          tag: 'meta',
+          attrs: { name: 'apple-mobile-web-app-capable', content: 'yes' },
+          injectTo: 'head',
+        },
+        {
+          tag: 'meta',
+          attrs: { name: 'apple-mobile-web-app-title', content: APP_CONFIG.name },
+          injectTo: 'head',
+        },
+        {
+          tag: 'meta',
+          attrs: { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+          injectTo: 'head',
+        },
+      ]
+    },
+  }
+}
+
 export default defineConfig({
+  resolve: {
+    // Native Vite 8 support for the `@/*` alias declared in tsconfig.app.json
+    tsconfigPaths: true,
+  },
   plugins: [
-    // ─── FIX: redirect the broken relative import to the real file ─────────
+    // ─── Redirect libsodium-wrappers' relative import to the ESM build ────
     {
       name: 'fix-libsodium-wrappers',
       enforce: 'pre',
@@ -91,7 +132,50 @@ export default defineConfig({
     // ──────────────────────────────────────────────────────────────────────
     react(),
     tailwindcss(),
-    tsconfigPaths(),
+    // ─── Progressive Web App: installable, offline app shell ────────────
+    // Precache covers the built shell only (hash-revisioned by Workbox).
+    // No runtimeCaching routes are registered, so API responses and
+    // presigned R2 ciphertext never enter cache storage.
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      manifest: {
+        id: '/',
+        name: APP_CONFIG.name,
+        short_name: APP_SHORT_NAME,
+        description: APP_CONFIG.description,
+        lang: 'en',
+        dir: 'ltr',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        theme_color: PALETTE.page,
+        background_color: PALETTE.page,
+        icons: [
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/pwa-512x512-masked.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff,woff2,wasm}'],
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+      },
+      devOptions: {
+        enabled: false,
+      },
+    }),
+    injectPwaMetaTags(),
   ],
   server: {
     host: true,
@@ -112,9 +196,19 @@ export default defineConfig({
     target: 'es2023',
     sourcemap: true,
     rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        preview: path.resolve(__dirname, 'preview.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            // The emoji catalog loads on first picker open — its own chunk,
+            // never on the page's critical path.
+            if (id.includes('emoji-picker-react')) {
+              return 'emoji-data'
+            }
+
             // Core React stuff
             if (
               id.includes('react') ||
@@ -145,13 +239,8 @@ export default defineConfig({
               return 'form'
             }
 
-            // UI Libraries (Radix, Framer, Lucide)
-            if (
-              id.includes('framer-motion') ||
-              id.includes('lucide-react') ||
-              id.includes('vaul') ||
-              id.includes('@radix-ui')
-            ) {
+            // UI Libraries (Radix, Lucide)
+            if (id.includes('lucide-react') || id.includes('@radix-ui')) {
               return 'ui'
             }
 

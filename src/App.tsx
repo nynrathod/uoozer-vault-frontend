@@ -1,9 +1,9 @@
-import { useEffect } from 'react'
-import { Router } from './router'
-import { useAuthStore } from '@stores/authStore'
-import { useCryptoStore } from '@stores/cryptoStore'
-import { ErrorBoundary } from '@app/providers/ErrorBoundary'
-import { VaultLoader } from './components/ui/feedback'
+import { useEffect, useState } from 'react'
+import { Router } from '@/app/router'
+import { useAuthStore } from '@/modules/auth/store/authStore'
+import { useCryptoStore } from '@/stores/cryptoStore'
+import { ErrorBoundary } from '@/app/providers/ErrorBoundary'
+import { StartupSplash } from '@/components/ui/brand'
 
 /** Root application component — initializes crypto and auth state, then renders the router. */
 function App() {
@@ -11,17 +11,17 @@ function App() {
   const initialize = useAuthStore((s) => s.initialize)
   const initializeCrypto = useCryptoStore((s) => s.initialize)
 
+  /** The PWA start-up animation plays once per launch while the vault boots. */
+  const [splashDone, setSplashDone] = useState(false)
+  const showSplash = isInitializing || !splashDone
+
   useEffect(() => {
     initializeCrypto()
     initialize()
   }, [initialize, initializeCrypto])
 
-  if (isInitializing) {
-    return (
-      <div className="bg-background flex h-screen w-screen items-center justify-center">
-        <VaultLoader size={48} />
-      </div>
-    )
+  if (showSplash) {
+    return <StartupSplash onComplete={() => setSplashDone(true)} />
   }
 
   return (
