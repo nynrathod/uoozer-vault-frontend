@@ -1,10 +1,11 @@
 
-import { useCallback, useRef } from 'react'
+import { useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/modules/auth/store/authStore'
 import { useUploadStore } from '@/modules/files/store/uploadStore'
 import { uploadFile } from '@/modules/files/api/uploadOrchestrator'
+import { registerUploadControl, removeUploadControl, setUploadController, abortUpload, abortAllUploads } from '@/modules/files/api/uploadControl'
 import { validateFile, isJunkFile } from '@/lib/fileValidation'
 import { UPLOAD_CONFIG } from '@/modules/files/config'
 import { QUERY_KEYS } from '@/lib/constants'
@@ -33,14 +34,144 @@ function buildChunks(totalChunks: number, fileSize: number): UploadChunk[] {
   }))
 }
 
+interface InitResult {
+  file_id: string
+  version_id: string
+  deduplicated: boolean
+}
+
 export function useFileUpload() {
   const dek = useAuthStore((s) => s.cryptoState.dek)
   const addUpload = useUploadStore((s) => s.addUpload)
   const updateUpload = useUploadStore((s) => s.updateUpload)
   const updateChunk = useUploadStore((s) => s.updateChunk)
   const removeUpload = useUploadStore((s) => s.removeUpload)
-  const abortControllers = useRef<Map<string, AbortController>>(new Map())
   const queryClient = useQueryClient()
+
+  /** Builds the init request for one file from its validated metadata. */
+  const buildInitRequest = useCallback(
+    async (file: File, folderId: string | null, dekValue: Uint8Array): Promise<CreateFileRequest | null> => {
+      const validation = await validateFile(file)
+      if (!validation.valid) return null
+      const meta = await encryptMetadataObject(
+        { name: file.name, mimeType: validation.detectedMimeType, size: file.size },
+        dekValue
+      )
+      const chunkPlans = Array.from({ length: validation.totalChunks }, (_, i) => ({
+        chunk_index: i,
+        segment_index: 0,
+        chunk_size:
+          Math.min(UPLOAD_CONFIG.CHUNK_SIZE, file.size - i * UPLOAD_CONFIG.CHUNK_SIZE) +
+          UPLOAD_CONFIG.SECRETSTREAM_OVERHEAD,
+        chunk_blake3: 'pending',
+      }))
+      return {
+        folder_id: folderId,
+        encrypted_metadata: meta.encryptedMetadata,
+        metadata_nonce: meta.metadataNonce,
+        plaintext_blake3: 'pending',
+        total_size: file.size,
+        total_chunks: validation.totalChunks,
+        encryption_header: 'pending',
+        chunks: chunkPlans,
+        wrapped_file_key: '',
+        wrapped_file_key_nonce: '',
+      }
+    },
+    []
+  )
+
+  /**
+   * Runs ONE file through the vault engine end to end — init (unless the
+   * caller already has one from the batch), chunk upload, complete — and
+   * updates its row along the way. A restart re-enters here with a fresh
+   * init, so a retry always mints a clean version instead of resuming a
+   * half-built one (the wire format has one header per version).
+   */
+  const runUploadTask = useCallback(
+    async (uploadId: string, file: File, folderId: string | null, preInit?: InitResult) => {
+      const liveDek = useAuthStore.getState().cryptoState.dek
+      if (!liveDek) {
+        updateUpload(uploadId, { status: 'error', errorMessage: 'Vault is locked. Please unlock to upload.' })
+        return
+      }
+      let initResult = preInit ?? null
+      if (!initResult) {
+        const initReq = await buildInitRequest(file, folderId, liveDek)
+        if (!initReq) {
+          updateUpload(uploadId, { status: 'error', errorMessage: 'Validation failed' })
+          removeUploadControl(uploadId)
+          return
+        }
+        try {
+          const [result] = await fileService.bulkInitUploads([initReq])
+          initResult = result as InitResult
+        } catch (error: any) {
+          updateUpload(uploadId, { status: 'error', errorMessage: error?.message ?? 'Upload failed' })
+          return
+        }
+      }
+
+      updateUpload(uploadId, {
+        status: 'encrypting',
+        fileId: initResult.file_id,
+        versionId: initResult.version_id,
+        deduplicated: initResult.deduplicated,
+      })
+
+      if (initResult.deduplicated) {
+        updateUpload(uploadId, { status: 'done', completedAt: Date.now(), overallProgress: 100 })
+        removeUploadControl(uploadId)
+        return
+      }
+
+      const controller = new AbortController()
+      setUploadController(uploadId, controller)
+      try {
+        const res = await uploadFile(file, {
+          dek: liveDek,
+          folderId,
+          signal: controller.signal,
+          preInitData: initResult as any,
+          onProgress: (uploadedBytes) => {
+            const overallProgress = Math.min(99, Math.round((uploadedBytes / file.size) * 100))
+            updateUpload(uploadId, { overallProgress })
+          },
+          onChunkStatus: (chunkIndex, status) => {
+            updateChunk(uploadId, String(chunkIndex), { status })
+          },
+        })
+
+        await fileService.bulkCompleteUploads([
+          {
+            file_id: res.fileId,
+            version_id: res.versionId,
+            r2_etags: res.r2Etags,
+            plaintext_blake3: res.plaintextBlake3,
+            encryption_header: res.encryptionHeader,
+            chunk_hashes: res.chunkHashes,
+            wrapped_file_key: res.wrappedFileKey,
+            wrapped_file_key_nonce: res.wrappedFileKeyNonce,
+          },
+        ])
+
+        updateUpload(uploadId, { status: 'done', completedAt: Date.now(), overallProgress: 100 })
+        removeUploadControl(uploadId)
+      } catch (error: any) {
+        if (controller.signal.aborted) {
+          updateUpload(uploadId, { status: 'paused', errorMessage: null })
+        } else {
+          updateUpload(uploadId, {
+            status: 'error',
+            errorMessage: error?.message ?? 'Upload failed',
+          })
+        }
+      } finally {
+        setUploadController(uploadId, null)
+      }
+    },
+    [buildInitRequest, updateUpload, updateChunk]
+  )
 
   const uploadFiles = useCallback(
     async (files: File[], currentFolderId: string | null) => {
@@ -182,7 +313,8 @@ export function useFileUpload() {
         })
       )
 
-      const validUploads: { uploadId: string; file: File; initReq: CreateFileRequest }[] = []
+      const initRequests: CreateFileRequest[] = []
+      const tasks: { uploadId: string; file: File; folderId: string | null }[] = []
       for (const { file, validation, meta } of prepared) {
         const uploadId = uploadIdByFile.get(file)!
         if (!validation.valid || !meta) {
@@ -220,108 +352,46 @@ export function useFileUpload() {
           totalChunks: validation.totalChunks,
           chunks: buildChunks(validation.totalChunks, file.size),
         })
-        validUploads.push({ uploadId, file, initReq })
+        tasks.push({ uploadId, file, folderId: targetFolderId })
+        initRequests.push(initReq)
       }
-      if (validUploads.length === 0) return
+      if (tasks.length === 0) return
 
       try {
-        const initResults = await fileService.bulkInitUploads(validUploads.map((v) => v.initReq))
+        const initResults = await fileService.bulkInitUploads(initRequests)
 
-        const completionPayloads: any[] = []
-
-        const uploadPromises = validUploads.map(async ({ uploadId, file }, i) => {
-          const result = initResults[i]
-
-          updateUpload(uploadId, {
-            status: 'encrypting',
-            fileId: result.file_id,
-            versionId: result.version_id,
-            deduplicated: result.deduplicated,
+        await Promise.allSettled(
+          tasks.map(({ uploadId, file, folderId }, index) => {
+            registerUploadControl(uploadId, {
+              controller: null,
+              restart: () => {
+                updateUpload(uploadId, { status: 'queued', errorMessage: null })
+                void runUploadTask(uploadId, file, folderId)
+              },
+            })
+            return runUploadTask(uploadId, file, folderId, initResults[index] as InitResult)
           })
-
-          if (result.deduplicated) {
-            updateUpload(uploadId, {
-              status: 'done',
-              completedAt: Date.now(),
-              overallProgress: 100,
-            })
-            return
-          }
-
-          const controller = new AbortController()
-          abortControllers.current.set(uploadId, controller)
-
-          try {
-            const res = await uploadFile(file, {
-              dek,
-              folderId: (file as any)._targetFolderId || currentFolderId,
-              signal: controller.signal,
-              preInitData: result,
-              onProgress: (uploadedBytes) => {
-                const overallProgress = Math.min(99, Math.round((uploadedBytes / file.size) * 100))
-                updateUpload(uploadId, { overallProgress })
-              },
-              onChunkStatus: (chunkIndex, status) => {
-                updateChunk(uploadId, String(chunkIndex), { status })
-              },
-            })
-
-            completionPayloads.push({
-              uploadId,
-              file_id: res.fileId,
-              version_id: res.versionId,
-              r2_etags: res.r2Etags,
-              plaintext_blake3: res.plaintextBlake3,
-              encryption_header: res.encryptionHeader,
-              chunk_hashes: res.chunkHashes,
-              wrapped_file_key: res.wrappedFileKey,
-              wrapped_file_key_nonce: res.wrappedFileKeyNonce,
-            })
-
-            updateUpload(uploadId, { status: 'completing' })
-          } catch (error: any) {
-            updateUpload(uploadId, {
-              status: 'error',
-              errorMessage: error.message ?? 'Upload failed',
-            })
-          } finally {
-            abortControllers.current.delete(uploadId)
-          }
-        })
-
-        await Promise.allSettled(uploadPromises)
-
-        if (completionPayloads.length > 0) {
-          const apiPayload = completionPayloads.map(({ uploadId: _uploadId, ...rest }) => rest)
-          await fileService.bulkCompleteUploads(apiPayload)
-
-          for (const payload of completionPayloads) {
-            updateUpload(payload.uploadId, {
-              status: 'done',
-              completedAt: Date.now(),
-              overallProgress: 100,
-            })
-          }
-        }
+        )
 
         queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.FILES.LIST] })
         queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.FOLDERS.LIST] })
       } catch (error: any) {
-        toast.error(error.message ?? 'Bulk upload initialization failed')
-        failQueuedRows(error.message ?? 'Upload failed')
+        toast.error(error?.message ?? 'Bulk upload initialization failed')
+        failQueuedRows(error?.message ?? 'Upload failed')
       }
     },
-    [dek, addUpload, updateUpload, updateChunk, removeUpload, queryClient]
+    [dek, addUpload, updateUpload, removeUpload, runUploadTask, queryClient]
   )
 
-  const cancelUpload = useCallback((uploadId: string) => {
-    const controller = abortControllers.current.get(uploadId)
-    if (controller) controller.abort()
-  }, [])
+  const cancelUpload = useCallback(
+    (uploadId: string) => {
+      abortUpload(uploadId)
+    },
+    []
+  )
 
   const cancelAllUploads = useCallback(() => {
-    abortControllers.current.forEach((controller) => controller.abort())
-    abortControllers.current.clear()
+    abortAllUploads()
   }, [])
 
   return { uploadFiles, cancelUpload, cancelAllUploads }

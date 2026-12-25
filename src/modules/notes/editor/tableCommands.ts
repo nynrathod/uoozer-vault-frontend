@@ -7,9 +7,11 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 
 /* ── table-scoped transaction helpers ───────────────────────────────────── */
 
-/* Width floor shared with SimpleTable's own resize drag: a scaled or shaved
-   column never collapses below this, so cell text stays readable. */
-const MIN_COL_WIDTH = 40 // px
+/* Width floors shared with SimpleTable's resize drag and auto-grow pass:
+   a resized/shricken column never collapses below the percent floor. The
+   8% absolute bound keeps narrow phones usable; SimpleTable raises the
+   floor when its canvas is wide enough to afford 40 physical pixels. */
+export const MIN_COL_PERCENT = 8
 
 export function tableAt(editor: Editor, pos: number): PMNode | null {
   try {
@@ -379,89 +381,32 @@ export function deleteColumnsRange(editor: Editor, pos: number, from: number, to
   return true
 }
 
-/** Commits one column's width to EVERY cell of that column (colspan is
- * always 1 in this schema — no merge UI). Used by the own resize drag.
- * `markHandFit` flags the table as HAND-WIDENED: from then on no auto
- * re-fit shrinks the grid back — a wider table scrolls inside the block
- * instead (one transaction, one undo with the width itself). */
-export function setColumnWidth(
-  editor: Editor,
-  pos: number,
-  colIndex: number,
-  width: number,
-  markHandFit = false
-): boolean {
+/* ── WIDTHS ARE PERCENTS ───────────────────────────────────────────────────
+   Every colwidth stored in the doc is a PERCENT of the table width (the
+   table node carries `pct: true` once written). Percent widths are
+   device-independent: a table created (or resized) on a phone renders the
+   SAME proportions on a desktop, and the grid is ALWAYS full width — the
+   old pixel pinning froze a mobile canvas width into the doc and replayed
+   it on every other screen. Unpinned columns (no colwidth) render as
+   equal shares under the fixed layout — the default for new tables. */
+
+/** Commits EVERY column's width in one transaction (the resize drag and
+ * the auto-grow pass both use it). One transaction = one undo step, and
+ * the `pct` marker rides along so the unit is unambiguous forever. */
+export function setColumnWidths(editor: Editor, pos: number, pcts: number[]): boolean {
   const table = tableAt(editor, pos)
   if (!table || table.childCount === 0) return false
-  if (colIndex < 0 || colIndex >= table.child(0).childCount) return false
+  const cols = table.child(0).childCount
+  if (cols === 0 || pcts.length < cols) return false
   const tr = editor.state.tr
-  if (markHandFit && table.attrs.handFit !== true) {
-    tr.setNodeMarkup(pos, undefined, { ...table.attrs, handFit: true })
+  if (table.attrs.pct !== true) {
+    tr.setNodeMarkup(pos, undefined, { ...table.attrs, pct: true })
   }
   let offset = pos + 1
   table.forEach((row, rowOffset) => {
     row.forEach((cell, cellOffset, colI) => {
-      if (colI === colIndex) {
-        tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, undefined, {
-          ...cell.attrs,
-          colwidth: [width],
-        })
-      }
-    })
-  })
-  if (!tr.docChanged) return false
-  editor.view.dispatch(tr)
-  return true
-}
-
-/** Fits the table INTO `containerWidth`: when the sum of the column widths
- * exceeds the page/panel, every column scales down proportionally (with a
- * small floor) until the grid fits. This is what makes adding a column on
- * ANY side keep the whole table inside the page — the grid never spills
- * out of the screen. Unpinned tables already render at 100% and are left
- * alone. Returns true when a change was dispatched. */
-export function fitColumnsToWidth(editor: Editor, pos: number, containerWidth: number): boolean {
-  const table = tableAt(editor, pos)
-  if (!table || table.childCount === 0 || !containerWidth || containerWidth < 1) return false
-  const first = table.child(0)
-  const cols = first.childCount
-  if (cols === 0) return false
-  const widths: number[] = []
-  for (let index = 0; index < cols; index += 1) {
-    const cell = first.child(index)
-    const colwidth = Array.isArray(cell.attrs.colwidth) ? (cell.attrs.colwidth as number[]) : null
-    const width = colwidth?.[0] ?? 0
-    if (!width) return false // unpinned column — the 100% layout already fits
-    widths.push(width)
-  }
-  const total = widths.reduce((sum, width) => sum + width, 0)
-  if (total <= containerWidth) return false
-  const factor = containerWidth / total
-  const scaled = widths.map((width) => Math.max(MIN_COL_WIDTH, Math.round(width * factor)))
-  // The MIN floor can overshoot the container — shave the remainder off
-  // the widest columns until it fits (each keeps at least MIN_COL_WIDTH).
-  let over = scaled.reduce((sum, width) => sum + width, 0) - containerWidth
-  while (over > 0) {
-    let widest = -1
-    let widestWidth = MIN_COL_WIDTH
-    for (let index = 0; index < scaled.length; index += 1) {
-      if (scaled[index] > widestWidth) {
-        widestWidth = scaled[index]
-        widest = index
-      }
-    }
-    if (widest < 0) break
-    const shave = Math.min(over, widestWidth - MIN_COL_WIDTH)
-    if (shave <= 0) break
-    scaled[widest] -= shave
-    over -= shave
-  }
-  const tr = editor.state.tr
-  let offset = pos + 1
-  table.forEach((row, rowOffset) => {
-    row.forEach((cell, cellOffset, colIndex) => {
-      const width = scaled[colIndex]
-      if (!width) return
+      const width = pcts[colI]
+      if (typeof width !== 'number' || !Number.isFinite(width)) return
       tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, undefined, {
         ...cell.attrs,
         colwidth: [width],
@@ -471,6 +416,87 @@ export function fitColumnsToWidth(editor: Editor, pos: number, containerWidth: n
   if (!tr.docChanged) return false
   editor.view.dispatch(tr)
   return true
+}
+
+/** Marks the table as percent-unit WITHOUT touching widths — the one-time
+ * stamp for unpinned (equal-share) tables so legacy detection stays simple. */
+export function markPercentUnit(editor: Editor, pos: number): boolean {
+  const table = tableAt(editor, pos)
+  if (!table || table.attrs.pct === true) return false
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...table.attrs, pct: true }))
+  return true
+}
+
+/** Reads the first row's column widths as percents (null for unpinned). */
+function readColumnPercents(table: PMNode): Array<number | null> {
+  const first = table.child(0)
+  const out: Array<number | null> = []
+  for (let index = 0; index < first.childCount; index += 1) {
+    const colwidth = first.child(index).attrs.colwidth
+    const value = Array.isArray(colwidth) && colwidth[0] ? colwidth[0] : null
+    out.push(typeof value === 'number' && Number.isFinite(value) ? value : null)
+  }
+  return out
+}
+
+/** Re-scales stored percents so they sum to EXACTLY 100: adding a column
+ * copies its anchor's share, so the sum overshoots and every column gives
+ * up a proportional sliver (floored at MIN_COL_PERCENT) — the grid always
+ * spans the full width with no overflow and no dead space. No-op for
+ * unpinned tables (equal shares already sum to 100). */
+export function normalizeColumnWidths(editor: Editor, pos: number): boolean {
+  const table = tableAt(editor, pos)
+  if (!table || table.childCount === 0) return false
+  const cols = table.child(0).childCount
+  if (cols === 0) return false
+  const current = readColumnPercents(table)
+  const pinnedCount = current.filter((value) => value !== null).length
+  if (pinnedCount === 0) return false
+  const pinnedSum = current.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+  if (pinnedSum <= 0) return false
+  // Scale the pinned shares to fill the room left for unpinned columns.
+  const free = 100 - (cols - pinnedCount) * MIN_COL_PERCENT
+  const scale = free / pinnedSum
+  const scaled = current.map((value) => {
+    if (value !== null) return Math.max(MIN_COL_PERCENT, Math.round(value * scale * 100) / 100)
+    return MIN_COL_PERCENT // unpinned columns take their floor share here
+  })
+  // Fit the rounding drift onto the widest column so the sum is exact.
+  const total = scaled.reduce((sum, value) => sum + value, 0)
+  let drift = Math.round((100 - total) * 100) / 100
+  let widest = 0
+  for (let index = 1; index < cols; index += 1) {
+    if (scaled[index] > scaled[widest]) widest = index
+  }
+  while (Math.abs(drift) >= 0.01) {
+    const step = drift > 0 ? 0.01 : -0.01
+    const next = scaled[widest] + step
+    if (next < MIN_COL_PERCENT) break
+    scaled[widest] = Math.round(next * 100) / 100
+    drift = Math.round((drift - step) * 100) / 100
+  }
+  const changed = current.some(
+    (value, index) => value === null || Math.abs(value - scaled[index]) > 0.005
+  )
+  if (!changed) return false
+  return setColumnWidths(editor, pos, scaled as number[])
+}
+
+/** ONE-TIME migration of legacy pixel widths: old docs stored MEASURED
+ * PIXELS (pinned on the device they were edited on — a mobile-created
+ * table replayed its phone width on desktop). Percent-of-sum preserves the
+ * user's proportions and lets the grid re-flow to any screen. Unpinned
+ * legacy tables only get the unit stamp; nothing visual changes. */
+export function migrateTableWidths(editor: Editor, pos: number): boolean {
+  const table = tableAt(editor, pos)
+  if (!table || table.childCount === 0 || table.attrs.pct === true) return false
+  const current = readColumnPercents(table)
+  if (current.some((value) => value === null)) return markPercentUnit(editor, pos)
+  const total = current.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+  if (total <= 0) return false
+  // Legacy pixel values simply re-read as percents of their own sum.
+  const pcts = current.map((value) => Math.round(((value ?? 0) / total) * 10000) / 100)
+  return setColumnWidths(editor, pos, pcts)
 }
 
 /* ============================================================================

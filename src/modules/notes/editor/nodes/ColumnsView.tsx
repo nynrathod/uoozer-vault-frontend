@@ -1,3 +1,4 @@
+
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model'
 import {
   NodeViewContent,
@@ -13,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { Trash2 } from 'lucide-react'
+import { useTouchUI } from '../touchUI'
 
 const COUNT_CHOICES = [2, 3, 4, 5]
 const MIN_COLUMN_WIDTH = 20
@@ -153,14 +155,29 @@ function ColumnsViewComponent({
   const [dragRule, setDragRule] = useState<number | null>(null)
   const [liveWidths, setLiveWidths] = useState<number[] | null>(null)
   const leaveTimer = useRef<number | null>(null)
-  /* Touch devices render no hover chrome at all (notes.css §12 hides any
-     leak; this gate keeps the DOM clean in the first place). Guarded for
-     environments without matchMedia (SSR, old jsdom harnesses). */
-  const touchUI = useRef(
-    typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      (window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches)
-  ).current
+  /* Touch is a REACTIVE session store (see touchUI.ts): pointer metadata
+     that lies (desktop-mode phones) plus a ≤768px viewport fallback plus a
+     first-real-touch upgrade. Guarded for environments without matchMedia
+     (SSR, old jsdom harnesses) inside the store itself. */
+  const touchUI = useTouchUI()
+  /* Tap-to-open chrome on touch: hover never fires on a phone, so a tap
+     INSIDE the block lights the toolbar (count menu · distribute · delete)
+     and a tap outside closes it — the columns block stays operable on
+     mobile instead of owning hidden controls. */
+  const [touchOpen, setTouchOpen] = useState(false)
+  useEffect(() => {
+    if (!touchUI) {
+      setTouchOpen(false)
+      return
+    }
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      setTouchOpen(wrapperRef.current?.contains(target) ?? false)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [touchUI])
 
   const onWrapperEnter = () => {
     if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
@@ -380,7 +397,7 @@ function ColumnsViewComponent({
   }
 
   const boundaries = cumulativeBoundaries(shown)
-  const chromeVisible = !touchUI && (hovered || selected || pinned || menuOpen) && dragRule === null
+  const chromeVisible = (hovered || selected || pinned || menuOpen || touchOpen) && dragRule === null
 
   /* Space-separated conditional classes — the block, the dragged seam and
      the active menu row must never concatenate (`note-col-blockis-dragging`)
@@ -390,7 +407,9 @@ function ColumnsViewComponent({
   return (
     <NodeViewWrapper
       ref={wrapperRef}
-      className={`note-columns note-col-block${dragRule !== null ? ' is-dragging' : ''}`}
+      className={`note-columns note-col-block${dragRule !== null ? ' is-dragging' : ''}${
+        touchUI && touchOpen ? ' is-touch-open' : ''
+      }`}
       style={widthVars}
       data-count={childCount}
       onMouseEnter={onWrapperEnter}

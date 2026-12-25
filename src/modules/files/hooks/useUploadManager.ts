@@ -1,129 +1,124 @@
-import { useEffect, useRef, useCallback } from 'react'
+
+import { useCallback, useEffect } from 'react'
 import { useUploadStore } from '@/modules/files/store/uploadStore'
 import { useAuthStore } from '@/modules/auth/store/authStore'
-import { uploadDb, type PersistedUploadState } from '@/modules/files/api/uploadDatabase'
-import { uploadSync } from '@/modules/files/api/uploadSync'
+import { uploadDb } from '@/modules/files/api/uploadDatabase'
 import { networkMonitor } from '@/modules/files/api/networkMonitor'
+import {
+  abortAllUploads,
+  abortUpload,
+  getUploadControl,
+  removeUploadControl,
+} from '@/modules/files/api/uploadControl'
 import { cancelUpload } from '@/modules/files/api/uploadOrchestrator'
 
-export function useUploadManager() {
-  const abortControllers = useRef<Map<string, AbortController>>(new Map())
-  const resumeHandlers = useRef<Map<string, (state: PersistedUploadState) => void>>(new Map())
-
-  const registerResumeHandler = useCallback(
-    (uploadId: string, handler: (state: PersistedUploadState) => void) => {
-      resumeHandlers.current.set(uploadId, handler)
-    },
-    []
-  )
-  const unregisterResumeHandler = useCallback((uploadId: string) => {
-    resumeHandlers.current.delete(uploadId)
-  }, [])
-
-  useEffect(() => {
-    const resumeInterrupted = async () => {
-      const pending = await uploadDb.getPendingUploads()
-      const dek = useAuthStore.getState().cryptoState.dek
-      if (!dek) return
-      for (const upload of pending) {
-        useUploadStore.getState().updateUpload(upload.uploadId, {
-          status: upload.status === 'uploading' ? 'paused' : upload.status,
-          overallProgress: Math.round((upload.uploadedChunks.length / upload.totalChunks) * 100),
-        })
-      }
-    }
-    resumeInterrupted()
-
-    const unsubscribeNetwork = networkMonitor.subscribe((isOnline) => {
-      const uploads = useUploadStore.getState().uploads
-      if (!isOnline) {
-        abortControllers.current.forEach((controller) => {
-          if (!controller.signal.aborted) controller.abort()
-        })
-        uploads.forEach((u) => {
-          if (u.status === 'uploading' || u.status === 'encrypting') {
-            useUploadStore.getState().updateUpload(u.id, { status: 'paused' })
-          }
-        })
-      } else {
-        uploads.forEach((u) => {
-          if (u.status === 'paused' || u.status === 'error') {
-            const handler = resumeHandlers.current.get(u.id)
-            if (handler) {
-              uploadDb.getUpload(u.id).then((state) => {
-                if (state) handler(state)
-              })
-            }
-          }
-        })
-      }
+/** Marks interrupted persisted uploads as paused on session start. */
+async function resumeInterruptedUploads(): Promise<void> {
+  const pending = await uploadDb.getPendingUploads()
+  const dek = useAuthStore.getState().cryptoState.dek
+  if (!dek || pending.length === 0) return
+  for (const upload of pending) {
+    useUploadStore.getState().updateUpload(upload.uploadId, {
+      status: upload.status === 'uploading' ? 'paused' : upload.status,
+      overallProgress: Math.round((upload.uploadedChunks.length / upload.totalChunks) * 100),
     })
+  }
+}
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        if (/Mobi|Android/i.test(navigator.userAgent)) {
-          abortControllers.current.forEach((controller) => {
-            if (!controller.signal.aborted) controller.abort()
-          })
-        }
-      }
-    }
-    document.addEventListener('visibilitychange', handleVisibilityChange)
+/** Global transport watchers: offline and hidden-mobile abort every live
+ * upload; coming back online restarts the paused ones that still hold a
+ * control (rows whose file left with the page simply stay paused). */
+let watcherCount = 0
 
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+function installWatchers(): () => void {
+  const unsubscribeNetwork = networkMonitor.subscribe((isOnline) => {
+    if (!isOnline) {
+      abortAllUploads()
       const uploads = useUploadStore.getState().uploads
-      const hasActive = Array.from(uploads.values()).some(
-        (u) => u.status === 'uploading' || u.status === 'encrypting'
-      )
-      if (hasActive) {
-        event.preventDefault()
-        event.returnValue = ''
-        abortControllers.current.forEach((controller) => {
-          if (!controller.signal.aborted) controller.abort()
-        })
-      }
+      uploads.forEach((u) => {
+        if (u.status === 'uploading' || u.status === 'encrypting') {
+          useUploadStore.getState().updateUpload(u.id, { status: 'paused' })
+        }
+      })
+    } else {
+      const uploads = useUploadStore.getState().uploads
+      uploads.forEach((u) => {
+        if (u.status === 'paused' || u.status === 'error') {
+          getUploadControl(u.id)?.restart()
+        }
+      })
     }
-    window.addEventListener('beforeunload', handleBeforeUnload)
+  })
 
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden' && /Mobi|Android/i.test(navigator.userAgent)) {
+      abortAllUploads()
+    }
+  }
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+    const uploads = useUploadStore.getState().uploads
+    const hasActive = Array.from(uploads.values()).some(
+      (u) => u.status === 'uploading' || u.status === 'encrypting'
+    )
+    if (hasActive) {
+      event.preventDefault()
+      event.returnValue = ''
+      abortAllUploads()
+    }
+  }
+  window.addEventListener('beforeunload', handleBeforeUnload)
+
+  return () => {
+    unsubscribeNetwork()
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+    window.removeEventListener('beforeunload', handleBeforeUnload)
+  }
+}
+
+/**
+ * Controls the lifecycle of the upload rows: pause stops the live
+ * transport, resume and retry restart the whole task through the shared
+ * control registry, cancel also removes the row (and the server-side
+ * version when one exists). The registry is module-level, so every row's
+ * buttons reach the uploader's controllers no matter which component
+ * holds this hook.
+ */
+export function useUploadManager() {
+  useEffect(() => {
+    watcherCount += 1
+    let disposer: (() => void) | null = null
+    if (watcherCount === 1) {
+      void resumeInterruptedUploads()
+      disposer = installWatchers()
+    }
     return () => {
-      unsubscribeNetwork()
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('beforeunload', handleBeforeUnload)
+      watcherCount -= 1
+      if (watcherCount === 0 && disposer) disposer()
     }
   }, [])
 
   const pauseUpload = useCallback((uploadId: string) => {
-    const controller = abortControllers.current.get(uploadId)
-    if (controller && !controller.signal.aborted) controller.abort()
+    abortUpload(uploadId)
     const current = useUploadStore.getState().uploads.get(uploadId)
     if (current && (current.status === 'uploading' || current.status === 'encrypting')) {
-      useUploadStore.getState().updateUpload(uploadId, { status: 'paused' })
-      uploadSync.notifyUpdate(uploadId)
+      useUploadStore.getState().updateUpload(uploadId, { status: 'paused', errorMessage: null })
     }
   }, [])
 
-  const resumeUpload = useCallback(async (uploadId: string) => {
-    const state = await uploadDb.getUpload(uploadId)
-    if (!state) return
+  const resumeUpload = useCallback((uploadId: string) => {
+    getUploadControl(uploadId)?.restart()
+  }, [])
 
-    const dek = useAuthStore.getState().cryptoState.dek
-    if (!dek) {
-      useUploadStore.getState().updateUpload(uploadId, {
-        status: 'error',
-        errorMessage: 'Vault is locked. Please unlock to resume.',
-      })
-      return
-    }
-
-    const handler = resumeHandlers.current.get(uploadId)
-    if (handler) handler(state)
+  const retryUpload = useCallback((uploadId: string) => {
+    getUploadControl(uploadId)?.restart()
   }, [])
 
   const cancelUploadById = useCallback(
     async (uploadId: string, fileId?: string, versionId?: string) => {
-      const controller = abortControllers.current.get(uploadId)
-      if (controller && !controller.signal.aborted) controller.abort()
-      abortControllers.current.delete(uploadId)
+      abortUpload(uploadId)
+      removeUploadControl(uploadId)
 
       if (fileId && versionId) {
         try {
@@ -135,40 +130,14 @@ export function useUploadManager() {
 
       await uploadDb.deleteUpload(uploadId)
       useUploadStore.getState().removeUpload(uploadId)
-      uploadSync.notifyRemove(uploadId)
     },
     []
   )
-
-  const retryUpload = useCallback(async (uploadId: string) => {
-    const state = await uploadDb.getUpload(uploadId)
-    if (!state) return
-
-    await uploadDb.patchUpload(uploadId, {
-      status: 'queued',
-      lastError: null,
-    })
-
-    const handler = resumeHandlers.current.get(uploadId)
-    if (handler) handler(state)
-  }, [])
-
-  const registerController = useCallback((uploadId: string, controller: AbortController) => {
-    abortControllers.current.set(uploadId, controller)
-  }, [])
-
-  const unregisterController = useCallback((uploadId: string) => {
-    abortControllers.current.delete(uploadId)
-  }, [])
 
   return {
     pauseUpload,
     resumeUpload,
     cancelUpload: cancelUploadById,
     retryUpload,
-    registerController,
-    unregisterController,
-    registerResumeHandler,
-    unregisterResumeHandler,
   }
 }

@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mergeAttributes, Node as TiptapNode } from '@tiptap/core'
 import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2, X } from 'lucide-react'
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { sheetBelow } from '../../editor/popupPosition'
 import {
   isVaultUploadReady,
   resolveNoteAssetUrl,
@@ -35,6 +38,7 @@ function VideoGlyph() {
 }
 
 function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeViewProps) {
+  const isPhoneSheet = useMediaQuery('(max-width: 639px)')
   const src = String(node.attrs.src ?? '')
   const caption = String(node.attrs.caption ?? '')
   const align = String(node.attrs.align ?? 'left')
@@ -57,6 +61,7 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const pickerRef = useRef<HTMLDivElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const [sheet, setSheet] = useState<{ top: number; maxHeight: number } | null>(null)
   const dragRef = useRef<{
     startWidth: number
     startX: number
@@ -75,7 +80,7 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
   /* Close the picker on outside interaction. */
   useEffect(() => {
     if (!pickerOpen) return
-    const onDown = (event: MouseEvent) => {
+    const onDown = (event: PointerEvent) => {
       const target = event.target as globalThis.Node
       if (pickerRef.current && !pickerRef.current.contains(target)) setPickerOpen(false)
     }
@@ -85,13 +90,23 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
         if (!hasVideo) deleteNode()
       }
     }
-    window.addEventListener('mousedown', onDown)
+    window.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
     }
   }, [pickerOpen, hasVideo, deleteNode])
+
+  /* Phone-sized sheets anchor to the pill/frame in VIEWPORT space. */
+  useLayoutEffect(() => {
+    if (!pickerOpen || !isPhoneSheet) {
+      setSheet(null)
+      return
+    }
+    const anchor = pickerRef.current?.parentElement
+    setSheet(sheetBelow(anchor instanceof HTMLElement ? anchor : null))
+  }, [pickerOpen, isPhoneSheet])
 
   /* Keep the caption draft in sync when attrs change externally. */
   useEffect(() => setCaptionDraft(caption), [caption])
@@ -290,6 +305,7 @@ function MediaVideoView({ node, updateAttributes, selected, deleteNode }: NodeVi
           ref={pickerRef}
           role="dialog"
           aria-label="Add a video"
+          style={sheet ? { top: sheet.top, maxHeight: sheet.maxHeight, overflowY: 'auto' } : undefined}
         >
           <div className="note-media-picker-tabs" role="tablist">
             <button

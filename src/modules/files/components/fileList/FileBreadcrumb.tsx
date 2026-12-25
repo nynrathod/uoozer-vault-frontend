@@ -1,6 +1,8 @@
+
 import { memo, useState } from 'react'
 import { ChevronRight, Home } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { MobileMenuButton } from '@/app/layouts/MobileMenuButton'
 import { useFileStore } from '@/modules/files/store/fileStore'
 import type { Folder } from '@/modules/files/types/folders'
 import type { MoveTarget } from '@/modules/files/hooks/useMoveToFolder'
@@ -66,14 +68,15 @@ export const FileBreadcrumb = memo(function FileBreadcrumb({
   const rootHighlighted = dragOverFolderId === 'root' && isDropMode
 
   return (
-    <nav className="no-scrollbar flex items-center gap-0.5 overflow-x-auto px-4 py-2.5 text-[13px]">
+    <nav className="no-scrollbar flex items-center gap-0.5 overflow-x-auto px-2.5 py-2 text-[13px] sm:px-4 sm:py-2.5">
+      <MobileMenuButton className="-ml-2.5 mr-1" />
       <button
         onClick={() => onNavigate(null)}
         onDragOver={(e) => handleDragOver(e, null, path.length === 0)}
         onDragLeave={(e) => handleDragLeave(e, null)}
         onDrop={(e) => handleDrop(e, null)}
         className={cn(
-          'flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition-all duration-150',
+          'flex h-9 items-center gap-1.5 rounded-md px-2 font-medium transition-all duration-150',
           isDropMode && 'ring-1 ring-transparent',
           rootHighlighted && 'bg-primary/10 text-primary ring-primary/40 rounded-md',
           !rootHighlighted &&
@@ -109,6 +112,7 @@ export const FileBreadcrumb = memo(function FileBreadcrumb({
                 onDrop={(e) => handleDrop(e, folder.id)}
                 className={cn(
                   'max-w-[160px] truncate rounded-md px-2 py-1 transition-all duration-150',
+                  'h-9 flex items-center',
                   isDropMode && 'ring-1 ring-transparent',
                   highlighted
                     ? 'bg-primary/10 text-primary ring-primary/40'

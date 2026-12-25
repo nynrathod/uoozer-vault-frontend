@@ -1,8 +1,8 @@
+
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { User, Shield, Bell, Palette, ChevronLeft } from 'lucide-react'
+import { User, Shield, Bell, Palette } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/primitives/Button'
+import { MobileMenuButton } from '@/app/layouts/MobileMenuButton'
 import { ScrollArea } from '@/components/ui/primitives/ScrollArea'
 import { Tabs, TabsList, TabsTrigger, PageHeader } from '@/components/ui'
 import { useTheme } from '@/hooks/useTheme'
@@ -23,24 +23,13 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState('general')
   const { variant, scheme, setVariant, setScheme } = useTheme()
 
-  const navigate = useNavigate()
-
   return (
     <div className="bg-background flex h-full flex-col">
-      <PageHeader title="Settings">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="mr-3 h-8 w-8 rounded-lg lg:hidden"
-          onClick={() => navigate(-1)}
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-      </PageHeader>
+      <PageHeader title="Settings" leading={<MobileMenuButton className="-ml-2" />} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full flex-col">
-        <div className="no-scrollbar border-border/60 flex items-center gap-1 border-b px-4 py-2">
-          <TabsList className="h-auto bg-transparent p-0">
+        <div className="no-scrollbar border-border/60 flex items-center gap-1 overflow-x-auto border-b px-4 py-2">
+          <TabsList className="h-auto min-w-full bg-transparent p-0">
             {tabs.map((tab) => (
               <TabsTrigger
                 key={tab.id}

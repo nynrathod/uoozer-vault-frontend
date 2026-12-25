@@ -1,5 +1,6 @@
+
 import { useEffect, useMemo, useState } from 'react'
-import { Lock, MoreHorizontal, PanelLeft, Pin, Plus, Search } from 'lucide-react'
+import { ChevronRight, Lock, MoreHorizontal, PanelLeft, Pin, Plus, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { flushNotes, useNotesStore } from '../../store/notesStore'
 import { NoteActionsMenu } from './NoteActionsMenu'
@@ -11,7 +12,12 @@ import type { NoteRecord } from '../../types'
  * the pin and the ⋯ menu. When the tree sidebar is collapsed the three
  * navigation buttons (sidebar, search, new note) take the left edge. The
  * save state degrades honestly: Saving…, Not saved · Retry (clickable),
- * and Offline · kept on this device while the browser is offline. */
+ * and Offline · kept on this device while the browser is offline.
+ *
+ * On phones the header is the child-screen bar: the back control returns to
+ * the notes list, and a parent page renders as a follow-on breadcrumb
+ * step that opens on tap. Focus mode keeps an exit control — Esc alone is
+ * not reachable from a touch keyboard. */
 export function NoteHeader({
   note,
   focusMode,
@@ -21,6 +27,7 @@ export function NoteHeader({
   onExpandSidebar,
   onSearch,
   onCreateNote,
+  onOpenNote,
 }: {
   note: NoteRecord
   focusMode: boolean
@@ -33,9 +40,12 @@ export function NoteHeader({
   onSearch: () => void
   /** Creates a note (collapsed-sidebar variant). */
   onCreateNote: () => void
+  /** Opens another note (breadcrumb steps). */
+  onOpenNote: (id: string) => void
 }) {
   const saveStatus = useNotesStore((state) => state.saveStatus)
   const notes = useNotesStore((state) => state.notes)
+  const setFocusMode = useNotesStore((state) => state.setFocusMode)
   const [offline, setOffline] = useState(!navigator.onLine)
 
   useEffect(() => {
@@ -48,12 +58,20 @@ export function NoteHeader({
     }
   }, [])
 
+  const parent = useMemo(
+    () => (note.parentNoteId ? notes.find((item) => item.id === note.parentNoteId) : undefined),
+    [note.parentNoteId, notes]
+  )
   const crumbs = useMemo(() => noteCrumbs(note, notes), [note, notes])
 
   if (focusMode) {
     return (
-      <header className="text-ghost flex h-11 flex-none items-center justify-end px-4 text-[12.5px]" aria-hidden="true">
-        <span>Header and sidebar hidden · Esc to exit</span>
+      <header className="text-ghost note-focus-head">
+        <span className="hidden min-[481px]:inline">Header and sidebar hidden · Esc to exit</span>
+        <button type="button" className="note-focus-exit" onClick={() => setFocusMode(false)}>
+          <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          Exit focus
+        </button>
       </header>
     )
   }
@@ -65,6 +83,19 @@ export function NoteHeader({
           <MobileChevron />
           Notes
         </button>
+        {parent && (
+          <>
+            <ChevronRight className="text-ghost h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <button
+              type="button"
+              className="note-mobile-crumb"
+              onClick={() => onOpenNote(parent.id)}
+              aria-label={`Open ${parent.title || 'Untitled'}`}
+            >
+              {parent.title || 'Untitled'}
+            </button>
+          </>
+        )}
         <SaveState saveStatus={saveStatus} offline={offline} />
         <NoteActionsMenu
           note={note}
@@ -79,7 +110,7 @@ export function NoteHeader({
   }
 
   return (
-    <header className="flex h-12 flex-none items-center gap-1.5 px-3.5 text-[13.5px]">
+    <header className="note-desktop-head flex h-12 flex-none items-center gap-1.5 px-3.5 text-[13.5px]">
       {onExpandSidebar ? (
         <>
           <HeaderButton label="Open sidebar" onClick={onExpandSidebar}>
@@ -101,7 +132,18 @@ export function NoteHeader({
       <nav className="text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden" aria-label="Note path">
         {crumbs.map((crumb) => (
           <span key={crumb.id} className="inline-flex items-center gap-1.5 truncate">
-            {crumb.label}
+            {crumb.id === 'ellipsis' ? (
+              <span className="text-ghost truncate">{crumb.label}</span>
+            ) : (
+              <button
+                type="button"
+                className="hover:text-foreground truncate transition-colors"
+                aria-label={`Open ${crumb.label}`}
+                onClick={() => onOpenNote(crumb.id)}
+              >
+                {crumb.label}
+              </button>
+            )}
             <span className="text-ghost" aria-hidden="true">
               /
             </span>
@@ -210,10 +252,10 @@ function noteCrumbs(note: NoteRecord, notes: NoteRecord[]): { id: string; label:
     return chain.map((n) => ({ id: n.id, label: n.title || 'Untitled' }))
   }
   const steps = [
-    { id: chain[0].id, label: chain[0].title || 'Untitled' },
+    { id: chain[0]!.id, label: chain[0]!.title || 'Untitled' },
     { id: 'ellipsis', label: '…' },
   ]
-  const parent = chain[chain.length - 1]
+  const parent = chain[chain.length - 1]!
   steps.push({ id: parent.id, label: parent.title || 'Untitled' })
   return steps
 }

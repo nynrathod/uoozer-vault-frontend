@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 
 import { FileGrid } from '@/modules/files/components/fileList/FileGrid'
+import { MobileMenuButton } from '@/app/layouts/MobileMenuButton'
 import { FileList } from '@/modules/files/components/fileList/FileList'
 import { FileBreadcrumb } from '@/modules/files/components/fileList/FileBreadcrumb'
 import { EmptyState } from '@/components/ui/feedback/EmptyState'
@@ -112,6 +113,7 @@ function VaultRecentView() {
     <div className="bg-background flex h-full w-full flex-col">
       <div className="border-line flex shrink-0 items-center justify-between border-b px-6 py-4">
         <div className="flex items-center gap-2.5">
+          <MobileMenuButton className="-ml-2.5" />
           <Clock className="text-ghost h-[17px] w-[17px]" strokeWidth={1.6} />
           <h1 className="text-ink text-[19px] leading-7 font-semibold">Recent</h1>
         </div>
@@ -386,6 +388,9 @@ export function VaultPage({ trashed = false }: { trashed?: boolean }) {
   if (isStarred) {
     return (
       <div className="bg-background flex h-full w-full flex-col">
+        <div className="border-border/60 flex shrink-0 items-center border-b px-4 py-2 lg:px-6">
+          <MobileMenuButton className="-ml-2" />
+        </div>
         <ComingSoon
           icon={Star}
           title="Starred Items"
@@ -398,6 +403,9 @@ export function VaultPage({ trashed = false }: { trashed?: boolean }) {
   if (isShared) {
     return (
       <div className="bg-background flex h-full w-full flex-col">
+        <div className="border-border/60 flex shrink-0 items-center border-b px-4 py-2 lg:px-6">
+          <MobileMenuButton className="-ml-2" />
+        </div>
         <ComingSoon
           icon={LinkIcon}
           title="Shared Items"
@@ -410,6 +418,9 @@ export function VaultPage({ trashed = false }: { trashed?: boolean }) {
   if (isPrivate) {
     return (
       <div className="bg-background flex h-full w-full flex-col">
+        <div className="border-border/60 flex shrink-0 items-center border-b px-4 py-2 lg:px-6">
+          <MobileMenuButton className="-ml-2" />
+        </div>
         <ComingSoon
           icon={Lock}
           title="Private Files"
@@ -497,7 +508,7 @@ export function VaultPage({ trashed = false }: { trashed?: boolean }) {
                     hideAction
                   />
                 ) : (
-                  <EmptyState />
+                  <EmptyState onUpload={() => fileInputRef.current?.click()} />
                 )
               ) : viewMode === 'list' ? (
                 <div className="h-full overflow-auto">

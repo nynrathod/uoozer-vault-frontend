@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -9,7 +10,7 @@ import { VaultLoader } from '@/components/ui/feedback'
 import { templateById } from '../data/pageStyles'
 import { useNoteKeyboard } from '../hooks/useNoteKeyboard'
 import { useNoteLifecycle } from '../hooks/useNoteLifecycle'
-import { useNotesView } from '../hooks/useNotesView'
+import { useNotesView, noteIdFromPath } from '../hooks/useNotesView'
 import { NoteEditorProvider, NoteEditorSurface } from '../editor/NoteEditorProvider'
 import { useActiveNote } from '../store/selectors'
 import { useNotesStore } from '../store/notesStore'
@@ -30,6 +31,7 @@ import { NoteHeader } from './layout/NoteHeader'
 import { NotePageStyleMenu } from './layout/NotePageStyleMenu'
 import { NoteTagMenu } from './layout/NoteTagMenu'
 import { NoteTagRow } from './layout/NoteTagRow'
+import { NotesMobileList } from './NotesMobileList'
 import { TrashDialog } from './TrashDialog'
 import { NotesFirstRun, NotesNoSelection, NotesViewEmpty } from './states/NotesEmptyStates'
 import type { NoteRecord } from '../types'
@@ -50,6 +52,7 @@ export function NotesWorkspace() {
   const setTagFilter = useNotesStore((state) => state.setTagFilter)
 
   const sidebarOpen = useUIStore((state) => state.sidebarOpen)
+  const mobileListOpen = useUIStore((state) => state.mobileNotesListOpen)
 
   const [styleOpen, setStyleOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
@@ -76,13 +79,22 @@ export function NotesWorkspace() {
     navigate(ROUTES.NOTES, { replace: true })
   }, [view, navigate])
 
+  /* Entering the module on a phone starts at the list; a location that
+     already names a note (deep link, reload) starts at the editor. */
+  useEffect(() => {
+    const urlNoteId = noteIdFromPath(window.location.pathname)
+    useUIStore.getState().setMobileNotesListOpen(!urlNoteId)
+  }, [])
+
   const create = () => {
     useNotesStore.getState().createNote()
+    useUIStore.getState().setMobileNotesListOpen(false)
     navigate(ROUTES.NOTES)
   }
 
   const createFromTemplate = (templateId: string) => {
     useNotesStore.getState().createNote(templateById(templateId))
+    useUIStore.getState().setMobileNotesListOpen(false)
     navigate(ROUTES.NOTES)
   }
 
@@ -97,6 +109,17 @@ export function NotesWorkspace() {
   }
 
   const firstRun = notes.length === 0
+
+  /* Phones get a dedicated list screen; the editor opens from its rows and
+     the editor's back control returns here. Desktop keeps the split view. */
+  if (isMobile && mobileListOpen && !firstRun) {
+    return (
+      <>
+        <NotesMobileList />
+        <TrashDialog />
+      </>
+    )
+  }
 
   return (
     <div className={focusMode ? 'note-focus' : 'flex h-full min-h-0 flex-1'}>
@@ -115,7 +138,11 @@ export function NotesWorkspace() {
                 ? () => useUIStore.getState().setSidebarOpen(true)
                 : undefined
             }
-            onExitMobileEditor={() => useUIStore.getState().setMobileMenuOpen(true)}
+            onExitMobileEditor={() => useUIStore.getState().setMobileNotesListOpen(true)}
+            onOpenNote={(id) => {
+              useNotesStore.getState().setActive(id)
+              useUIStore.getState().setMobileNotesListOpen(false)
+            }}
             onOpenTag={(tag) => {
               setTagFilter(tag)
               navigate(ROUTES.NOTES)
@@ -137,6 +164,8 @@ export function NotesWorkspace() {
           </NoteScreen>
         ) : firstRun ? (
           <NotesFirstRun onCreateFromTemplate={createFromTemplate} />
+        ) : isMobile ? (
+          <NotesMobileList />
         ) : notes.some((item) => !item.trashed) ? (
           <NotesNoSelection
             onOpen={(id) => {
@@ -166,6 +195,7 @@ function NoteScreen({
   setCoverOpen,
   onExpandSidebar,
   onExitMobileEditor,
+  onOpenNote,
   onOpenTag,
   children,
 }: {
@@ -178,6 +208,7 @@ function NoteScreen({
   setCoverOpen: (open: boolean) => void
   onExpandSidebar?: () => void
   onExitMobileEditor: () => void
+  onOpenNote: (id: string) => void
   onOpenTag: (tag: string) => void
   children?: ReactNode
 }) {
@@ -312,6 +343,7 @@ function NoteScreen({
         focusMode={focusMode}
         isMobile={isMobile}
         onExitMobileEditor={onExitMobileEditor}
+        onOpenNote={onOpenNote}
         onOpenStyle={() => setStyleOpen(true)}
         onExpandSidebar={onExpandSidebar}
         onSearch={() => useUIStore.getState().setSearchOpen(true)}

@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import { NodeSelection, Selection, TextSelection, AllSelection } from '@tiptap/pm/state'
@@ -1037,7 +1038,8 @@ export function BlockHandle() {
               setMenu(null)
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} /> Delete
+            <Trash2 className="h-3.5 w-3.5 flex-none" strokeWidth={1.6} />
+            <span className="note-block-menu-item-label">Delete</span>
           </button>
           <button
             type="button"
@@ -1048,19 +1050,21 @@ export function BlockHandle() {
               setMenu(null)
             }}
           >
-            <Copy className="h-3.5 w-3.5" strokeWidth={1.6} /> Duplicate
+            <Copy className="h-3.5 w-3.5 flex-none" strokeWidth={1.6} />
+            <span className="note-block-menu-item-label">Duplicate</span>
           </button>
           <button
             type="button"
             role="menuitem"
-            className={`note-block-menu-item${canClear ? '' : 'is-disabled'}`}
+            className={`note-block-menu-item${canClear ? '' : ' is-disabled'}`}
             onClick={() => {
               if (!canClear) return
               clearBlockAt(editor, menu.index)
               setMenu(null)
             }}
           >
-            <Eraser className="h-3.5 w-3.5" strokeWidth={1.6} /> Clear contents
+            <Eraser className="h-3.5 w-3.5 flex-none" strokeWidth={1.6} />
+            <span className="note-block-menu-item-label">Clear contents</span>
           </button>
           {canTurnInto && (
             <button
@@ -1075,9 +1079,9 @@ export function BlockHandle() {
                 setSubMenuPos({ x: rect.right - 2, y: rect.top })
               }}
             >
-              <Type className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span className="min-w-0 flex-1">Turn into</span>
-              <ChevronRight className="h-3 w-3" strokeWidth={1.75} />
+              <Type className="h-3.5 w-3.5 flex-none" strokeWidth={1.6} />
+              <span className="note-block-menu-item-label">Turn into</span>
+              <ChevronRight className="h-3 w-3 flex-none" strokeWidth={1.75} />
             </button>
           )}
           <button
@@ -1093,9 +1097,9 @@ export function BlockHandle() {
               setSubMenuPos({ x: rect.right - 2, y: rect.top })
             }}
           >
-            <span className="note-block-menu-swatch" aria-hidden="true" />
-            <span className="min-w-0 flex-1">Color</span>
-            <ChevronRight className="h-3 w-3" strokeWidth={1.75} />
+            <span className="note-block-menu-swatch flex-none" aria-hidden="true" />
+            <span className="note-block-menu-item-label">Color</span>
+            <ChevronRight className="h-3 w-3 flex-none" strokeWidth={1.75} />
           </button>
           <span className="note-block-menu-sep" aria-hidden="true" />
           <button
@@ -1107,7 +1111,8 @@ export function BlockHandle() {
               setMenu(null)
             }}
           >
-            <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.6} /> Move up
+            <ArrowUp className="h-3.5 w-3.5 flex-none" strokeWidth={1.6} />
+            <span className="note-block-menu-item-label">Move up</span>
           </button>
           <button
             type="button"
@@ -1118,7 +1123,8 @@ export function BlockHandle() {
               setMenu(null)
             }}
           >
-            <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.6} /> Move down
+            <ArrowDown className="h-3.5 w-3.5 flex-none" strokeWidth={1.6} />
+            <span className="note-block-menu-item-label">Move down</span>
           </button>
 
           {subMenu === 'turnInto' && canTurnInto && (

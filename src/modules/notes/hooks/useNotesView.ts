@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/lib/constants'
+import { useUIStore } from '@/stores/uiStore'
 import { viewFromPath, visibleNotes } from '../utils/document'
 import { useNotesStore } from '../store/notesStore'
 import type { NoteView } from '../types'
@@ -74,7 +75,7 @@ function viewUrl(view: NoteView): string {
 }
 
 /** The note id a /notes… path carries (null when it names no note). */
-function noteIdFromPath(pathname: string): string | null {
+export function noteIdFromPath(pathname: string): string | null {
   const rest = pathname.slice(ROUTES.NOTES.length)
   const segments = rest.split('/').filter(Boolean)
   const last = segments[segments.length - 1]
@@ -141,6 +142,22 @@ export function useNotesView(): NoteView {
     urlDrivenRef.current = null // a fallback pick is a store decision
     setActive(visible[0]?.id ?? null)
   }, [notes, view, tagFilter, activeNoteId, setActive, urlNoteReady])
+
+  /* External note navigation (deep link, back/forward, a search hit)
+     decides the phone list/editor split: a location that names a note opens
+     the editor, a bare view address falls back to the list. The FIRST
+     observation of each hook instance is skipped (its mount location is not
+     a user intent), and store-driven URL rewrites (lastWrittenRef) never
+     touch the split. */
+  const observedLocationRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (observedLocationRef.current === locationKey) return
+    const firstObservation = observedLocationRef.current === null
+    observedLocationRef.current = locationKey
+    if (firstObservation) return
+    if (locationKey === lastWrittenRef.current) return
+    useUIStore.getState().setMobileNotesListOpen(!urlNoteId)
+  }, [locationKey, urlNoteId])
 
   /* Store → URL: switching notes keeps the address bar in sync, so every
      note has a shareable, bookmarkable address in Notion's path style.

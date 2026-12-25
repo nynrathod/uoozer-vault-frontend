@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { mergeAttributes, Node as TiptapNode } from '@tiptap/core'
 import { AlignCenter, AlignLeft, AlignRight, Download, RefreshCw, Trash2, X } from 'lucide-react'
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { NOTE_IMAGE_BYTE_LIMIT } from '../../constants'
 import { noteUiBus } from '../../bus'
 import { normalizeGiphy, UNSPLASH_PICKS } from '../../data/mediaStock'
+import { sheetBelow } from '../../editor/popupPosition'
 import {
   isVaultUploadReady,
   resolveNoteAssetUrl,
@@ -60,6 +63,7 @@ function GiphyGlyph() {
 }
 
 function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeViewProps) {
+  const isPhoneSheet = useMediaQuery('(max-width: 639px)')
   const src = String(node.attrs.src ?? '')
   const alt = String(node.attrs.alt ?? '')
   const align = String(node.attrs.align ?? 'left')
@@ -91,6 +95,7 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
   const imgRef = useRef<HTMLImageElement | null>(null)
   const pickerRef = useRef<HTMLDivElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const [sheet, setSheet] = useState<{ top: number; maxHeight: number } | null>(null)
   const dragRef = useRef<{
     startWidth: number
     startX: number
@@ -102,7 +107,7 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
      image block (nothing is mandatory). */
   useEffect(() => {
     if (!pickerOpen) return
-    const onDown = (event: MouseEvent) => {
+    const onDown = (event: PointerEvent) => {
       const target = event.target as Node | null
       if (!target) return
       if (pickerRef.current && !pickerRef.current.contains(target)) setPickerOpen(false)
@@ -113,13 +118,24 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
         if (!hasImage) deleteNode()
       }
     }
-    window.addEventListener('mousedown', onDown)
+    window.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
     }
   }, [pickerOpen, hasImage, deleteNode])
+
+  /* Phone-sized sheets anchor to the pill/frame in VIEWPORT space: the sheet
+     opens exactly below it and flips above it near the bottom edge. */
+  useLayoutEffect(() => {
+    if (!pickerOpen || !isPhoneSheet) {
+      setSheet(null)
+      return
+    }
+    const anchor = pickerRef.current?.parentElement
+    setSheet(sheetBelow(anchor instanceof HTMLElement ? anchor : null))
+  }, [pickerOpen, isPhoneSheet])
 
   /** Runs ONE file through the vault's zero-knowledge upload engine, with
    *  the in-block progress bar and cancel of the Notes-Pickers sheet.
@@ -355,6 +371,7 @@ function MediaImageView({ node, updateAttributes, selected, deleteNode }: NodeVi
           ref={pickerRef}
           role="dialog"
           aria-label="Add an image"
+          style={sheet ? { top: sheet.top, maxHeight: sheet.maxHeight, overflowY: 'auto' } : undefined}
         >
           <div className="note-media-picker-tabs" role="tablist">
             {PICKER_TABS.map((tab) => (

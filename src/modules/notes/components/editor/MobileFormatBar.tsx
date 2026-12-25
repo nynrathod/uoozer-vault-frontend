@@ -1,3 +1,4 @@
+
 import {
   AlignCenter,
   AlignLeft,
@@ -18,9 +19,11 @@ import {
   RemoveFormatting,
   Strikethrough,
   Underline,
+  X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEditorState } from '@tiptap/react'
+import { cn } from '@/lib/utils'
 import { useNoteEditor } from '../../editor/NoteEditorProvider'
 import { NOTE_SHADES } from '../../editor/colors'
 import { currentBlockIndex, moveCurrentBlock } from './BlockHandle'
@@ -31,6 +34,10 @@ export function MobileFormatBar() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkValue, setLinkValue] = useState('')
+  const paletteSheetRef = useRef<HTMLDivElement | null>(null)
+  const linkFormRef = useRef<HTMLFormElement | null>(null)
+  const paletteToggleRef = useRef<HTMLButtonElement | null>(null)
+  const linkToggleRef = useRef<HTMLButtonElement | null>(null)
 
   /* Reorder: the caret's block position, live, so the up/down buttons can
      disable at the document's edges. The left-side drag handle is a desktop
@@ -50,6 +57,41 @@ export function MobileFormatBar() {
           }
         : null,
   })
+
+  /* The live text-color / highlight shades at the caret, so the palette
+     can mark the active swatch while the user compares colors. */
+  const shades = useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current
+        ? {
+            text: String(current.getAttributes('noteTextColor').shade ?? '') || null,
+            bg: String(current.getAttributes('noteTextBg').shade ?? '') || null,
+          }
+        : null,
+  })
+
+  /* Any press outside the palette (or the link form) closes it — except on
+     the toggle buttons themselves, which own their open/close. Swatches keep
+     the sheet open so colors can be compared one after another. */
+  useEffect(() => {
+    if (!paletteOpen && !linkOpen) return
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (paletteSheetRef.current?.contains(target)) return
+      if (linkFormRef.current?.contains(target)) return
+      if (
+        paletteToggleRef.current?.contains(target) ||
+        linkToggleRef.current?.contains(target)
+      )
+        return
+      setPaletteOpen(false)
+      setLinkOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [paletteOpen, linkOpen])
 
   if (!editor) return null
 
@@ -95,7 +137,6 @@ export function MobileFormatBar() {
   }
 
   const setShade = (kind: 'text' | 'bg', shade: string | null) => () => {
-    setPaletteOpen(false)
     try {
       if (kind === 'text') editor.chain().focus().setNoteTextColor(shade).run()
       else editor.chain().focus().setNoteTextBg(shade).run()
@@ -156,6 +197,7 @@ export function MobileFormatBar() {
       <button
         type="button"
         aria-label="Link"
+        ref={linkToggleRef}
         onClick={() => {
           try {
             setLinkValue(String(editor.getAttributes('link').href ?? ''))
@@ -226,7 +268,11 @@ export function MobileFormatBar() {
       <button
         type="button"
         aria-label="Text color and highlight"
-        onClick={() => setPaletteOpen((open) => !open)}
+        ref={paletteToggleRef}
+        onClick={() => {
+          setLinkOpen(false)
+          setPaletteOpen((open) => !open)
+        }}
       >
         <Palette className="h-[18px] w-[18px]" strokeWidth={2} />
       </button>
@@ -302,6 +348,7 @@ export function MobileFormatBar() {
       {linkOpen && (
         <form
           className="note-accessory-palette"
+          ref={linkFormRef}
           role="menu"
           aria-label="Link"
           onSubmit={(event) => {
@@ -325,19 +372,33 @@ export function MobileFormatBar() {
             inputMode="url"
             spellCheck={false}
           />
-          <button type="submit">Apply</button>
+          <button type="submit" className="note-accessory-apply">
+            Apply
+          </button>
         </form>
       )}
 
       {paletteOpen && (
-        <div className="note-accessory-palette" role="menu" aria-label="Colors">
+        <div className="note-accessory-palette" ref={paletteSheetRef} role="menu" aria-label="Colors">
+          <div className="note-accessory-sheethead">
+            <p className="text-muted-foreground text-[11px] font-semibold">Text color &amp; highlight</p>
+            <button
+              type="button"
+              className="note-accessory-sheetclose"
+              aria-label="Close colors"
+              onClick={() => setPaletteOpen(false)}
+            >
+              <X className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </div>
           <p className="text-muted-foreground px-1 pb-1 text-[11px] font-semibold">Text color</p>
           <div className="note-accessory-shades">
             <button
               type="button"
-              className="note-accessory-shade"
+              className={cn('note-accessory-shade', !shades?.text && 'is-active')}
               onClick={setShade('text', null)}
               title="Default"
+              aria-pressed={!shades?.text}
             >
               <span className="note-accessory-shade-dot is-clear" aria-hidden="true" />
             </button>
@@ -345,8 +406,9 @@ export function MobileFormatBar() {
               <button
                 key={shade.name}
                 type="button"
-                className="note-accessory-shade"
+                className={cn('note-accessory-shade', shades?.text === shade.name && 'is-active')}
                 title={shade.label}
+                aria-pressed={shades?.text === shade.name}
                 onClick={setShade('text', shade.name)}
               >
                 <span
@@ -361,9 +423,10 @@ export function MobileFormatBar() {
           <div className="note-accessory-shades">
             <button
               type="button"
-              className="note-accessory-shade"
+              className={cn('note-accessory-shade', !shades?.bg && 'is-active')}
               onClick={setShade('bg', null)}
               title="No highlight"
+              aria-pressed={!shades?.bg}
             >
               <span className="note-accessory-shade-dot is-clear" aria-hidden="true" />
             </button>
@@ -371,8 +434,9 @@ export function MobileFormatBar() {
               <button
                 key={shade.name}
                 type="button"
-                className="note-accessory-shade"
+                className={cn('note-accessory-shade', shades?.bg === shade.name && 'is-active')}
                 title={shade.label}
+                aria-pressed={shades?.bg === shade.name}
                 onClick={setShade('bg', shade.name)}
               >
                 <span

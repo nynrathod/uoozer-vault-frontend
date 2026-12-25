@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Table } from '@tiptap/extension-table'
@@ -5,6 +6,7 @@ import { TableCell } from '@tiptap/extension-table-cell'
 import { TableHeader } from '@tiptap/extension-table-header'
 import { TableRow } from '@tiptap/extension-table-row'
 import {
+  MIN_COL_PERCENT,
   columnIsEmpty,
   deleteColumn,
   deleteColumnsRange,
@@ -12,20 +14,29 @@ import {
   deleteRowsRange,
   duplicateColumn,
   duplicateRow,
-  fitColumnsToWidth,
   insertColumnNear,
   insertRowNear,
   isHeaderColumn,
   isHeaderRow,
+  migrateTableWidths,
   moveColumn,
   moveRow,
+  normalizeColumnWidths,
   rowIsEmpty,
   setCellsBackground,
-  setColumnWidth,
+  setColumnWidths,
   tableAt,
   toggleHeaderColumn,
   toggleHeaderRow,
 } from '../tableCommands'
+import {
+  caretCellInTable,
+  cellOfGrid,
+  longestWordWidth,
+  measureColumnPixels,
+  pixelsToPercents,
+} from '../tableAutoGrow'
+import { useTouchUI } from '../touchUI'
 import {
   NodeViewWrapper,
   NodeViewContent,
@@ -72,8 +83,15 @@ const ZONE_BAND = 28 // zone hit width: gutter + a 6px overhang onto the grid
 const GRIP_W = 22
 const GRIP_H = 16
 
-const MIN_COL_WIDTH = 40 // px floor for scaled/resized columns
-const MAX_COL_WIDTH = 1200 // px ceiling for a hand-widened column
+/* Percent floor for a resized or auto-grown column: never narrower than 8%
+   of the grid, and never narrower than 40 physical pixels when the canvas
+   can afford it (a 700px desktop canvas floors at ~6% — 8% wins; a 342px
+   phone canvas floors at 12% so text stays readable). */
+const MIN_COL_WIDTH = 40 // px — the physical readability floor
+function minColumnPercent(tableWidth: number): number {
+  if (!tableWidth || tableWidth < 1) return MIN_COL_PERCENT
+  return Math.max(MIN_COL_PERCENT, Math.ceil((MIN_COL_WIDTH / tableWidth) * 100))
+}
 
 /** Where a popover anchors: viewport coords. `bottom` is where the popover
  * opens (anchor bottom + 6px); `top` lets it flip ABOVE when out of room. */
@@ -96,6 +114,8 @@ type MenuItem =
       sub?: boolean
       danger?: boolean
       disabled?: boolean
+      /** Touch-only rows (or desktop-only) — filtered before render. */
+      hidden?: boolean
       run: () => boolean | void
     }
 
@@ -262,6 +282,15 @@ function IconMoveRight() {
     </svg>
   )
 }
+function IconResize() {
+  return (
+    <svg {...MENU_ICON_ATTRS}>
+      <path d="M3 12h18" />
+      <path d="m7 8-4 4 4 4" />
+      <path d="m17 8 4 4-4 4" />
+    </svg>
+  )
+}
 
 /* ── the popover ───────────────────────────────────────────────────────────
    Portaled to document.body: fixed-position popovers inside a transformed
@@ -317,19 +346,6 @@ function extendGroupSelection(
   return { axis, from: index, to: index }
 }
 
-/** Touch devices get no HOVER chrome: zones, the resize handle and the
- * corner dots are pointer affordances. Touch gets its own set instead —
- * tap-a-cell toolbar, always-visible ＋ strips — so tables are fully
- * operable on mobile. Guarded for environments without matchMedia (SSR,
- * old jsdom harnesses): absence of the API means no reliable hover signal
- * — desktop default. */
-function isTouchUI(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return (
-    window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches
-  )
-}
-
 
 function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null)
@@ -353,44 +369,49 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   const [rowReveal, setRowReveal] = useState<number | null>(null)
   const [colReveal, setColReveal] = useState<number | null>(null)
   const revealTimer = useRef<number | null>(null)
-  /* Touch: the tapped cell (ring + Row/Col/Table toolbar anchor). */
-  const [touchCell, setTouchCell] = useState<{
-    row: number
-    col: number
-    box: { top: number; left: number; width: number; height: number }
-  } | null>(null)
+  /* Touch: the tapped cell (row/col only — the RING's box is re-measured
+     live in measureChrome, so it stays glued to its cell while the user
+     types (rows grow), scrolls, or rotates; the old one-shot box drifted
+     the moment the row's height changed). */
+  const [touchCell, setTouchCell] = useState<{ row: number; col: number } | null>(null)
+  /* Touch resize mode: the column whose right border carries the fat
+     resize handle until a tap outside the table ends the mode. */
+  const [touchResizeCol, setTouchResizeCol] = useState<number | null>(null)
+  useEffect(() => {
+    if (touchCell) return
+    setTouchResizeCol(null)
+  }, [touchCell])
   const [addRowsLive, setAddRowsLive] = useState(0)
   const [addColsLive, setAddColsLive] = useState(0)
   /* Own column-resize drag (replaces prosemirror-tables' plugin drag so it
-     can be CLAMPED to the page: a drag changes only its column and can
-     never push the grid outside the page or the panel). The ref carries
-     the drag truth for the commit; the state mirrors it for rendering. */
+     can keep the grid at EXACTLY the container width: resizing one column
+     redistributes width — the dragged column takes/gives its delta and
+     every other column scales proportionally, none dropping under the
+     floor. The ref carries the drag truth for the commit; the state
+     mirrors it for rendering. */
   const resizeRef = useRef<{
     col: number
     startX: number
-    startWidth: number
-    width: number
-    max: number
-    otherTotal: number
-    originLeft: number
+    startPct: number
+    othersTotal: number
+    floor: number
+    tableWidth: number
+    pcts: number[]
   } | null>(null)
   const [resize, setResize] = useState<{
     col: number
-    width: number
-    originLeft: number
+    pcts: number[]
   } | null>(null)
   /* A real drag release also fires a click on the grip — this flag stops
      that click from re-selecting the ORIGINAL index over the landed one
      (and lets ⇧click extend instead of the pointerup single-select winning
      the race). */
   const suppressNextGripClick = useRef(false)
-  /* Once the user hand-widens a column the table OWNS its widths: no auto
-     re-fit ever shrinks it back — window/panel changes and column additions
-     keep the user's large table and let it scroll instead. The flag lives
-     on the table node (`handFit` attr), so it SURVIVES reloads and undo
-     restores it together with the widths it belongs to. */
-  const handWidened = node.attrs.handFit === true
-  const touchUI = useRef(isTouchUI()).current
+  /* Touch is a REACTIVE session store (see touchUI.ts): pointer metadata
+     that lies (desktop-mode phones) plus a ≤768px viewport fallback plus a
+     first-real-touch upgrade — the touch chrome can appear mid-session
+     without a reload, so mobile never loses its toolbar. */
+  const touchUI = useTouchUI()
 
   const pos = typeof getPos === 'function' ? getPos() : null
   const tablePos = typeof pos === 'number' ? pos : null
@@ -414,53 +435,14 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     return Array.from(table.querySelectorAll(':scope > tr')) as HTMLElement[]
   }, [contentTable])
 
-  /* ── pin column widths on first hover ───────────────────────────────
-     While any column lacks an explicit colwidth, the table renders at 100%
-     width and the BROWSER redistributes space across ALL columns when one
-     changes. Once every column is pinned (its measured width stored in
-     the cell attrs), the own resize drag changes ONLY the dragged column.
-     Pinning once is also what makes "add a column → keep sizes" hold:
-     the new cells copy the anchor colwidth, the rest never move (and the
-     fit pass below keeps the whole grid inside the page). */
-  const ensureFixedWidths = useCallback(() => {
-    if (typeof tablePos !== 'number') return
-    const fresh = tableAt(editor, tablePos)
-    if (!fresh || fresh.childCount === 0) return
-    let unpinned = false
-    fresh.child(0).forEach((cell) => {
-      const colwidth = cell.attrs.colwidth
-      if (!Array.isArray(colwidth) || !colwidth[0]) unpinned = true
-    })
-    if (!unpinned) return
-    const rows = bodyRows()
-    const cells = rows[0] ? (Array.from(rows[0].children) as HTMLElement[]) : []
-    if (cells.length !== fresh.child(0).childCount) return
-    const widths = cells.map((cell) => Math.round(cell.getBoundingClientRect().width))
-    // No layout (hidden table, jsdom): keep the graceful 100% behaviour.
-    if (widths.some((width) => !width || width < 1)) return
-    const tr = editor.state.tr
-    let offset = tablePos + 1
-    fresh.forEach((row, rowOffset) => {
-      row.forEach((cell, cellOffset, colIndex) => {
-        const width = widths[colIndex]
-        if (!width) return
-        tr.setNodeMarkup(offset + rowOffset + cellOffset + 1, undefined, {
-          ...cell.attrs,
-          colwidth: [width],
-        })
-      })
-    })
-    if (tr.docChanged) editor.view.dispatch(tr)
-  }, [editor, tablePos, bodyRows])
-
-  /* ── the <colgroup> — this view owns it ────────────────────────────────
-     prosemirror-tables' columnResizing reaches the colgroup through
-     `tableEl.firstChild`. The renderer appends its <tbody> (the contentDOM)
-     into our <table>, so without this view's colgroup the plugin would
-     treat the tbody as the colgroup — deleting rows while "resizing" and
-     never applying a width. We own the colgroup; the plugin patches it in
-     place during drags, and we re-sync it from the committed colwidth
-     attrs whenever the node changes. */
+  /* ── the <colgroup> — this view owns it ──────────────────────────────
+     Widths are PERCENTS of the grid (see tableCommands.ts): stored as
+     colwidth percents, rendered as % col widths — the same doc shows the
+     SAME proportions on every screen and the grid is always full width.
+     Unpinned columns render equal shares (fixed layout). We keep the
+     colgroup as the table's first child so nothing ever mistakes the
+     tbody for it, and re-sync it from the committed attrs whenever the
+     node changes. */
   const syncColgroup = useCallback(() => {
     const table = contentTable()
     if (!table) return
@@ -476,8 +458,6 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     while (colgroup.children.length < cols) colgroup.appendChild(document.createElement('col'))
     while (colgroup.children.length > cols) colgroup.lastElementChild?.remove()
     if (!firstRowNode) return
-    let total = 0
-    let fixed = true
     for (let index = 0; index < cols; index += 1) {
       const cell = firstRowNode.child(index)
       const colwidth = Array.isArray(cell.attrs.colwidth) ? (cell.attrs.colwidth as number[]) : null
@@ -488,88 +468,161 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       }
       const col = colgroup.children[index] as HTMLTableColElement | undefined
       if (!col) continue
-      col.style.width = width ? `${width}px` : ''
-      total += width
-      if (!width) fixed = false
+      col.style.width = width ? `${width}%` : ''
     }
-    if (fixed && total > 0) {
-      table.style.width = `${total}px`
-      table.style.minWidth = ''
-    } else {
-      table.style.width = ''
-      table.style.minWidth = ''
-    }
+    /* The grid is ALWAYS full width — no pixel total, no scrollable
+       hand-widened state: percents re-flow to every screen. */
+    table.style.width = ''
+    table.style.minWidth = ''
   }, [contentTable, node, rowCount])
   useLayoutEffect(() => {
     syncColgroup()
   }, [syncColgroup])
 
-  /* ── the page-fit pass ──────────────────────────────────────────────────
-     The wrapper IS the page: its client width is the room the grid may
-     occupy. While the user has not hand-widened the table, every column
-     addition re-runs fitColumnsToWidth — the grid re-fits into the page
-     and stays 100% responsive with no scrollbar. Once a column is
-     hand-widened (the `handFit` attr) the table KEEPS those widths: a
-     wider grid scrolls inside the block (it can never render outside the
-     page), so the fit pass deliberately does nothing — user width wins. */
-  const fitToPage = useCallback(() => {
-    if (handWidened) return // hand-widened: scroll, never shrink
-    const wrap = wrapperRef.current
-    if (!wrap || typeof tablePos !== 'number') return
-    fitColumnsToWidth(editor, tablePos, wrap.clientWidth)
-  }, [editor, tablePos, handWidened])
-
-  /* A ResizeObserver keeps LEGACY wide tables (never hand-widened) inside
-     the page when the panel shrinks — old wide docs fold back instead of
-     overflowing. A hand-widened table is skipped: it scrolls instead of
-     being shrunk (user width wins over auto-fit). */
+  /* ── one-time migration + renormalization ──────────────────────────
+     Legacy docs pinned MEASURED PIXELS (the width of whichever device
+     edited them — a mobile-created table replayed its phone width on
+     desktop). On mount they convert ONCE to percents of their own sum:
+     same proportions, full width on every screen. After any column add
+     or duplicate the stored percents renormalize so they sum to exactly
+     100 (the grid never overflows and never leaves dead space). */
   useEffect(() => {
-    const wrap = wrapperRef.current
-    if (!wrap || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => {
-      // Never fight an active drag; the drag clamps itself.
-      if (resizeRef.current) return
-      fitToPage()
-    })
-    observer.observe(wrap)
-    return () => observer.disconnect()
-  }, [fitToPage])
+    if (typeof tablePos !== 'number') return
+    migrateTableWidths(editor, tablePos)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time migration per table position
+  }, [editor, tablePos])
+
+  const normalizePcts = useCallback(() => {
+    if (typeof tablePos !== 'number') return
+    normalizeColumnWidths(editor, tablePos)
+  }, [editor, tablePos])
+
+  /* ── auto-grow: the caret column widens ONLY on real overflow ──────
+     Typing must never move a column — the fixed layout guarantees that.
+     The ONE exception is a word that physically cannot fit its column
+     (a long token, a URL): that column grows by the deficit ONCE, taking
+     space from every other column proportionally (none dropping under
+     the floor). With no room to give, nothing moves and the word wraps
+     instead (overflow-wrap). Runs on every transaction through rAF —
+     one cell measured, silent for ordinary typing like "nating". */
+  const lastGrowRef = useRef('')
+  const growCaretColumn = useCallback(() => {
+    if (typeof tablePos !== 'number') return
+    const tableNode = tableAt(editor, tablePos)
+    if (!tableNode || tableNode.childCount === 0) return
+    const caret = caretCellInTable(editor, tablePos)
+    if (!caret) return
+    if (caret.row >= rowCount || caret.col >= colCount) return
+    const tableEl = contentTable()
+    if (!tableEl) return
+    const tableWidth = tableEl.getBoundingClientRect().width
+    if (tableWidth < 1) return
+    const cellEl = cellOfGrid(tableEl, caret.row, caret.col)
+    if (!cellEl) return
+    const text = cellEl.innerText || ''
+    /* Signature guard: the growth commit is itself a transaction, and the
+       rAF may run before the new colwidths reach the DOM — without this,
+       the same cell could re-grow against stale measurements. Same cell
+       with the same text is settled, whatever the DOM shows right now. */
+    const signature = `${caret.row}:${caret.col}:${text}`
+    if (lastGrowRef.current === signature) return
+    const longest = longestWordWidth(text, cellEl)
+    if (!longest) return
+    const cs = window.getComputedStyle(cellEl)
+    const contentWidth =
+      cellEl.clientWidth -
+      (parseFloat(cs.paddingLeft) || 0) -
+      (parseFloat(cs.paddingRight) || 0)
+    if (longest <= contentWidth + 1) return // it fits — nothing moves
+    const deficit = longest - contentWidth + 2
+    const px = measureColumnPixels(tableEl)
+    if (px.length !== colCount) return
+    const pcts = pixelsToPercents(px)
+    const floor = minColumnPercent(tableWidth)
+    const deficitPct = (deficit / tableWidth) * 100
+    let capacity = 0
+    for (let i = 0; i < colCount; i += 1) {
+      if (i === caret.col) continue
+      capacity += Math.max(0, pcts[i] - floor)
+    }
+    if (deficitPct > capacity) return // no room to give — the word wraps
+    const next = pcts.slice()
+    next[caret.col] = Math.round((next[caret.col] + deficitPct) * 100) / 100
+    let remaining = deficitPct
+    // Take from the WIDEST columns first — the least visual disturbance.
+    const order = Array.from({ length: colCount }, (_, i) => i)
+      .filter((i) => i !== caret.col)
+      .sort((a, b) => next[b] - next[a])
+    for (const i of order) {
+      if (remaining <= 0.005) break
+      const take = Math.min(remaining, Math.max(0, next[i] - floor))
+      if (take <= 0) continue
+      next[i] = Math.round((next[i] - take) * 100) / 100
+      remaining -= take
+    }
+    // Rounding drift lands on the grown column; commit in one transaction.
+    const drift = Math.round((100 - next.reduce((s, v) => s + v, 0)) * 100) / 100
+    if (drift !== 0) {
+      next[caret.col] = Math.round((next[caret.col] + drift) * 100) / 100
+    }
+    if (setColumnWidths(editor, tablePos, next)) {
+      lastGrowRef.current = signature
+    }
+  }, [editor, tablePos, rowCount, colCount, contentTable])
+
+  useEffect(() => {
+    if (typeof tablePos !== 'number') return
+    let raf = 0
+    const onTransaction = () => {
+      if (resizeRef.current) return // never fight a live resize drag
+      if (raf) cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        growCaretColumn()
+      })
+    }
+    editor.on('transaction', onTransaction)
+    return () => {
+      editor.off('transaction', onTransaction)
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [editor, tablePos, growCaretColumn])
 
   /* Column additions funnel through here so EVERY path (right strip click
-     and drag, grip ＋, menu insert/duplicate) re-fits the grid to the
-     page in the same tick it grows. */
+     and drag, grip ＋, menu insert/duplicate) renormalizes the grid to the
+     full width in the same tick it grows. */
   const addColumnRightOf = useCallback(
     (colIndex: number): boolean => {
       if (typeof tablePos !== 'number') return false
       if (!insertColumnNear(editor, tablePos, colIndex, true)) return false
-      fitToPage()
+      normalizePcts()
       return true
     },
-    [editor, tablePos, fitToPage]
+    [editor, tablePos, normalizePcts]
   )
   const addColumnLeftOf = useCallback(
     (colIndex: number): boolean => {
       if (typeof tablePos !== 'number') return false
       if (!insertColumnNear(editor, tablePos, colIndex, false)) return false
-      fitToPage()
+      normalizePcts()
       return true
     },
-    [editor, tablePos, fitToPage]
+    [editor, tablePos, normalizePcts]
   )
   const duplicateColAt = useCallback(
     (colIndex: number): boolean => {
       if (typeof tablePos !== 'number') return false
       if (!duplicateColumn(editor, tablePos, colIndex)) return false
-      fitToPage()
+      normalizePcts()
       return true
     },
-    [editor, tablePos, fitToPage]
+    [editor, tablePos, normalizePcts]
   )
 
   /* Close the menu on outside interaction. */
   useEffect(() => {
     if (!menu) return
-    const onDown = (event: MouseEvent) => {
+    const onDown = (event: PointerEvent) => {
       const target = event.target as Element
       if (target.closest('.note-table-pop')) return
       setMenu(null)
@@ -577,10 +630,10 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenu(null)
     }
-    window.addEventListener('mousedown', onDown, true)
+    window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('mousedown', onDown, true)
+      window.removeEventListener('pointerdown', onDown, true)
       window.removeEventListener('keydown', onKey)
     }
   }, [menu])
@@ -625,7 +678,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
      Delete. Inputs/fields and chrome own their own clicks. */
   useEffect(() => {
     if (!selected) return
-    const onDown = (event: MouseEvent) => {
+    const onDown = (event: PointerEvent) => {
       const target = event.target as Element | null
       if (!target) return
       if (wrapperRef.current?.contains(target)) return // cells clear via onGridMouseDown
@@ -633,8 +686,8 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       const editable = target.closest('[contenteditable="true"], input, textarea')
       if (editable) setSelected(null)
     }
-    document.addEventListener('mousedown', onDown, true)
-    return () => document.removeEventListener('mousedown', onDown, true)
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
   }, [selected])
 
   /* Clear transient chrome when the grid changes under us. */
@@ -662,7 +715,6 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   const onWrapperEnter = () => {
     if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
     setHovered(true)
-    ensureFixedWidths()
   }
   const onWrapperLeave = () => {
     if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current)
@@ -953,6 +1005,14 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     width: number
     wrapW: number
   } | null>(null)
+  /* The tapped cell's ring box — LIVE (re-measured on every node change,
+     scroll and resize so the ring tracks its cell while rows grow). */
+  const [touchBox, setTouchBox] = useState<{
+    top: number
+    left: number
+    width: number
+    height: number
+  } | null>(null)
 
   /* Which row/column owns the zone right now: the revealed one first
      (hover on the zone, an open menu, a live drag), else the hovered one
@@ -966,7 +1026,8 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     colReveal ??
     (menu !== null && menu.kind === 'col' ? menu.index : null) ??
     (selected !== null && selected.axis === 'col' ? selected.from : null) ??
-    (dragLine !== null && dragLine.axis === 'col' ? dragLine.from : null)
+    (dragLine !== null && dragLine.axis === 'col' ? dragLine.from : null) ??
+    touchResizeCol
   const activeRow = rowZoneIndex ?? hoverRow
   const activeCol = colZoneIndex ?? hoverCol
 
@@ -981,6 +1042,15 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     const measureCol = (el: HTMLElement) => {
       const rect = el.getBoundingClientRect()
       return { left: rect.left - wrapRect.left, width: rect.width }
+    }
+    const measureCellBox = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect()
+      return {
+        top: rect.top - wrapRect.top,
+        left: rect.left - wrapRect.left,
+        width: rect.width,
+        height: rect.height,
+      }
     }
     const rows = bodyRows()
     const nextRow =
@@ -1024,6 +1094,12 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
           }
         })()
       : null
+    const nextTouch =
+      touchCell && rows[touchCell.row]
+        ? ((rows[touchCell.row].children[touchCell.col] as HTMLElement | undefined)
+            ? measureCellBox(rows[touchCell.row].children[touchCell.col] as HTMLElement)
+            : null)
+        : null
     setRowBox((prev) =>
       prev !== null &&
       nextRow !== null &&
@@ -1067,20 +1143,40 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         ? prev
         : nextGrid
     )
-    /* deps deliberately exclude the setters — they are stable. */
-  }, [activeRow, activeCol, selected, node, bodyRows, contentTable, colCount])
+    setTouchBox((prev) =>
+      prev !== null &&
+      nextTouch !== null &&
+      prev.top === nextTouch.top &&
+      prev.left === nextTouch.left &&
+      prev.width === nextTouch.width &&
+      prev.height === nextTouch.height
+        ? prev
+        : nextTouch
+    )
+    /* deps deliberately exclude the setters — they are stable. The live
+       geometry inputs (resize drag, touch resize mode, tapped cell) are
+       here so the selection bands, the resize handle and the cell ring
+       track the REAL grid every frame — never one stale snapshot behind. */
+  }, [
+    activeRow,
+    activeCol,
+    selected,
+    node,
+    bodyRows,
+    contentTable,
+    colCount,
+    touchCell,
+    resize,
+    touchResizeCol,
+  ])
   useLayoutEffect(() => {
     measureChrome()
   }, [measureChrome])
-  /* Scrolling a hand-widened grid and resizing the panel both move the
-     table under the chrome — re-measure so bands/zones/strips stay glued
-     to the VISIBLE table edges. The tapped-cell ring is a one-shot
-     measurement, so a scroll or resize clears it instead of letting it
-     drift off its cell. */
+  /* Resizing the panel reflows the grid — re-measure so the chrome stays
+     glued (the ring and the bands now track live, nothing to clear). */
   useEffect(() => {
     const onResize = () => {
       measureChrome()
-      setTouchCell(null)
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
@@ -1094,7 +1190,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     setMenu({
       ...intent,
       anchor: {
-        x: Math.min(rect.left, Math.max(8, window.innerWidth - 200)),
+        x: Math.min(Math.max(rect.left - 10, 8), Math.max(8, window.innerWidth - 220)),
         top: rect.top,
         bottom: rect.bottom + 6,
       },
@@ -1232,6 +1328,13 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
         run: () =>
           typeof tablePos === 'number' && moveColumn(editor, tablePos, menu.index, menu.index + 2),
       },
+      {
+        key: 'resize',
+        label: 'Resize column',
+        icon: <IconResize />,
+        hidden: !touchUI,
+        run: () => setTouchResizeCol(menu.index),
+      },
       { key: 'sep-2', sep: true },
       {
         key: 'color',
@@ -1262,6 +1365,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
     addColumnLeftOf,
     addColumnRightOf,
     duplicateColAt,
+    touchUI,
   ])
 
   const applyColor = (shade: CellShade | null) => {
@@ -1271,80 +1375,154 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   }
 
 
-  /* ── OWN column-resize drag ────────────────────────────────────────────
-     prosemirror-tables' plugin drag is replaced by this view-owned drag:
-     the dragged column follows the pointer between MIN_COL_WIDTH and
-     MAX_COL_WIDTH — it MAY grow the table far past the panel on purpose
-     (large tables are allowed) and the block's horizontal scroll keeps
-     everything inside the page. No other column ever moves. Live feedback
-     patches the <colgroup> we own; release commits one width to every
-     cell of the column and marks the table hand-widened (`handFit`). */
-  const colHandleDown = (
-    index: number,
-    originLeft: number,
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
+  /* ── OWN column-resize drag — PERCENTS ─────────────────────────────────
+     prosemirror-tables' plugin drag is replaced by this view-owned drag.
+     The grid ALWAYS spans its container (fixed layout, percents sum to
+     100), so resizing one column redistributes: the dragged column takes
+     or gives its delta and every other column glides proportionally —
+     clamped so none drops under minColumnPercent (the clamp-back goes to
+     the dragged column). Live feedback patches the <colgroup> we own;
+     release commits the whole percent set in ONE transaction (one undo
+     step) — stored percents replay identically on every device. */
+  const colHandleDown = (index: number, event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
     if (typeof tablePos !== 'number') return
-    const wrap = wrapperRef.current
     const table = contentTable()
-    if (!wrap || !table) return
-    const colgroup = table.querySelector(':scope > colgroup')
-    const colEls = colgroup ? (Array.from(colgroup.children) as HTMLElement[]) : []
-    const widths = colEls.map((col) => parseFloat(col.style.width) || 0)
-    const startWidth = widths[index] ?? 0
-    if (!startWidth) return // unpinned — ensureFixedWidths runs on the next hover
-    const otherTotal = widths.reduce((sum, width) => sum + width, 0) - startWidth
-    // Large tables are ALLOWED: the column may grow past the panel — the
-    // block's horizontal scroll keeps the grid inside the page.
-    const max = Math.max(wrap.clientWidth, MAX_COL_WIDTH)
+    if (!table) return
+    const tableWidth = table.getBoundingClientRect().width
+    if (tableWidth < 1) return
+    const px = measureColumnPixels(table)
+    if (px.length !== colCount || colCount < 1) return
+    const startPcts = pixelsToPercents(px)
+    const startPct = startPcts[index]
+    if (!startPct) return
+    const floor = minColumnPercent(tableWidth)
     const startX = event.clientX
-    const drag = { col: index, startX, startWidth, width: startWidth, max, otherTotal, originLeft }
+    const drag = {
+      col: index,
+      startX,
+      startPct,
+      othersTotal: 100 - startPct,
+      floor,
+      tableWidth,
+      pcts: startPcts.slice(),
+    }
     resizeRef.current = drag
-    setResize({ col: index, width: startWidth, originLeft })
+    setResize({ col: index, pcts: startPcts.slice() })
     document.body.classList.add('note-table-resizing')
+
+    /* Nudges the rounding drift onto a column that can still take it, so
+       the set always sums to exactly 100 (the grid never grows a sliver). */
+    const fitTo100 = (pcts: number[], skip: number): number[] => {
+      const out = pcts.slice()
+      const sumOf = (list: number[]) => Math.round(list.reduce((s, v) => s + v, 0) * 100) / 100
+      let drift = Math.round((100 - sumOf(out)) * 100) / 100
+      let guard = 0
+      while (Math.abs(drift) >= 0.01 && guard < 200) {
+        guard += 1
+        let target = skip
+        if (out[target] - drift < floor) {
+          target = -1
+          for (let i = 0; i < out.length; i += 1) {
+            if (i === skip) continue
+            if (out[i] - drift >= floor && (target < 0 || out[i] > out[target])) target = i
+          }
+          if (target < 0) break
+        }
+        out[target] = Math.round((out[target] + drift) * 100) / 100
+        drift = Math.round((100 - sumOf(out)) * 100) / 100
+      }
+      return out
+    }
+
+    const applyPcts = (pcts: number[]) => {
+      const liveTable = contentTable()
+      const liveGroup = liveTable?.querySelector(':scope > colgroup')
+      if (!liveGroup) return
+      pcts.forEach((pct, i) => {
+        const colEl = liveGroup.children[i] as HTMLElement | undefined
+        if (colEl) colEl.style.width = `${pct}%`
+      })
+    }
 
     const onMove = (move: PointerEvent) => {
       const live = resizeRef.current
       if (!live) return
-      const raw = live.startWidth + (move.clientX - live.startX)
-      const width = Math.min(Math.max(raw, MIN_COL_WIDTH), live.max)
-      live.width = width
-      setResize((current) => (current ? { ...current, width } : current))
-      // Live feedback: patch OUR colgroup + the table box; nothing else moves.
-      const liveTable = contentTable()
-      const liveGroup = liveTable?.querySelector(':scope > colgroup')
-      const colEl = liveGroup?.children[live.col] as HTMLElement | undefined
-      if (colEl) colEl.style.width = `${width}px`
-      if (liveTable) liveTable.style.width = `${live.otherTotal + width}px`
+      const rawPct = live.startPct + ((move.clientX - live.startX) / live.tableWidth) * 100
+      let pct = Math.min(Math.max(rawPct, live.floor), 100 - live.floor * (colCount - 1))
+      const remain = 100 - pct
+      const factor = live.othersTotal > 0 ? remain / live.othersTotal : 1
+      const pcts = startPcts.map((value, i) => (i === live.col ? pct : value * factor))
+      /* Proportional scaling can pull a small column under the floor —
+         clamp it there and hand the shortfall back to the dragged column. */
+      let shortfall = 0
+      for (let i = 0; i < pcts.length; i += 1) {
+        if (i === live.col) continue
+        if (pcts[i] < live.floor) {
+          shortfall += live.floor - pcts[i]
+          pcts[i] = live.floor
+        }
+      }
+      pct = Math.max(live.floor, pct - shortfall)
+      pcts[live.col] = pct
+      const fitted = fitTo100(pcts.map((v) => Math.round(v * 100) / 100), live.col)
+      live.pcts = fitted
+      setResize((current) => (current ? { ...current, pcts: fitted } : current))
+      applyPcts(fitted)
     }
     const onUp = () => {
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
+      document.removeEventListener('pointercancel', onCancel)
       document.body.classList.remove('note-table-resizing')
       const done = resizeRef.current
       resizeRef.current = null
       setResize(null)
-      if (done && typeof tablePos === 'number' && done.width !== done.startWidth) {
-        // The user owns the widths now (`handFit` persists across reloads):
-        // no auto re-fit shrinks this table — a wider grid scrolls instead.
-        setColumnWidth(editor, tablePos, done.col, done.width, true)
+      if (done && typeof tablePos === 'number') {
+        // The user owns these proportions now — percents survive reloads
+        // and replay identically on every screen (one undo step).
+        setColumnWidths(editor, tablePos, done.pcts)
+      }
+    }
+    /* A touch drag can be cancelled by the browser (scroll takeover,
+       gesture recognition): revert instead of committing a stray width. */
+    const onCancel = () => {
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerup', onUp)
+      document.removeEventListener('pointercancel', onCancel)
+      document.body.classList.remove('note-table-resizing')
+      resizeRef.current = null
+      setResize(null)
+      const revert = contentTable()
+      if (revert) {
+        const fresh = tableAt(editor, tablePos ?? -1)
+        if (fresh) {
+          const group = revert.querySelector(':scope > colgroup')
+          if (group) {
+            fresh.child(0).forEach((cell, i) => {
+              const colEl = group.children[i] as HTMLElement | undefined
+              const colwidth = Array.isArray(cell.attrs.colwidth) ? (cell.attrs.colwidth as number[]) : null
+              const width = colwidth?.[0]
+              if (colEl) colEl.style.width = width ? `${width}%` : ''
+            })
+          }
+        }
       }
     }
     document.addEventListener('pointermove', onMove)
     document.addEventListener('pointerup', onUp)
+    document.addEventListener('pointercancel', onCancel)
   }
 
   /* The resize handle rides the ACTIVE column's right border; while a
-     drag is live it stays on the dragged column at the CURRENT width. */
-  const handleCol = resize ? resize.col : hoverCol
-  const handleLeft = resize
-    ? resize.originLeft + resize.width - 5
-    : colBox
-      ? colBox.left + colBox.width - 5
-      : null
+     drag is live it stays on the dragged column at the CURRENT width —
+     colBox re-measures every frame of the drag (measureChrome tracks the
+     resize state), so the handle is glued to the moving border. Touch
+     resize mode pins it to its chosen column with a fat, visible band. */
+  const handleCol = resize ? resize.col : (touchResizeCol ?? hoverCol)
+  const handleLeft = colBox ? colBox.left + colBox.width - 5 : null
 
   /* ── visible-area clamps for a hand-widened (scrollable) grid ─────────
      Chrome that anchors to the TABLE's edges must PARK at the panel edge
@@ -1379,7 +1557,9 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
   /* While a wide grid is scrolled, the hovered column may be out of view —
      the handle hides with it (a live drag always keeps the handle). */
   const handleColVisible =
-    resize !== null || (colBox !== null && visibleSpan(colBox.left, colBox.width).width > 4)
+    resize !== null ||
+    touchResizeCol !== null ||
+    (colBox !== null && visibleSpan(colBox.left, colBox.width).width > 4)
   /* The add-column strip rides the table's real right edge; a scrolled
      wide grid parks it inside the wrapper's right gutter. */
   const addColLeft = gridBox
@@ -1445,33 +1625,24 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
      pointer is anywhere on the block, or a menu keeps it warm. */
   const blockHot = hovered || menu !== null
 
-  /* Touch: a cell tap marks the ACTIVE cell (ring) and floats the
-     Row/Column/Table toolbar — mobile's answer to the hover grips. */
+  /* Touch: a cell tap marks the ACTIVE cell (row/col — the ring's box is
+     measured live in measureChrome) and floats the Row/Column/Table
+     toolbar — mobile's answer to the hover grips. In resize mode the tap
+     also moves the resize handle to that column. */
   const onGridClick = (event: React.MouseEvent) => {
     if (!touchUI) return
     const target = event.target as Element
     const cell = target.closest('th, td')
     const tr = target.closest('tr')
-    const wrap = wrapperRef.current
-    if (!cell || !tr || !wrap) return
+    if (!cell || !tr) return
     const rows = bodyRows()
     const rowIndex = rows.indexOf(tr as HTMLElement)
     const colIndex = cell.parentElement
       ? Array.from(cell.parentElement.children).indexOf(cell as HTMLElement)
       : -1
     if (rowIndex < 0 || colIndex < 0 || colIndex >= colCount) return
-    const wrapRect = wrap.getBoundingClientRect()
-    const rect = cell.getBoundingClientRect()
-    setTouchCell({
-      row: rowIndex,
-      col: colIndex,
-      box: {
-        top: rect.top - wrapRect.top,
-        left: rect.left - wrapRect.left,
-        width: rect.width,
-        height: rect.height,
-      },
-    })
+    if (touchResizeCol !== null) setTouchResizeCol(colIndex)
+    setTouchCell({ row: rowIndex, col: colIndex })
   }
   /* Tapping outside the block (or opening the menu) drops the active-cell
      ring; the menu itself is portaled to body, so it is excluded. */
@@ -1524,8 +1695,10 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       <div
         className="note-table-scroller"
         onScroll={() => {
+          /* Chrome geometry re-measures so bands, the ring and the handle
+             track the VISIBLE grid while it scrolls — nothing needs to
+             clear: the tapped cell keeps its ring, glued to its cell. */
           measureChrome()
-          setTouchCell(null)
         }}
         onClick={onGridClick}
       >
@@ -1635,25 +1808,24 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       )}
 
       {/* ── column-resize handle — a 10px band riding the ACTIVE column's
-          right border. Quiet by design: NOTHING shows on a plain column
-          hover; the pill and the blue guide line light only when the
-          pointer is ON the border itself (or mid-drag). Dragging moves
-          ONLY that column and may grow it far past the panel — the scroll
-          keeps it inside the page; the handle parks at the panel edge
-          while the border runs past it. */}
-      {(hovered || resize !== null) &&
+          right border. Quiet by design on the desktop: NOTHING shows on a
+          plain column hover; the pill and the blue guide line light only
+          when the pointer is ON the border itself (or mid-drag). Dragging
+          redistributes width at constant full size; on touch, Resize-mode
+          pins this band to its column as a fat, always-visible drag grip. */}
+      {(hovered || resize !== null || touchResizeCol !== null) &&
         handleCol !== null &&
         handleLeft !== null &&
         handleColVisible &&
         gridBox &&
-        !touchUI && (
+        (!touchUI || touchResizeCol !== null) && (
           <div
-            className={`note-table-colhandle${resize ? 'is-resizing' : ''}`}
+            className={`note-table-colhandle${resize ? ' is-resizing' : ''}${
+              touchResizeCol !== null ? ' is-touch-resize' : ''
+            }`}
             contentEditable={false}
             style={{ left: handleLeftClamped ?? 0, top: gridBox.top, height: gridBox.height }}
-            onPointerDown={(event) =>
-              colHandleDown(handleCol, resize ? resize.originLeft : (colBox?.left ?? 0), event)
-            }
+            onPointerDown={(event) => colHandleDown(handleCol, event)}
           />
         )}
 
@@ -1762,21 +1934,48 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
 
       {/* ── touch chrome: the tapped cell's ring + the Row/Column/Table
           toolbar. This is the full mobile story — every menu the desktop
-          grips open, sized for a thumb. */}
-      {touchUI && touchCell && (
+          grips open, sized for a thumb. A resize mode keeps the column
+          handle pinned to the tapped column as a fat, visible drag band.
+          The ring rides the LIVE cell box (touchBox, re-measured on every
+          change), so typing that grows the row never lets it drift; the
+          toolbar anchors under the cell's right edge (clamped inside the
+          block) instead of a far corner. */}
+      {touchUI && touchCell && touchBox && (
         <>
           <div
             className="note-table-cellring"
             style={{
-              top: touchCell.box.top,
-              left: touchCell.box.left,
-              width: touchCell.box.width,
-              height: touchCell.box.height,
+              top: touchBox.top,
+              left: touchBox.left,
+              width: touchBox.width,
+              height: touchBox.height,
             }}
             contentEditable={false}
             aria-hidden="true"
           />
-          <div className="note-table-touchbar" contentEditable={false} role="toolbar" aria-label="Table tools">
+          <div
+            className="note-table-touchbar"
+            contentEditable={false}
+            role="toolbar"
+            aria-label="Table tools"
+            style={{
+              top: Math.min(
+                touchBox.top + touchBox.height + 4,
+                (gridBox?.top ?? 0) + (gridBox?.height ?? 0) - 34
+              ),
+              /* Anchored under the cell's right edge, clamped INSIDE the
+                 block: a left-column cell must never push the bar off the
+                 screen (it renders LEFT of the wrapper otherwise). */
+              left: Math.max(
+                2,
+                Math.min(
+                  touchBox.left + touchBox.width - 60,
+                  Math.max(2, (gridBox?.wrapW ?? 0) - 165)
+                )
+              ),
+              right: 'auto', // the stylesheet's right: 2px must not stretch the bar
+            }}
+          >
             <button
               type="button"
               onClick={(event) => openMenuAt({ kind: 'row', index: touchCell.row }, event.currentTarget)}
@@ -1808,9 +2007,7 @@ function SimpleTableView({ node, editor, deleteNode, getPos }: NodeViewProps) {
       {menu && menu.kind !== 'color' && menuItems && (
         <TablePopover anchor={menu.anchor}>
           {menuItems.map((item) =>
-            'sep' in item ? (
-              <div key={item.key} className="note-table-pop-sep" role="separator" />
-            ) : (
+            'sep' in item || item.hidden ? null : (
               <button
                 key={item.key}
                 type="button"
@@ -1931,6 +2128,17 @@ export const SimpleTable = Table.extend({
         parseHTML: (element: HTMLElement) => element.getAttribute('data-hand-fit') === 'true',
         renderHTML: (attributes: Record<string, unknown>) =>
           attributes.handFit ? { 'data-hand-fit': 'true' } : {},
+      },
+      /* The WIDTH UNIT marker: true = every colwidth is a PERCENT of the
+         table width. Written by the first percent commit (resize drag,
+         auto-grow, migration) — legacy pixel docs convert to percents on
+         mount, so a mobile-sized table replays its PROPORTIONS on any
+         screen at full width instead of freezing its phone-wide pixels. */
+      pct: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-col-pct') === 'true',
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes.pct ? { 'data-col-pct': 'true' } : {},
       },
     }
   },

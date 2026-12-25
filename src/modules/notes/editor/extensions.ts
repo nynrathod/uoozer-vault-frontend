@@ -1,3 +1,4 @@
+
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -38,6 +39,7 @@ import {
   Video,
 } from 'lucide-react'
 import { emitUiEvent } from './uiEvents'
+import { EmptyModuleEscape } from './emptyModuleEscape'
 import { cancelNoteAssetDelete, scheduleNoteAssetDelete } from '../services/notesMedia'
 import {
   chooseAudio,
@@ -183,6 +185,7 @@ function registerModules() {
       }),
       Divider,
       ModuleWholeSelection,
+      EmptyModuleEscape,
       Link.configure({
         openOnClick: false,
         autolink: true,

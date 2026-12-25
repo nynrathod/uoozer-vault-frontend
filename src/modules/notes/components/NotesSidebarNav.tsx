@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -18,15 +19,13 @@ import {
   StickyNote,
   Trash2,
   Type,
-  Search,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/lib/constants'
 import { useUIStore } from '@/stores/uiStore'
 import { useNotesView } from '../hooks/useNotesView'
-import { buildNoteTree, type NoteTreeNode } from '../utils/noteTree'
+import { buildNoteTree, readExpanded, writeExpanded, type NoteTreeNode } from '../utils/noteTree'
 import { noteCounts } from '../utils/document'
-import { searchNotes } from '../utils/searchNotes'
 import { useNotesStore } from '../store/notesStore'
 import { EmojiPopover } from './editor/EmojiPopover'
 import { NoteIconGlyph } from './NoteIconGlyph'
@@ -36,7 +35,6 @@ import type { NoteKind, NoteRecord, NoteView } from '../types'
 const TREE_PREVIEW = 2
 /** Top-level pages preview before "View more". */
 const ROOT_PREVIEW = 6
-const EXPANDED_KEY = 'uoozer.notes.tree.expanded'
 const PINNED_PREVIEW = 3
 
 /** Fallback glyph per kind. */
@@ -67,24 +65,6 @@ function RowIcon({ note, size = 16 }: { note: NoteRecord; size?: number }) {
   ) : (
     <Icon style={{ width: size, height: size, strokeWidth: 1.6 }} aria-hidden="true" />
   )
-}
-
-/** Expanded subtree ids, remembered across sessions. */
-function readExpanded(): Record<string, boolean> {
-  try {
-    const raw = sessionStorage.getItem(EXPANDED_KEY)
-    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function writeExpanded(state: Record<string, boolean>) {
-  try {
-    sessionStorage.setItem(EXPANDED_KEY, JSON.stringify(state))
-  } catch {
-    /* storage can be blocked */
-  }
 }
 
 interface RowMenuState {
@@ -120,9 +100,6 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
     note: NoteRecord
     anchor: HTMLElement | null
   } | null>(null)
-  /* Quick search over titles AND note content (searchNotes.ts) — the same
-     matcher the shell ⌘K dialog consumes, so the two never drift apart. */
-  const [filter, setFilter] = useState('')
 
   const counts = useMemo(() => noteCounts(notes), [notes])
   const tree = useMemo(() => buildNoteTree(notes), [notes])
@@ -132,17 +109,9 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
   )
 
   /* Starred / Pinned views prune the tree to matching notes (children keep
-     a parent alive); All = the full tree. Trash is a dialog now, not a view.
-     A quick-search filter prunes the same way — matches in BODY CONTENT
-     keep their ancestor path so the result stays reachable in the tree. */
-  const filterHits = useMemo(() => {
-    const raw = filter.trim()
-    if (!raw) return null
-    return new Set(searchNotes(raw, notes).map((hit) => hit.noteId))
-  }, [filter, notes])
+     a parent alive); All = the full tree. Trash is a dialog now, not a view. */
   const visibleTree = useMemo(() => {
     const keepNode = (node: NoteTreeNode): boolean => {
-      if (filterHits) return filterHits.has(node.note.id)
       if (view === 'all' || view === 'trash') return true
       return view === 'starred' ? node.note.starred : node.note.pinned
     }
@@ -151,9 +120,9 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
         .map((node) => ({ ...node, children: walk(node.children) }))
         .filter((node) => keepNode(node) || node.children.length > 0)
     return walk(tree)
-  }, [tree, view, filterHits])
+  }, [tree, view])
   const isOpen = (node: NoteTreeNode): boolean =>
-    filterHits !== null ? true : (expanded[node.note.id] ?? node.children.length > 0)
+    expanded[node.note.id] ?? node.children.length > 0
 
   const toggleExpanded = (id: string) => {
     setExpanded((state) => {
@@ -293,17 +262,9 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
   const renderRow = (node: NoteTreeNode): ReactNode => {
     const { note, children, depth } = node
     const expandedNow = isOpen(node)
-    /* While a quick-search filter is active NOTHING may be hidden behind
-       preview caps — the 3rd+ child or the 7th+ root result must not sit
-       behind "Show more", which made search look broken (matches the
-       user typed for were on screen's cutting room floor). Searching
-       shows every hit at once. */
-    const searching = filterHits !== null
-    const previewCount = searching
+    const previewCount = showMore[note.id]
       ? children.length
-      : showMore[note.id]
-        ? children.length
-        : Math.min(children.length, TREE_PREVIEW)
+      : Math.min(children.length, TREE_PREVIEW)
     const isActive = note.id === activeNoteId
     const hasKids = children.length > 0
 
@@ -412,7 +373,6 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
         {open && expandedNow && children.slice(0, previewCount).map((child) => renderRow(child))}
         {open &&
           expandedNow &&
-          !searching &&
           children.length > TREE_PREVIEW &&
           !showMore[note.id] && (
             <button
@@ -633,27 +593,6 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
           <span className="nsb-kbd">⌘N</span>
         </button>
 
-        <div className="nsb-search">
-          <Search className="nsb-search-icon" strokeWidth={1.6} aria-hidden="true" />
-          <input
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="Search notes…"
-            aria-label="Search notes"
-            spellCheck={false}
-          />
-          {filter && (
-            <button
-              type="button"
-              className="nsb-search-clear"
-              aria-label="Clear search"
-              onClick={() => setFilter('')}
-            >
-              ×
-            </button>
-          )}
-        </div>
-
         {pinned.length > 0 && (
           <>
             <div className="nsb-label">Pinned</div>
@@ -741,12 +680,10 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
           </div>
         ) : (
           <>
-            {filterHits
-              ? visibleTree.map((node) => renderRow(node))
-              : (showAllRoot ? visibleTree : visibleTree.slice(0, ROOT_PREVIEW)).map((node) =>
-                  renderRow(node)
-                )}
-            {!filterHits && visibleTree.length > ROOT_PREVIEW && !showAllRoot && (
+            {(showAllRoot ? visibleTree : visibleTree.slice(0, ROOT_PREVIEW)).map((node) =>
+              renderRow(node)
+            )}
+            {visibleTree.length > ROOT_PREVIEW && !showAllRoot && (
               <button
                 type="button"
                 className="nsb-row nsb-more w-full text-left"
@@ -755,7 +692,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
                 View {visibleTree.length - ROOT_PREVIEW} more
               </button>
             )}
-            {!filterHits && visibleTree.length > ROOT_PREVIEW && showAllRoot && (
+            {visibleTree.length > ROOT_PREVIEW && showAllRoot && (
               <button
                 type="button"
                 className="nsb-row nsb-more w-full text-left"
@@ -764,12 +701,7 @@ export function NotesSidebarNav({ open }: { open: boolean }) {
                 View less
               </button>
             )}
-            {visibleTree.length === 0 &&
-              (filterHits ? (
-                <p className="nsb-row nsb-more">No notes match “{filter.trim()}”</p>
-              ) : (
-                <p className="nsb-row nsb-more">No notes yet</p>
-              ))}
+            {visibleTree.length === 0 && <p className="nsb-row nsb-more">No notes yet</p>}
           </>
         )}
 

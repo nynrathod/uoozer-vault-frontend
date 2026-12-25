@@ -1,5 +1,27 @@
+
 import type { NoteRecord } from '../types'
 import { compareForDisplay } from './document'
+
+/** sessionStorage key for the tree's expanded-subtree memory. */
+export const EXPANDED_KEY = 'uoozer.notes.tree.expanded'
+
+/** Expanded subtree ids remembered across sessions. */
+export function readExpanded(): Record<string, boolean> {
+  try {
+    const raw = sessionStorage.getItem(EXPANDED_KEY)
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function writeExpanded(state: Record<string, boolean>): void {
+  try {
+    sessionStorage.setItem(EXPANDED_KEY, JSON.stringify(state))
+  } catch {
+    /* storage can be blocked */
+  }
+}
 
 export interface NoteTreeNode {
   note: NoteRecord

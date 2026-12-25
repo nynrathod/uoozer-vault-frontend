@@ -118,6 +118,14 @@
   line-height: 1.5;
   color: hsl(var(--ink));
 }
+/* Narrow screens: the gutter keeps every control INSIDE the viewport —
+   the touch toolbar and the add-column strip must never ride off-screen. */
+@media (max-width: 640px) {
+  .note-prosemirror .note-table-block {
+    margin: -14px -16px 10px -16px;
+    padding: 22px 16px 0 16px;
+  }
+}
 
 /* The scroller shows a thin, quiet scrollbar ONLY when the grid actually
    overflows (a hand-widened table) — rounded thumb, hairline track, a
@@ -370,6 +378,27 @@
     0 0 0 1px hsl(var(--ring) / 0.35),
     0 1px 3px rgb(17 24 39 / 0.14);
 }
+/* Touch resize mode: a fat, always-visible band with its own drag pill —
+   the touch replacement for the hover-revealed handle. */
+.note-prosemirror .note-table-colhandle.is-touch-resize {
+  width: 24px;
+}
+.note-prosemirror .note-table-colhandle.is-touch-resize::before {
+  left: 10px;
+  opacity: 0.9;
+}
+.note-prosemirror .note-table-colhandle.is-touch-resize::after {
+  opacity: 1;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 1.5px,
+    #2383e2 1.5px 3px,
+    transparent 3px 4.5px
+  );
+  box-shadow:
+    0 0 0 1px hsl(var(--ring) / 0.35),
+    0 1px 4px rgb(17 24 39 / 0.18);
+}
 body.note-table-resizing {
   cursor: col-resize;
   user-select: none;
@@ -583,9 +612,9 @@ body.note-table-dragging {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 26px;
-  min-width: 32px;
-  padding: 0 9px;
+  height: 32px;
+  min-width: 38px;
+  padding: 0 10px;
   border: 0;
   border-radius: 6px;
   background: hsl(var(--card));
@@ -605,15 +634,31 @@ body.note-table-dragging {
 /* Pointer devices only: the hover zones and the resize band are pointer
    affordances — touch renders neither (its own chrome is above). The
    columns chrome (ColumnsView) is hover-driven too, so it hides here as
-   well — wide tablets included. */
-@media (hover: none), (pointer: coarse) {
+   well — wide tablets included. The ≤768px clause covers phones whose
+   pointer metadata lies (desktop-site mode): a phone-width viewport is
+   touch here, matching the TSX detection. TWO deliberate exemptions:
+   the touch resize band (the fat drag grip of Resize-mode) and the
+   columns toolbar/menu while the block is tap-open (is-touch-open) —
+   both ARE the touch controls. */
+@media (hover: none), (pointer: coarse), (max-width: 768px) {
   .note-prosemirror .note-table-zone,
-  .note-prosemirror .note-table-colhandle,
+  .note-prosemirror .note-table-colhandle:not(.is-touch-resize),
   .note-prosemirror .note-table-grid .column-resize-handle,
   .note-prosemirror .note-col-toolbar,
   .note-prosemirror .note-col-menu,
   .note-prosemirror .note-col-rule {
     display: none !important;
+  }
+  /* The touch controls themselves come back inside their own modes —
+     each at its NATURAL display (toolbar is a row, menu is a stack). */
+  .note-prosemirror .note-table-block.is-touch .note-table-colhandle.is-touch-resize {
+    display: block !important;
+  }
+  .note-prosemirror .note-col-block.is-touch-open .note-col-toolbar {
+    display: flex !important;
+  }
+  .note-prosemirror .note-col-block.is-touch-open .note-col-menu {
+    display: block !important;
   }
 }
 
@@ -758,11 +803,16 @@ body.note-table-dragging {
   color: #9b9a97;
 }
 
-/* Under 640px the fixed layout gives way so narrow screens stay usable. */
-@media (max-width: 640px) {
-  .note-prosemirror .note-table-grid {
-    table-layout: auto;
-  }
+/* ONE layout on EVERY screen: `table-layout: fixed` keeps typing
+   layout-stable (the focused column never creeps wider as the user types
+   — the old ≤640px `auto` override re-weighed content per keystroke) and
+   percents-only widths keep the grid full width with the SAME proportions
+   on phone and desktop. Cells wrap long words when a column cannot grow
+   (the auto-grow pass only widens on true overflow with room to give). */
+.note-prosemirror .note-table-grid th,
+.note-prosemirror .note-table-grid td {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 /* Cell background palette — the theme is the single source of truth.
@@ -2089,6 +2139,12 @@ body.note-col-resizing {
   background: transparent;
 }
 
+/* While text is selected its OWN color stays visible (shade marks
+   included) — the highlight is translucent and never repaints the text. */
+.note-prosemirror ::selection {
+  background: hsl(var(--selection) / 0.55);
+}
+
 /* Applied to <body> while a block drag is in flight. */
 .note-dragging-active,
 .note-dragging-active * {
@@ -2896,7 +2952,7 @@ body.note-col-resizing {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
-  align-items: flex-start !important;
+  align-items: center !important;
   gap: 0.45rem;
   margin: 0;
   padding: 0;
@@ -2922,7 +2978,6 @@ body.note-col-resizing {
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
-  margin-top: 3px;
   cursor: pointer;
 }
 
@@ -2960,8 +3015,8 @@ body.note-col-resizing {
 .note-prosemirror ul[data-type='taskList'] li[data-checked] > label::before {
   content: '';
   position: absolute;
-  left: 5px;
-  top: 2px;
+  left: calc(50% - 3px);
+  top: calc(50% - 5px);
   width: 4px;
   height: 8px;
   border: solid hsl(var(--brand-foreground));
@@ -3634,6 +3689,9 @@ body.note-col-resizing {
   aspect-ratio: 4/3;
   object-fit: cover;
 }
+/* Phone sheets span the viewport edge-to-edge; the vertical placement
+   arrives inline from the node view (anchored under its pill/frame,
+   flipping above near the bottom edge, capped and scrollable). */
 @media (max-width: 639px) {
   .note-prosemirror .note-media-picker {
     position: fixed;
@@ -3641,6 +3699,7 @@ body.note-col-resizing {
     right: 12px;
     top: auto;
     width: auto;
+    overflow-y: auto;
   }
 }
 /* --- Code block: header appears on hover only ---------------- */
@@ -5101,9 +5160,36 @@ body.note-col-resizing {
   color: hsl(var(--foreground));
   outline: none;
 }
+.note-accessory-sheethead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.note-accessory-sheetclose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+}
+.note-accessory-sheetclose:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.note-accessory-shade.is-active {
+  box-shadow: 0 0 0 2px hsl(var(--card)), 0 0 0 4px #2383e2;
+  border-radius: 9px;
+}
 .note-accessory-palette button[type='submit'] {
+  width: 100%;
+  flex: none;
   margin-top: 4px;
-  height: 34px;
+  height: 36px;
   border-radius: 8px;
   background: #2383e2;
   color: #ffffff;
@@ -6100,6 +6186,8 @@ body.note-col-resizing {
    PINNED/EARLIER groups, bottom tab bar, editor back-header.
    ============================================================================ */
 .note-mobile-edithead {
+  position: relative;
+  z-index: 45;
   height: calc(56px + env(safe-area-inset-top));
   flex: none;
   display: flex;
@@ -6107,6 +6195,7 @@ body.note-col-resizing {
   gap: 6px;
   padding: 8px 12px 0 10px;
   padding-top: max(8px, env(safe-area-inset-top));
+  background: hsl(var(--background));
 }
 .note-mobile-back {
   height: 40px;
@@ -6118,6 +6207,47 @@ body.note-col-resizing {
   color: #1d4ed8;
   font-size: 15px;
   font-weight: 500;
+  flex: none;
+}
+.note-mobile-crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  background: transparent;
+}
+.note-desktop-head {
+  position: relative;
+  z-index: 45;
+  background: hsl(var(--background));
+}
+.note-focus-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  font-size: 12.5px;
+  color: hsl(var(--muted-foreground));
+}
+.note-focus-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: hsl(var(--secondary) / 0.7);
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 500;
+}
+.note-focus-exit:hover {
+  background: hsl(var(--secondary));
 }
 .note-mobile-more {
   width: 40px;
@@ -6371,51 +6501,6 @@ body.note-col-resizing {
 .nsb-more:hover {
   background-color: hsl(var(--hover-surface));
   color: hsl(var(--ink));
-}
-/* Quick search (titles + body content) — same matcher as ⌘K. */
-.nsb-search {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  margin: 2px 0 4px;
-  border-radius: 6px;
-  background: hsl(var(--secondary) / 0.55);
-  padding: 0 8px;
-}
-.nsb-search:focus-within {
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 1.5px hsl(var(--ring));
-}
-.nsb-search-icon {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  color: hsl(var(--muted-foreground));
-}
-.nsb-search input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: hsl(var(--foreground));
-  font-size: 12.5px;
-}
-.nsb-search input::placeholder {
-  color: hsl(var(--placeholder));
-}
-.nsb-search-clear {
-  flex: none;
-  border: 0;
-  background: transparent;
-  color: hsl(var(--muted-foreground));
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-}
-.nsb-search-clear:hover {
-  color: hsl(var(--foreground));
 }
 .nsb-kbd {
   font-size: 11.5px;
@@ -6790,6 +6875,19 @@ body.note-col-resizing {
   .trashd-row {
     min-height: 54px;
   }
+  .trashd-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .trashd-hint {
+    text-align: center;
+  }
+  .trashd-empty-btn {
+    align-self: flex-end;
+    min-height: 36px;
+    padding: 0 14px;
+  }
 }
 
 /* ============================================================================
@@ -6824,6 +6922,7 @@ body.note-col-resizing {
 .note-block-menu-item {
   display: flex;
   width: 100%;
+  flex-wrap: nowrap; /* icon + label share ONE line — never stack on mobile */
   align-items: center;
   gap: 8px;
   border-radius: 6px;
@@ -6831,7 +6930,15 @@ body.note-col-resizing {
   padding: 5px 8px;
   font-size: 12.5px;
   text-align: left;
+  white-space: nowrap;
   transition: background var(--transition-fast);
+}
+.note-block-menu-item-label {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .note-block-menu-item:hover {
   background: hsl(var(--hover-surface));
@@ -7519,10 +7626,12 @@ html.dark .note-code {
   .note-prosemirror .note-media-edge.is-right {
     right: -12px;
   }
-  /* Pickers: edge-to-edge inside the writing column. */
+  /* Pickers: fit the screen WITH breathing room — 12px insets on both
+     sides on every phone width (the old 0/0 made the sheet edge-to-edge,
+     glued to the screen borders with no spacing). */
   .note-prosemirror .note-media-picker {
-    left: 0;
-    right: 0;
+    left: 12px;
+    right: 12px;
     width: auto;
     max-width: none;
   }
@@ -7568,4 +7677,194 @@ html.dark .note-code {
   .note-pasteas {
     width: min(220px, calc(100vw - 24px));
   }
+}
+/* ============================================================================
+   §21 PHONE NOTES LIST — the dedicated list screen: header, tree rows,
+   view menu, trash row. Same design language as the sidebar tree.
+   ============================================================================ */
+.nml {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  background: hsl(var(--background));
+}
+.nml-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px 12px 6px 8px;
+  padding-top: max(6px, env(safe-area-inset-top));
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+  position: relative;
+  z-index: 45;
+}
+.nml-head h1 {
+  font-size: 17px;
+  font-weight: 600;
+  color: hsl(var(--ink));
+  margin: 0;
+}
+.nml-headbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+  color: hsl(var(--gray-strong));
+  transition: background var(--transition-fast);
+}
+.nml-headbtn:hover {
+  background: hsl(var(--hover-surface));
+}
+.nml-headbtn.is-primary {
+  background: hsl(var(--brand));
+  color: hsl(var(--brand-foreground));
+}
+.nml-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 8px calc(20px + env(safe-area-inset-bottom));
+}
+.nml-label {
+  margin: 12px 6px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+}
+.nml-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 50px;
+  border-radius: 10px;
+  padding-right: 4px;
+  transition: background 120ms ease;
+}
+.nml-row.is-active {
+  background: hsl(var(--active-surface));
+}
+.nml-twist {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 40px;
+  flex: none;
+  border-radius: 8px;
+  color: hsl(var(--muted-foreground));
+}
+.nml-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  height: 50px;
+  text-align: left;
+  color: hsl(var(--ink));
+}
+.nml-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+.nml-time {
+  flex: none;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.nml-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 9px;
+  color: hsl(var(--muted-foreground));
+}
+.nml-more:active {
+  background: hsl(var(--hover-surface));
+}
+.nml-empty {
+  margin: 24px 12px;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+.nml-trash {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: hsl(var(--gray-strong));
+  font-size: 13.5px;
+}
+.nml-trash:active {
+  background: hsl(var(--hover-surface));
+}
+.nml-viewmenu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 76px;
+  z-index: 70;
+  min-width: 190px;
+  border-radius: 12px;
+  background: hsl(var(--card));
+  box-shadow:
+    0 12px 32px rgb(17 24 39 / 0.16),
+    0 0 0 1px hsl(var(--border));
+  padding: 5px;
+}
+.nml-viewitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: hsl(var(--ink));
+}
+.nml-viewitem:active,
+.nml-viewitem:hover {
+  background: hsl(var(--hover-surface));
+}
+.nml-viewitem.is-current {
+  color: hsl(var(--brand));
+}
+.nml-viewcount {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.nml-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+}
+.nml-skeleton-row {
+  height: 18px;
+  border-radius: 6px;
+  background: hsl(var(--secondary) / 0.6);
+  animation: nsb-shimmer 1.3s ease-in-out infinite;
 }
