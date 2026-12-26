@@ -1,19 +1,19 @@
 import { defineConfig } from 'vitest/config'
 import path from 'path'
 
-// Minimal test configuration. The application's vite.config.ts carries
-// browser-only plugins (worker resolution, tailwind); tests deliberately do
-// not load them. Test files live next to the code they verify, matched by
-// the include pattern below.
+// Vitest config for the Uoozer frontend suite.
+// - jsdom: the store/transport tests exercise localStorage, matchMedia and
+//   the visual viewport (jsdom is a devDependency for exactly this).
+// - The `@/*` alias mirrors tsconfig.app.json, which vite.config.ts relies
+//   on at runtime via native tsconfigPaths resolution.
 export default defineConfig({
-  test: {
-    environment: 'jsdom',
-    include: ['src/**/*.test.ts'],
-    globals: false,
-  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
     },
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.{test,test.ts,test.tsx}'],
   },
 })

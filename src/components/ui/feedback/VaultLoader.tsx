@@ -1,14 +1,6 @@
 import { BrandLoader } from '@/components/ui/brand'
 import { cn } from '@/lib/utils'
 
-/**
- * The vault loader IS the Uoozer brand loader ("Cipher · brand loader,
- * long waits, no tile"): a turn travels the sealed-block U block by block
- * and the key block hops. Colors follow the theme tokens, so light and
- * dark backgrounds — and every user theme variant — are covered by the
- * same component. `BrandLoader` is the canonical import; this alias keeps
- * every existing call site working with the identical prop shape.
- */
 export { BrandLoader as VaultLoader }
 
 interface VaultLoaderProps {

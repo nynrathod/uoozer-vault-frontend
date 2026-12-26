@@ -37,7 +37,7 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          'focus-visible:outline-ring bg-active-surface hover:bg-hover-surface w-full rounded-sm outline-2 outline-offset-2 outline-transparent transition-colors duration-120',
+          'focus-visible:outline-ring bg-active-surface hover:bg-sidebar-hover w-full rounded-sm outline-2 outline-offset-2 outline-transparent transition-colors duration-120',
           sidebarOpen
             ? 'flex h-9.5 items-center gap-2 px-2'
             : 'mx-auto flex h-9.5 w-9.5 items-center justify-center'
@@ -46,7 +46,6 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
       >
         {sidebarOpen ? (
           <>
-            {/* Brand logo tile — the one UoozerMark, wearing the theme accent */}
             <BrandMark size={22} glyph="dot" aria-label="Uoozer" />
             <span className="text-ink text-code-inline truncate leading-[20px] font-semibold">
               Uoozer
@@ -103,16 +102,15 @@ export function WorkspaceMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
 
               className={cn(
                 'focus-visible:outline-ring flex h-11 w-full items-center gap-2.5 rounded-sm px-2.5 text-left outline-2 outline-offset-2 outline-transparent transition-colors duration-120',
-                active ? 'bg-primary/10' : 'hover:bg-hover-surface'
+                active ? 'bg-sidebar-accent' : 'hover:bg-hover-surface'
               )}
             >
-              {/* The one UoozerMark family: Files holds a file, Notes a line. */}
               <BrandMark size={22} glyph={app.id === 'vault' ? 'file' : 'note'} />
               <span className="flex min-w-0 flex-1 flex-col leading-4.5">
                 <span
                   className={cn(
                     'truncate text-[13.5px]',
-                    active ? 'text-ink font-medium' : 'text-gray-ui'
+                    active ? 'text-sidebar-accent-foreground font-medium' : 'text-gray-ui'
                   )}
                 >
                   {app.name}

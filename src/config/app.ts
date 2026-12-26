@@ -6,6 +6,9 @@ export const APP_CONFIG = {
   supportEmail: 'security@uoozer.com',
 } as const
 
+export const SITE_URL = 'https://drive.uoozer.com'
+export const SITE_HOST = new URL(SITE_URL).hostname
+
 /** Cryptographic parameters for key derivation and upload limits. */
 export const CRYPTO_CONFIG = {
   argon2: {

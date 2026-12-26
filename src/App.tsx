@@ -11,7 +11,6 @@ function App() {
   const initialize = useAuthStore((s) => s.initialize)
   const initializeCrypto = useCryptoStore((s) => s.initialize)
 
-  /** The PWA start-up animation plays once per launch while the vault boots. */
   const [splashDone, setSplashDone] = useState(false)
   const showSplash = isInitializing || !splashDone
 

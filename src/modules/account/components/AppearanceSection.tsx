@@ -3,7 +3,7 @@ import { Separator } from '@/components/ui/primitives/Separator'
 import { cn } from '@/lib/utils'
 
 const THEMES = [
-  { id: 'default' as const, label: 'Uoozer Blue', color: '#0061FE' },
+  { id: 'default' as const, label: 'Uoozer Paper', color: '#F9F8F7' },
   { id: 'uoozer' as const, label: 'Uoozer Amber', color: '#F5A623' },
   { id: 'obsidian' as const, label: 'Obsidian Dark', color: '#4F8CFF' },
   { id: 'slate' as const, label: 'Slate Gray', color: '#4A5568' },

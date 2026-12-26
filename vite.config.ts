@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 import fs from 'fs'
 import { createRequire } from 'module'
-import { APP_CONFIG } from './src/config/app.ts'
+import { APP_CONFIG, SITE_HOST } from './src/config/app.ts'
 import { PALETTE } from './src/config/design-tokens.ts'
 
 const require = createRequire(import.meta.url)
@@ -80,6 +80,8 @@ const LIBSODIUM_MJS = findLibsodiumMjs()
 
 // ─── PWA identity, derived from the app's own config (single source) ─────
 const APP_SHORT_NAME = APP_CONFIG.name.split(/\s+/)[0] ?? APP_CONFIG.name
+
+const SITE_APEX = `.${SITE_HOST.split('.').slice(1).join('.')}`
 
 // ─── iOS home-screen tags the manifest cannot express ────────────────────
 function injectPwaMetaTags(): Plugin {
@@ -179,12 +181,16 @@ export default defineConfig({
   ],
   server: {
     host: true,
+    allowedHosts: [SITE_APEX, 'localhost'],
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
     },
+  },
+  preview: {
+    allowedHosts: [SITE_APEX, 'localhost'],
   },
   optimizeDeps: {
     exclude: ['libsodium-wrappers', 'libsodium'],

@@ -53,8 +53,8 @@ export function Sidebar() {
       'focus-visible:outline-ring flex h-[30px] items-center gap-2.5 rounded-sm text-[13.5px] leading-[30px] font-medium outline outline-2 outline-offset-2 outline-transparent transition-colors duration-[120ms]',
       isExpanded ? 'px-2' : 'justify-center px-0',
       isActive
-        ? 'bg-primary/10 text-ink [&>svg]:text-primary'
-        : 'text-gray-strong hover:bg-hover-surface [&>svg]:text-ghost'
+        ? 'bg-sidebar-accent text-sidebar-accent-foreground [&>svg]:text-sidebar-accent-foreground'
+        : 'text-gray-strong hover:bg-sidebar-hover [&>svg]:text-ghost'
     )
 
   const closeMobileMenu = () => {
@@ -111,7 +111,7 @@ export function Sidebar() {
               size="icon"
               onClick={toggleSidebar}
               aria-label="Collapse sidebar"
-              className="text-ghost hover:bg-hover-surface hover:text-ink hidden shrink-0 lg:flex"
+              className="text-ghost hover:bg-sidebar-hover hover:text-ink hidden shrink-0 lg:flex"
             >
               <PanelLeftClose className="h-4 w-4" strokeWidth={1.6} />
             </Button>
@@ -123,7 +123,7 @@ export function Sidebar() {
             size="icon"
             onClick={closeMobileMenu}
             aria-label="Close sidebar"
-            className="text-ghost hover:bg-hover-surface hover:text-ink shrink-0 lg:hidden"
+            className="text-ghost hover:bg-sidebar-hover hover:text-ink shrink-0 lg:hidden"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
           </Button>
@@ -137,7 +137,7 @@ export function Sidebar() {
               size="icon"
               onClick={toggleSidebar}
               aria-label="Expand sidebar"
-              className="text-ghost hover:bg-hover-surface hover:text-ink"
+              className="text-ghost hover:bg-sidebar-hover hover:text-ink"
             >
               <PanelLeftOpen className="h-4 w-4" strokeWidth={1.6} />
             </Button>
@@ -197,7 +197,7 @@ export function Sidebar() {
             }}
             title="Search (⌘K)"
             className={cn(
-              'text-gray-strong hover:bg-hover-surface mt-3 flex h-7.5 w-full shrink-0 items-center gap-2.5 rounded-sm text-[13.5px] leading-7.5 transition-colors duration-120',
+              'text-gray-strong hover:bg-sidebar-hover mt-3 flex h-7.5 w-full shrink-0 items-center gap-2.5 rounded-sm text-[13.5px] leading-7.5 transition-colors duration-120',
               isExpanded ? 'px-2' : 'justify-center px-0'
             )}
           >

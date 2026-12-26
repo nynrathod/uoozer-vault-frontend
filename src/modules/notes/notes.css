@@ -6443,14 +6443,11 @@ body.note-col-resizing {
     color 120ms ease;
 }
 .nsb-row:hover {
-  background-color: hsl(var(--hover-surface));
+  background-color: var(--sidebar-hover);
 }
 .nsb-row.is-active {
-  /* Active row: the theme's own accent at 10% opacity (not the fixed
-     blue-gray) so the highlight follows the sidebar colour in every
-     theme — light and dark. #111827 ink / weight 500 stay. */
-  background-color: hsl(var(--brand) / 0.1);
-  color: hsl(var(--ink));
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
   font-weight: 500;
 }
 .nsb-row > svg {
@@ -6458,7 +6455,7 @@ body.note-col-resizing {
   flex: none;
 }
 .nsb-row.is-active > svg {
-  color: hsl(var(--primary));
+  color: var(--sidebar-accent-foreground);
 }
 .nsb-row:focus-visible {
   outline: 2px solid hsl(var(--primary) / 0.6);
@@ -6500,7 +6497,7 @@ body.note-col-resizing {
   color: hsl(var(--muted-foreground));
 }
 .nsb-more:hover {
-  background-color: hsl(var(--hover-surface));
+  background-color: var(--sidebar-hover);
   color: hsl(var(--ink));
 }
 .nsb-kbd {
@@ -6542,7 +6539,7 @@ body.note-col-resizing {
     color 120ms ease;
 }
 .nsb-act:hover {
-  background-color: hsl(var(--hover-surface));
+  background-color: var(--sidebar-hover);
   color: hsl(var(--ink));
 }
 
