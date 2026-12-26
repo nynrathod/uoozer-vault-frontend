@@ -35,7 +35,7 @@ const Kbd = ({ children }: { children: ReactNode }) => (
 )
 
 const ACCENTS: { id: ThemeVariant; label: string; color: string }[] = [
-  { id: 'default', label: 'Blue', color: '#2563EB' },
+  { id: 'default', label: 'Paper', color: '#F9F8F7' },
   { id: 'uoozer', label: 'Amber', color: '#F7941D' },
   { id: 'slate', label: 'Slate', color: '#475569' },
   { id: 'forest', label: 'Green', color: '#2E8B57' },
@@ -110,7 +110,7 @@ export function AccountMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
       <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
         <PopoverTrigger
           className={cn(
-            'focus-visible:outline-ring bg-active-surface hover:bg-hover-surface outline outline-2 outline-offset-2 outline-transparent transition-colors duration-[120ms]',
+            'focus-visible:outline-ring bg-active-surface hover:bg-sidebar-hover outline outline-2 outline-offset-2 outline-transparent transition-colors duration-[120ms]',
             sidebarOpen
               ? 'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2'
               : 'mx-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg'
@@ -262,7 +262,7 @@ export function AccountMenu({ sidebarOpen }: { sidebarOpen: boolean }) {
       <button
         type="button"
         className={cn(
-          'focus-visible:outline-ring bg-active-surface text-gray-strong hover:bg-hover-surface outline outline-2 outline-offset-2 outline-transparent flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-[120ms]'
+          'focus-visible:outline-ring bg-active-surface text-gray-strong hover:bg-sidebar-hover outline outline-2 outline-offset-2 outline-transparent flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-[120ms]'
         )}
         aria-label={`Lock vault (${modKey}⇧L)`}
         title={`Lock vault (${modKey}⇧L)`}

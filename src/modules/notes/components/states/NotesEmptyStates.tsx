@@ -48,9 +48,6 @@ export function NotesFirstRun({
           </button>
         ))}
       </div>
-      <p className="text-blue-ink mt-[22px] cursor-default text-[13px] font-medium">
-        Import Markdown, Notion or Evernote
-      </p>
     </div>
   )
 }

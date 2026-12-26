@@ -44,7 +44,7 @@ function PublicRoute() {
   return !isAuthenticated ? <Outlet /> : <Navigate to={ROUTES.VAULT} replace />
 }
 
-/** Loading animation shown while lazy-loaded route components are being fetched. */
+/** Loading spinner shown while lazy-loaded route components are being fetched. */
 const SuspenseFallback = () => (
   <div className="flex h-full w-full items-center justify-center">
     <BrandLoader size={48} />

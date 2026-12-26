@@ -1,15 +1,11 @@
+import { SITE_HOST, SITE_URL } from '@/config/app'
+
 export const APP_NAME = 'Uoozer Vault'
 export const APP_VERSION = '0.1.0'
 
-/* ── Domains ── uoozer.com is the umbrella domain for every Uoozer product.
-   The files + notes app is hosted on the drive subdomain:
-   drive.uoozer.com/files opens the Files workspace, drive.uoozer.com/notes
-   opens the Notes workspace (ROUTES below). uoozer.com itself (the main
-   product) comes later. */
 export const APP_DOMAINS = {
-  main: 'https://uoozer.com',
-  www: 'https://www.uoozer.com',
-  drive: 'https://drive.uoozer.com',
+  drive: SITE_URL,
+  driveHost: SITE_HOST,
 } as const
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -65,8 +61,6 @@ export const ROUTES = {
   SIGNUP: '/signup',
   RECOVERY: '/recovery',
   UNLOCK: '/unlock',
-  /* Files workspace lives at /files so drive.uoozer.com/files opens it
-     directly (no /vault prefix). Notes already ride at /notes. */
   VAULT: '/files',
   VAULT_RECENT: '/files/recent',
   VAULT_STARRED: '/files/starred',

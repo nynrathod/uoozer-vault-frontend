@@ -142,9 +142,6 @@ body.theme-switching *::after {
     --brand-subtle: 221 89% 96.5%;
     --brand-disabled: 221.4 83% 67.3%;
 
-    /* Cipher brand loader (long waits): blocks ride the theme accent,
-       key block is the accent tinted toward white. Exact sheet values
-       for the default theme: #2563EB blocks · #93B4FB key. */
     --brand-loader-block: 221.2 83% 53.3%;
     --brand-loader-key: 221 93% 78%;
 
@@ -172,13 +169,15 @@ body.theme-switching *::after {
     --danger: 0 72% 50.6%;
     --danger-tint: 0 86% 97.3%;
 
-    /* -- Sidebar (Page white · no divider · 240 wide) ----------------- */
-    --sidebar: 0 0% 100%;
+    /* -- Sidebar (Paper #F9F8F7 · no divider · 240 wide) ---------------- */
+    --sidebar: 30 14% 97.3%;
     --sidebar-foreground: 221 39% 11%;
-    --sidebar-border: 0 0% 100%;
+    --sidebar-border: 30 14% 97.3%;
     --sidebar-ring: 221.2 83% 53.3%;
-    --sidebar-accent: 220 23% 97.5%;
-    --sidebar-accent-foreground: 221 39% 11%;
+    --sidebar-tint: var(--ink);
+    --sidebar-hover: color-mix(in srgb, hsl(var(--sidebar-tint)) 5%, hsl(var(--sidebar)));
+    --sidebar-accent: color-mix(in srgb, hsl(var(--sidebar-tint)) 14%, hsl(var(--sidebar)));
+    --sidebar-accent-foreground: color-mix(in oklab, hsl(var(--sidebar-tint)) 62%, hsl(var(--ink)));
 
     /* -- Vault -------------------------------------------------------- */
     --vault: 0 0% 100%;
@@ -261,7 +260,7 @@ body.theme-switching *::after {
     --text-caption: 0.6875rem;
 
     /* -- Variant swatch chips (Settings → Appearance) ----------------- */
-    --color-theme-default: hsl(221.2 83% 53.3%);
+    --color-theme-default: hsl(30 14% 97.3%);
     --color-theme-uoozer: hsl(32 95% 55%);
     --color-theme-obsidian: hsl(217 91% 60%);
     --color-theme-slate: hsl(225 70% 50%);
@@ -298,6 +297,7 @@ body.theme-switching *::after {
   /* Accent-only variants: every neutral/status/surface token above stays
      identical — only the brand hue moves (Settings → Appearance). */
   [data-theme='uoozer'] {
+    --sidebar-tint: 32 95% 50%;
     --brand: 32 95% 50%;
     --brand-hover: 32 95% 43%;
     --brand-active: 32 95% 36%;
@@ -311,6 +311,7 @@ body.theme-switching *::after {
     --brand-loader-key: 32 95% 78%;
   }
   [data-theme='obsidian'] {
+    --sidebar-tint: 217 91% 60%;
     --brand: 217 91% 60%;
     --brand-hover: 217 91% 66%;
     --brand-active: 217 91% 54%;
@@ -324,6 +325,7 @@ body.theme-switching *::after {
     --brand-loader-key: 217 91% 78%;
   }
   [data-theme='slate'] {
+    --sidebar-tint: 225 70% 50%;
     --brand: 225 70% 50%;
     --brand-hover: 225 70% 44%;
     --brand-active: 225 70% 38%;
@@ -337,6 +339,7 @@ body.theme-switching *::after {
     --brand-loader-key: 225 70% 78%;
   }
   [data-theme='forest'] {
+    --sidebar-tint: 150 55% 35%;
     --brand: 150 55% 35%;
     --brand-hover: 150 55% 30%;
     --brand-active: 150 55% 25%;
@@ -420,11 +423,8 @@ body.theme-switching *::after {
     --sidebar-foreground: 210 20% 96%;
     --sidebar-border: 220 12% 18%;
     --sidebar-ring: 221.2 83% 53.3%;
-    --sidebar-accent: 220 12% 16%;
-    --sidebar-accent-foreground: 210 15% 90%;
+    --sidebar-tint: 210 20% 96%;
 
-    /* Cipher brand loader on dark backgrounds — the sheet's lighter pair
-       for the default theme (#60A5FA blocks · #BFDBFE key). */
     --brand-loader-block: 213.1 94% 67.8%;
     --brand-loader-key: 213.3 97% 87.3%;
 
@@ -453,25 +453,27 @@ body.theme-switching *::after {
     --shadow-preview-pagenav: 0 1px 6px rgb(0 0 0 / 0.4);
   }
 
-  /* Loader colors per theme on DARK backgrounds — the accent lightened
-     so the animation always reads on graphite (same lift the sheet's
-     #60A5FA applies to the default blue). */
   .dark[data-theme='uoozer'] {
+    --sidebar-tint: 32 95% 67%;
     --brand-loader-block: 32 95% 67%;
     --brand-loader-key: 32 95% 87.5%;
   }
   .dark[data-theme='obsidian'] {
+    --sidebar-tint: 217 91% 67%;
     --brand-loader-block: 217 91% 67%;
     --brand-loader-key: 217 91% 87.5%;
   }
   .dark[data-theme='slate'] {
+    --sidebar-tint: 225 70% 67%;
     --brand-loader-block: 225 70% 67%;
     --brand-loader-key: 225 70% 87.5%;
   }
   .dark[data-theme='forest'] {
+    --sidebar-tint: 150 55% 67%;
     --brand-loader-block: 150 55% 67%;
     --brand-loader-key: 150 55% 87.5%;
   }
+
 }
 
 /* ----------------------------------------------------------------------------
@@ -565,8 +567,9 @@ body.theme-switching *::after {
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-ring: hsl(var(--sidebar-ring));
-  --color-sidebar-accent: hsl(var(--sidebar-accent));
-  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 
   --color-vault: hsl(var(--vault));
   --color-vault-foreground: hsl(var(--vault-foreground));

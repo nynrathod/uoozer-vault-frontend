@@ -1,22 +1,3 @@
-/* ============================================================================
-   UOOZER BRAND MOTION — one home for every brand animation.
-
-   Keyframes are lifted 1:1 from the brand sheets:
-   · "Workspace · dot settles in" (Brand-Logo.dc.html, tile a1) — the PWA
-     start-up mark: the U draws itself and the dot pops in. 4.5s on the
-     review sheet, 1.2s in the app, plays once.
-   · "Brand loader · long waits, no tile" (Brand2-3-Cipher.dc.html) — the
-     long-wait loader: a turn travels the sealed-block U block by block
-     (1.9s, staggered 0.11s per block), then the key block hops.
-
-   Pure SVG + CSS — no script, no GIF. All colors come from the theme
-   tokens (--brand / --brand-loader-block / --brand-loader-key), so every
-   animation follows the user's theme and light/dark scheme automatically.
-   ============================================================================ */
-
-/* ----------------------------------------------------------------------------
-   1. UoozerMark — the U that holds a dot (tile + glyph)
-   ---------------------------------------------------------------------------- */
 .brand-mark .u-path {
   fill: none;
   stroke: #fff;
@@ -48,7 +29,6 @@
   transform-origin: center;
 }
 
-/* "dot settles in" — plays once, 1.2s in the app. */
 .brand-mark-anim .u-path {
   animation: brand-mark-draw 1.2s ease-out forwards;
 }
@@ -83,9 +63,6 @@
   }
 }
 
-/* ----------------------------------------------------------------------------
-   2. BrandLoader — Cipher blocks, long waits, no tile
-   ---------------------------------------------------------------------------- */
 .brand-loader .bl {
   animation: brand-loader-turn 1.9s infinite both;
 }
@@ -132,9 +109,6 @@
   }
 }
 
-/* ----------------------------------------------------------------------------
-   3. Startup splash overlay fade
-   ---------------------------------------------------------------------------- */
 .brand-splash {
   animation: brand-splash-in 220ms ease-out both;
 }
@@ -161,16 +135,12 @@
   }
 }
 
-/* ----------------------------------------------------------------------------
-   4. Reduced motion — the finished, settled mark in every case
-   ---------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .brand-mark-anim .u-path,
   .brand-mark-anim .u-dot,
   .brand-mark-anim .u-file,
   .brand-mark-anim .u-note {
     animation: none !important;
-    /* Drawn + settled: the visible end state of the animation. */
     stroke-dashoffset: 0;
   }
 
